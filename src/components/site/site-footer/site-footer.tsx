@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Icon } from '@/features/constructor/ui/icons';
 import { siteContacts } from '../contacts';
-import { constructorHref, contactsHref } from '../links';
+import { constructorHref, contactsHref, requisitesHref } from '../links';
 import styles from './site-footer.module.css';
 
 /** Две колонки по четыре: CSS раскладывает по столбцам, поэтому порядок здесь — сверху вниз, потом вправо */
@@ -20,7 +20,7 @@ const footerNav = [
 const legal = [
   { label: 'Политика конфиденциальности', href: '/privacy' },
   { label: 'Договор оферты', href: '/oferta' },
-  { label: 'Реквизиты', href: '/contacts' },
+  { label: 'Реквизиты', href: requisitesHref },
 ];
 
 const SiteFooter: React.FC = () => (

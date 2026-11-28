@@ -1,17 +1,13 @@
 import React from 'react';
-import dynamic from 'next/dynamic';
 import { Icon } from '@/features/constructor/ui/icons';
 import Section from '../section/section';
 import MoreLink from '../more-link/more-link';
 import { siteContacts } from '../../site/contacts';
 import { constructorHref } from '../../site/links';
+import StudioMap from '../../site/studio-map/studio-map';
 import RouteLink from './route-link';
 import styles from './about.module.css';
 
-// Карта грузится только в браузере; если она не загрузилась, остаётся подложка с адресом.
-const AboutMap = dynamic(() => import('./about-map'), { ssr: false });
-
-const mapLink = `https://yandex.ru/maps/?text=${encodeURIComponent(siteContacts.address)}`;
 
 const stats = [
   { value: 'с 2015', caption: 'делаем одежду с принтом' },
@@ -47,7 +43,7 @@ const About: React.FC = () => (
         </div>
       </div>
 
-      {/* Сюда ведут все ссылки «Контакты» (contactsHref) */}
+      {/* Якорь «/#contacts» остаётся для старых ссылок; меню и кнопки «Контакты» ведут на /contacts */}
       <div id="contacts" className={styles.contacts}>
         <div className={styles.primary}>
           <a href={siteContacts.phoneHref} className={styles.phone}>
@@ -72,13 +68,7 @@ const About: React.FC = () => (
         </dl>
         {/* Карта рядом с адресом — занимает свободное место карточки */}
         <div className={styles.map}>
-          <div className={styles.fallback}>
-            <p>{siteContacts.address}</p>
-          </div>
-          <AboutMap />
-          <a href={mapLink} className={styles.mapLink} target="_blank" rel="noopener noreferrer">
-            Открыть в Картах
-          </a>
+          <StudioMap />
         </div>
         <div className={styles.socials}>
           {siteContacts.socials.map((social) => (

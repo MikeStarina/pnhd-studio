@@ -1,90 +1,243 @@
-.title_wrapper {
-    width: 100%;
-    box-sizing: border-box;
-    display: flex;
-    justify-content: flex-start;
-    align-items: flex-start;
-    overflow: hidden;
-    padding: 0 20px;
-    margin-top: 50px;
+.crumbs :global(.breadcrumbs) {
+  margin: 0 0 var(--header-gap);
 }
 
-.page_title {
-    text-transform: uppercase;
-    font-family: 'DrukTextWideCyr-Medium';
-    font-size: 46px;
-    width: 100%;
-    min-width: 0;
-    overflow-wrap: break-word;
-    word-break: break-word;
+/* «Блок в блоке»: серая карточка на весь ряд, слева контакты, справа карта внутренней карточкой с отступом --card-inset */
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--card-inset);
+  padding: var(--card-inset);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
 
-@media (max-width: 720px) {
-    .page_title {
-        font-size: 34px;
-    }
-}
-@media (max-width: 500px) {
-    .page_title {
-        font-size: 26px;
-    }
-}
-@media (max-width: 400px) {
-    .page_title {
-        font-size: 25px;
-    }
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: calc(40px - var(--card-inset));
+  color: var(--color-ink);
 }
 
-.main_text_wrapper {
-    width: 100%;
-    display: flex;
+.primary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.phone {
+  color: inherit;
+  font-family: var(--font-display);
+  /* Номер целиком помещается в колонку 5/12 рядом с картой; в одну колонку — крупнее */
+  font-size: clamp(var(--display-s-compact), 3.4vw, var(--display-m));
+  font-weight: var(--weight-black);
+  line-height: var(--display-leading);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.email {
+  color: inherit;
+  font-size: var(--text-l);
+  line-height: 1.3;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.phone,
+.email {
+  transition: color var(--duration) var(--ease);
+}
+
+.phone:hover,
+.email:hover {
+  color: var(--accent);
+}
+
+/* Мессенджеры — те же таблетки, что в карточке контактов на главной */
+.socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.social {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-height);
+  padding: 0 20px 0 16px;
+  border: var(--border-control) solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: background-color var(--duration) var(--ease), border-color var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+.social:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Адрес, часы, дорога — подпись капсом над значением, строки через линию */
+.details {
+  display: flex;
+  flex-direction: column;
+  margin: auto 0 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.detail {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.detail:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.detail dt {
+  margin-bottom: 8px;
+  color: var(--color-ink-64);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.detail dd {
+  margin: 0;
+  font-size: var(--text-m);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.map {
+  position: relative;
+  min-height: 520px;
+  border-radius: var(--radius-card-s);
+  background: var(--color-line);
+  overflow: hidden;
+}
+
+.phone:focus-visible,
+.email:focus-visible,
+.social:focus-visible,
+.detail a:focus-visible,
+.hint a:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 3px;
+}
+
+/* Реквизиты — строки «название — значение», как подсказки на «Как заказать» */
+.requisites {
+  margin: 0;
+  border-top: 1px solid var(--color-line-dark);
+}
+
+.requisite {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 24px;
+  align-items: baseline;
+  padding: 28px 0;
+  border-bottom: 1px solid var(--color-line-dark);
+}
+
+.requisiteTitle {
+  margin: 0;
+  color: var(--color-white-80);
+  font-size: var(--text-s);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-caps);
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.requisiteValue {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--display-s);
+  font-weight: var(--weight-black);
+  line-height: var(--display-leading);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 72px;
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--text-l);
+  line-height: 1.4;
+}
+
+.hint a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 1023px) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .phone {
+    font-size: min(var(--display-m), 9vw);
+  }
+
+  .map {
+    min-height: 400px;
+  }
+
+  .requisite {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 24px 0;
+  }
+
+  .requisiteValue {
+    font-size: var(--display-s-compact);
+  }
+
+  .bar {
+    margin-top: 48px;
+  }
+}
+
+@media (max-width: 599px) {
+  .info {
+    padding: calc(24px - var(--card-inset));
+    gap: 24px;
+  }
+
+  .map {
+    min-height: 320px;
+  }
+
+  .bar {
     flex-direction: column;
-    justify-content: flex-start;
     align-items: flex-start;
-    padding: 50px;
-    margin: 0;
-    gap: 50px;
-    border: 1px solid black;
-    box-sizing: border-box;
-    border-radius: 20px;
-}
+  }
 
-
-.method_brief {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: center;
-    padding: 0;
-    margin: 120px 0 0 0;
-    gap: 50px;
-}
-
-.brief_title {
-    font-family: 'DrukTextWideCyr-Medium';
-    font-size: 18px;
-    line-height: 18px;
-    font-weight: 400;
-    color: black;
-    margin: 0;
-    padding: 0;
-    text-transform: uppercase;
-}
-
-.brief_text {
-    font-family: 'Neue_machina';
-    font-size: 18px;
-    line-height: 22px;
-    font-weight: 400;
-    color: black;
-    margin: 0;
-    padding: 0;
-    max-width: 100%;
-    text-align: justify;
-}
-@media (max-width: 700px) {
-    .brief_text {
-        text-align: left;
-    }
+  .hint {
+    font-size: var(--text-m);
+  }
 }

@@ -1,72 +1,143 @@
-import React from "react";
-import styles from "@/app/contacts/page.module.css";
-import {Metadata} from "next";
-import MapScreen from "@/components/pages-components/main-page/map-screen/map-screen";
-import MarkupScript from "@/components/shared-components/markup-script/markup-script";
+import React from 'react';
+import { Metadata } from 'next';
+import { SITE_INFO, CONTACTS } from '@/app/constants';
 import Breadcrumbs from '@/components/shared-components/breadcrumbs/Breadcrumbs';
-import { ogImageHref } from '@/components/site/links';
+import MarkupScript from '@/components/shared-components/markup-script/markup-script';
+import Section from '@/components/home/section/section';
+import SectionHead from '@/components/home/section-head/section-head';
+import MoreLink from '@/components/home/more-link/more-link';
+import RouteLink from '@/components/home/about/route-link';
+import StudioMap from '@/components/site/studio-map/studio-map';
+import { Icon } from '@/features/constructor/ui/icons';
+import { siteContacts } from '@/components/site/contacts';
+import { businessSiteHref, constructorHref, ogImageHref } from '@/components/site/links';
+import styles from './page.module.css';
+
+const description =
+  'Контакты студии печати на одежде Pinhead Studio в Санкт-Петербурге: телефон, почта, Telegram и MAX, адрес у метро «Петроградская», часы работы и реквизиты.';
 
 export const metadata: Metadata = {
-  title: 'Контактная информация студии печати на одежде ПИНХЭД СТУДИЯ',
-  description: 'Контакты студии печати на одежде ПИНХЭД СТУДИЯ в Санкт-Петербурге: печать принтов на футболках, создание мерча для брендов, широкоформатная печать.',
-  metadataBase: new URL('https://studio.pnhd.ru'),
-  alternates: {
-    canonical: '/contacts',
-  },
-  openGraph: {
-    type: 'website',
-    title: 'PNHD STUDIO | Главная',
-    images: ogImageHref,
-  },
+  title: 'Контакты студии печати на одежде Pinhead Studio в Петербурге',
+  description,
+  metadataBase: new URL(SITE_INFO.domain),
+  alternates: { canonical: '/contacts' },
+  openGraph: { type: 'website', title: 'Контакты — Pinhead Studio', images: ogImageHref },
 };
 
-const Page: React.FC = () => {
+const requisites = [
+  { title: 'Организация', value: siteContacts.company },
+  { title: 'ИНН', value: siteContacts.inn },
+  { title: 'КПП', value: siteContacts.kpp },
+];
 
-  const jsonLdOrganization = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    "name": "ПИНХЭД СТУДИЯ",
-    "url": "https://studio.pnhd.ru/",
-    "description": "Контакты студии печати на одежде ПИНХЭД СТУДИЯ в Санкт-Петербурге: печать принтов на футболках, создание мерча для брендов, широкоформатная печать.",
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "ул. Чапыгина, д. 1",
-      "addressLocality": "Санкт-Петербург",
-      "postalCode": "194044",
-      "addressCountry": "RU"
-    },
-    "contactPoint": {
-      "@type": "ContactPoint",
-      "telephone": "+7-(812)-904-61-56",
-      "contactType": "customer service",
-      "email": "studio@pnhd.ru",
-      "availableLanguage": ["Russian"]
-    },
-    "sameAs": [
-      "https://vk.com/pinheadspb",
-      "https://t.me/pnhd_studio_bot"
-    ]
-  }
-  return (
-    <>
-      <Breadcrumbs items={[{label: 'Главная', href: '/'}, {label: 'Контакты', href: '/contacts'}]} />
-      <div className={styles.title_wrapper}>
-        <h1 className={styles.page_title}>Контакты</h1>
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'ПИНХЭД СТУДИЯ',
+  legalName: siteContacts.company,
+  taxID: siteContacts.inn,
+  url: `${SITE_INFO.domain}/`,
+  description,
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: CONTACTS.address.street,
+    addressLocality: CONTACTS.address.locality,
+    postalCode: CONTACTS.address.postal_code,
+    addressCountry: 'RU',
+  },
+  contactPoint: {
+    '@type': 'ContactPoint',
+    telephone: CONTACTS.phone.raw,
+    contactType: 'customer service',
+    email: siteContacts.email,
+    availableLanguage: ['Russian'],
+  },
+  sameAs: siteContacts.socials.map((social) => social.href),
+};
+
+/** «Контакты»: телефон, мессенджеры, адрес с картой и дорогой до студии, ниже — реквизиты. */
+const Page: React.FC = () => (
+  <div data-layout="wide" data-inner-page>
+    <Section tone="white" labelledBy="contacts-title">
+      <div className={styles.crumbs}>
+        <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: 'Контакты', href: '/contacts' }]} />
       </div>
-      <MapScreen />
-      <section className={styles.method_brief}>
-        <div className={styles.main_text_wrapper}>
-          <h2 className={styles.brief_title}>Реквизиты</h2>
-          <p className={styles.brief_text}>
-            - Наименование организации: ООО ПИНХЭД СТУДИО<br/>
-            - ИНН:7810463916<br/>
-            - КПП: 781301001
-          </p>
+      <SectionHead
+        as="h1"
+        titleId="contacts-title"
+        title="Контакты"
+        lead="Звони, пиши в&nbsp;мессенджер или приезжай в&nbsp;студию на&nbsp;Петроградской&nbsp;— поможем с&nbsp;принтом и&nbsp;макетом"
+      />
+
+      <div className={styles.card} data-reveal-group>
+        <div className={styles.info}>
+          <div className={styles.primary}>
+            <a href={siteContacts.phoneHref} className={styles.phone}>
+              {siteContacts.phone}
+            </a>
+            <a href={`mailto:${siteContacts.email}`} className={styles.email}>
+              {siteContacts.email}
+            </a>
+          </div>
+
+          <div className={styles.socials}>
+            {siteContacts.socials.map((social) => (
+              <a key={social.href} href={social.href} className={styles.social} target="_blank" rel="noopener noreferrer">
+                <Icon name={social.icon} size={20} />
+                {social.label}
+              </a>
+            ))}
+          </div>
+
+          <dl className={styles.details}>
+            <div className={styles.detail}>
+              <dt>Адрес</dt>
+              <dd>
+                {CONTACTS.address.postal_code}, {siteContacts.address}, метро «Петроградская»
+                <RouteLink />
+              </dd>
+            </div>
+            <div className={styles.detail}>
+              <dt>Часы работы</dt>
+              <dd>{siteContacts.hours}</dd>
+            </div>
+            <div className={styles.detail}>
+              <dt>Как пройти</dt>
+              <dd>
+                С&nbsp;Каменноостровского проспекта поверни на&nbsp;улицу Чапыгина и&nbsp;пройди к&nbsp;следующему крыльцу после
+                Вайлдберриз
+              </dd>
+            </div>
+          </dl>
         </div>
-      </section>
-      <MarkupScript jsonLd={jsonLdOrganization}/>
-    </>
-  )
-}
+
+        <div className={styles.map}>
+          <StudioMap />
+        </div>
+      </div>
+    </Section>
+
+    <Section tone="black" id="requisites" labelledBy="requisites-title">
+      <SectionHead titleId="requisites-title" title="Реквизиты" lead="Пригодятся для договора и&nbsp;счёта" />
+      <dl className={styles.requisites} data-reveal-group>
+        {requisites.map((row) => (
+          <div key={row.title} className={styles.requisite}>
+            <dt className={styles.requisiteTitle}>{row.title}</dt>
+            <dd className={styles.requisiteValue}>{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className={styles.bar} data-reveal>
+        <p className={styles.hint}>
+          Нужен тираж для компании? <a href={businessSiteHref}>Pinhead для бизнеса</a>
+        </p>
+        <MoreLink href={constructorHref} size="l">
+          Нанести принт
+        </MoreLink>
+      </div>
+    </Section>
+    <MarkupScript jsonLd={jsonLd} />
+  </div>
+);
 
 export default Page;
