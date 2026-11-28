@@ -1,0 +1,75 @@
+/* Уведомление о промокоде: тёмная карточка по центру под шапкой (снизу — уведомление о cookie и кнопка чата).
+   Слой — как у кнопки чата: открытое меню шапки и окна закрывают карточку */
+.notice {
+  position: fixed;
+  z-index: var(--z-fab);
+  top: calc(var(--header-height) + var(--header-offset));
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(440px, calc(100vw - 2 * var(--page-gutter)));
+  padding: 16px 16px 16px 24px;
+  border-radius: var(--radius-card-s);
+  background: var(--color-ink);
+  color: var(--color-white);
+  box-shadow: var(--shadow-float);
+  animation: drop var(--duration-slow) var(--ease) backwards;
+}
+
+.text {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-s);
+  line-height: 1.4;
+}
+
+/* Сам код — салатовой «таблеткой», как метка скидки в полосе акции */
+.code {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-lime);
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+}
+
+.close {
+  display: grid;
+  flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
+  place-items: center;
+  padding: 0;
+  border: var(--border-control) solid var(--color-line-dark);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-white);
+  cursor: pointer;
+  transition: border-color var(--duration) var(--ease);
+}
+
+.close:hover {
+  border-color: var(--color-white);
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--color-lime);
+  outline-offset: 2px;
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+
+@media (max-width: 599px) {
+  .notice {
+    padding: 12px 12px 12px 20px;
+  }
+}

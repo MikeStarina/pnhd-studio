@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import "@fontsource-variable/roboto-condensed/wght.css";
 import "./globals.css";
 import ReduxProvider from "@/redux/redux-provider";
-import InfoBar from "@/components/shared-components/info-bar/info-bar";
+import PromocodeNotice from "@/components/site/promocode-notice/promocode-notice";
 import AuthInit from "@/components/shared-components/auth/auth-init";
 import Script from "next/script";
 import { SITE_INFO } from "@/app/constants";
@@ -57,7 +57,7 @@ export default function RootLayout({
         <body>
           <ContactButton />
           <Suspense>
-            <InfoBar />
+            <PromocodeNotice />
           </Suspense>
           <CookieNotice />
           <SiteGoals />
