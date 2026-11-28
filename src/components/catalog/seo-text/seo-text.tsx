@@ -1,12 +1,17 @@
 import Section from '@/components/home/section/section';
-import { typeset } from '@/components/site/typograph';
+import { typeset, typographHtml } from '@/components/site/typograph';
 import styles from './seo-text.module.css';
 
-/** SEO-текст раздела: отдельная белая секция, колонка читаемой ширины. Разметка текста — обычные h2, p, ol внутри;
- * строки проходят типограф (тексты страниц разделов написаны без неразрывных пробелов). */
-const SeoText: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+/** SEO-текст раздела: отдельная белая секция, колонка читаемой ширины. Разметка текста — обычные h2, h3, p, ul, ol;
+ * строки проходят типограф (тексты страниц разделов написаны без неразрывных пробелов).
+ * `html` — для текстов, которые хранятся готовой разметкой (посадочные страницы «Принты»). */
+const SeoText: React.FC<{ children: React.ReactNode } | { html: string }> = (props) => (
   <Section tone="white">
-    <div className={styles.prose}>{typeset(children)}</div>
+    {'html' in props ? (
+      <div className={styles.prose} dangerouslySetInnerHTML={{ __html: typographHtml(props.html) }} />
+    ) : (
+      <div className={styles.prose}>{typeset(props.children)}</div>
+    )}
   </Section>
 );
 

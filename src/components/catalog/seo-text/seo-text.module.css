@@ -17,6 +17,17 @@
   margin-top: 0;
 }
 
+.prose h3 {
+  margin: 40px 0 16px;
+  font-size: var(--text-l);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+}
+
+.prose strong {
+  font-weight: var(--weight-bold);
+}
+
 /* Абзацы приглушены цветом, как пояснения на главной */
 .prose p {
   margin: 0 0 16px;

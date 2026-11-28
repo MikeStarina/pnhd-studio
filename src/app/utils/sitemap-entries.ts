@@ -145,6 +145,7 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     entries.push(entry(`/textile/${textile.slug}`, 0.6, "monthly"));
   }
 
+  entries.push(entry("/prints", 0.6, "monthly"));
   for (const print of printsOptions) {
     if (!print.slug) continue;
     entries.push(entry(`/prints/${print.slug}`, 0.6, "monthly"));

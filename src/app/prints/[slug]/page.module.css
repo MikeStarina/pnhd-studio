@@ -1,368 +1,144 @@
-.method_mainScreen {
-    width: 100%;
-    max-height: 80vh;
-    box-sizing: border-box;
-    overflow: hidden;
-    position: relative;
-    border-radius: 20px;
-    margin: 120px 0 0 0;
-    padding: 0;
+.crumbs :global(.breadcrumbs) {
+  margin: 0 0 var(--header-gap);
 }
 
-.method_titleWrapper {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    border-radius: 20px;
-    box-sizing: border-box;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: flex-start;
-    margin: 0;
-    padding: 20px 50px;
-    z-index: 1;
+/* «Блок в блоке», как на «Как заказать»: серая карточка, слева фото на всю высоту, справа текст и кнопка */
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--card-inset);
+  padding: var(--card-inset);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
 
-.method_cover {
-    width: 100%;
-    height: auto;
-    object-fit: cover;
-    object-position: top 0px;
-    filter: grayscale(100%) brightness(75%);
-    
+.cover {
+  position: relative;
+  min-height: 320px;
+  overflow: hidden;
+  border-radius: calc(var(--radius-card) - var(--card-inset));
+  background: var(--color-stage);
 }
 
-.method_title {
-    font-family: 'DrukTextWideCyr-Medium';
-    font-size: 46px;
-    line-height: 46px;
-    font-weight: 400;
-    color: rgb(153,255,0);
-    max-width: 350px;
-    margin: 0;
-    padding: 0;
-    overflow-wrap: break-word;
-    word-break: break-word;
+.image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.main_text_wrapper {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: flex-start;
-    padding: 50px;
-    margin: 0;
-    gap: 50px;
-    border: 1px solid black;
-    box-sizing: border-box;
-    border-radius: 20px;
+.aboutBody {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 32px 32px 32px 16px;
 }
 
-
-.method_brief {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: center;
-    padding: 0;
-    margin: 120px 0 0 0;
-    gap: 50px;
+.aboutText {
+  max-width: 72ch;
+  margin: 0;
+  font-size: var(--text-l);
+  line-height: 1.5;
 }
 
-.brief_title {
-    font-family: 'DrukTextWideCyr-Medium';
-    font-size: 18px;
-    line-height: 18px;
-    font-weight: 400;
-    color: black;
-    margin: 0;
-    padding: 0;
-    text-transform: uppercase;
+/* Фото работ: три в ряд, на телефоне — два */
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--card-inset);
+  margin: var(--card-inset) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.brief_text {
-    font-family: 'Neue_machina';
-    font-size: 18px;
-    line-height: 22px;
-    font-weight: 400;
-    color: black;
-    margin: 0;
-    padding: 0;
-    max-width: 100%;
-    text-align: justify;
+.shot {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-card-s);
+  background: var(--color-stage);
 }
 
-.blocks_wrapper {
-    width: 100%;
-    box-sizing: border-box;
-    display: flex;
-    justify-content: space-between;
-    align-items: stretch;
-    gap: 10px;
+.moreTitle {
+  margin: 0 0 24px;
+  font-family: var(--font-display);
+  font-size: var(--display-s);
+  font-weight: var(--weight-black);
+  line-height: var(--display-leading);
+  text-transform: uppercase;
 }
 
-.block {
-    width: 50%;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: flex-start;
-    box-sizing: border-box;
-    margin: 0;
-    padding: 50px;
-    border: 1px solid black;
-    border-radius: 20px;
-    gap: 50px;
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.pros_list {
-    width: 100%;
-    list-style-type: none;
-    margin: 0;
-    padding: 0;
+/* Контурные «таблетки», как вкладки методов в блоке «Цена» */
+.moreLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 8px 18px;
+  border: var(--border-control) solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  transition:
+    background-color var(--duration) var(--ease),
+    color var(--duration) var(--ease);
 }
 
-.pros_list_item {
-    font-family: 'Neue_machina';
-    font-size: 18px;
-    line-height: 22px;
-    font-weight: 400;
-    color: black;
+@media (hover: hover) {
+  .moreLink:hover {
+    background: var(--color-ink);
+    color: var(--color-white);
+  }
 }
 
-.method_gallery {
-    border-radius: 20px;
-    width: 100%;
-    margin: 120px 0 0 0;
-    padding: 0;
-    box-sizing: border-box;
-    overflow: hidden;
-    display: flex;
-    flex-direction: row;
-    justify-content: flex-start;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 10px;
+.moreLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
-.gallery_img {
-    width: calc((100% - 20px) / 3);
-    object-fit: cover;
-    height: 50vh;
-    border-radius: 20px;
+@media (max-width: 1023px) {
+  .about {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cover {
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+  }
+
+  .aboutBody {
+    padding: 16px 16px 24px;
+  }
 }
 
-.method_description {
-    width: 100%;
-    box-sizing: border-box;
-    overflow: hidden;
-    margin: 120px 0 0 0;
-    padding: 0; 
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: center;
-    gap: 50px;
-}
+@media (max-width: 599px) {
+  .aboutBody {
+    gap: 24px;
+    padding: 8px 8px 16px;
+  }
 
-.description_list {
-    width: 75%;
-    list-style-type: none;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: flex-start;
-    margin: 0;
-    padding: 0;
-    gap: 20px;
-}
+  .aboutText {
+    font-size: var(--text-m);
+  }
 
-.description_listItem {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: flex-start;
-    gap: 10px;
-}
+  .gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.listItem_title {
-    font-family: 'Neue_machina';
-    font-size: 18px;
-    line-height: 22px;
-    font-weight: 800;
-    color: black;
-    margin: 0;
-    padding: 0;
-    max-width: 75%;
-    text-align: justify;
-    text-transform: uppercase;
-}
-
-.listItem_text {
-    font-family: 'Neue_machina';
-    font-size: 18px;
-    line-height: 22px;
-    font-weight: 400;
-    color: black;
-    margin: 0;
-    padding: 0;
-    text-align: justify;
-}
-
-.more_block {
-    width: 100%;
-    box-sizing: border-box;
-    display: flex;
-    justify-content: space-between;
-    align-items: stretch;
-    gap: 10px;
-    margin: 120px 0 0 0;
-}
-
-.link_wrapper {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: flex-start;
-    
-}
-
-.link_wrapper > a {
-    color: black;
-    font-family: 'Neue_machina';
-    font-size: 18px;
-    line-height: 22px;
-    font-weight: 400;
-    text-transform: lowercase;
-}
-
-.method_description {
-    width: 100%;
-    box-sizing: border-box;
-    overflow: hidden;
-    margin: 120px 0 0 0;
-    padding: 50px; 
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: flex-start;
-    gap: 50px;
-    border: 1px solid black;
-    border-radius: 20px;
-}
-
-.robots_block {
-    width: 100%;
-    box-sizing: border-box;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: flex-start;
-}
-
-.robots_block > h1,
-.robots_block > p,
-.robots_block > h2,
-.robots_block > ul,
-.robots_block > h3 {
-    font-family: 'Neue_machina';
-    font-size: 10px;
-    line-height: 10px;
-    font-weight: 200;
-    color: black;
-    margin: 0;
-    padding: 0;
-    list-style-type: none;
-}
-
-@media (max-width: 1020px) {
-    .method_title {
-        font-size: 34px;
-        line-height: 34px;
-    }
-    .listItem_title,
-    .brief_title {
-        font-size: 16px;
-        line-height: 16px;
-    }
-    .listItem_text,
-    .brief_text {
-        font-size: 16px;
-        line-height: 20px;
-    }
-
-}
-
-@media (max-width: 700px) {
-    .main_text_wrapper {
-        padding: 20px;
-    }
-    .more_block {
-        flex-direction: column;
-        justify-content: flex-start;
-        align-items: flex-start;
-    }
-}
-
-@media (max-width: 500px) {
-    .method_titleWrapper {
-        padding: 20px;
-    }
-    
-    .method_title {
-        font-size: 26px;
-        line-height: 26px;
-    }
-    .listItem_title,
-    .brief_title {
-        font-size: 14px;
-        line-height: 14px;
-    }
-    .listItem_text,
-    .brief_text {
-        font-size: 14px;
-        line-height: 18px;
-        
-    }
-    .brief_text {
-        max-width: 90%;
-    }
-
-    .description_list {
-        width: 90%;
-    }
-}
-
-
-@media (max-width: 750px) {
-    .gallery_img {
-        width: calc((100% - 20px) / 2);
-        height: 30vh;
-    }
-}
-
-@media (max-width: 700px) {
-    .brief_text,
-    .listItem_title,
-    .listItem_text {
-        text-align: left;
-    }
-}
-
-@media (max-width: 500px) {
-    .method_title {
-        font-size: min(26px, 6.2vw);
-        line-height: 1.05;
-        word-break: normal;
-        hyphens: manual;
-    }
+  .moreTitle {
+    font-size: var(--display-s-compact);
+  }
 }
