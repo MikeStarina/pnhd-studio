@@ -78,7 +78,7 @@
 
 @media (hover: hover) {
   .item:hover .photo {
-    transform: scale(1.04);
+    transform: scale(var(--photo-hover-scale));
   }
 }
 

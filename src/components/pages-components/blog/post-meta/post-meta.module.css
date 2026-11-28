@@ -1,0 +1,30 @@
+/* Пункты через салатовую точку — как разделитель в крошках */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  color: var(--color-ink-64);
+  font-size: var(--text-caption);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+:global([data-tone='black']) .meta {
+  color: var(--color-white-48);
+}
+
+.meta > :not(:last-child) {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.meta > :not(:last-child)::after {
+  content: '';
+  width: 5px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-lime);
+}

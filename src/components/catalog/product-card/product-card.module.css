@@ -307,7 +307,7 @@
   }
 
   .card:hover .photo {
-    transform: scale(1.03);
+    transform: scale(var(--photo-hover-scale));
   }
 
   .swatch:hover::before {

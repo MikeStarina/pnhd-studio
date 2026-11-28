@@ -1,0 +1,180 @@
+.crumbs :global(.breadcrumbs) {
+  margin: 0 0 var(--header-gap);
+}
+
+/* Заголовок и текст — колонкой для чтения (--prose-width) по центру; обложка — шире, на всю сетку */
+.head,
+.prose {
+  max-width: var(--prose-width);
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--display-l);
+  font-weight: var(--weight-black);
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.lead {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+}
+
+.cover {
+  aspect-ratio: 21 / 9;
+  margin: 40px 0 56px;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Разметка из админки: h2, h3, p, a, br */
+.prose {
+  font-size: var(--text-l);
+  line-height: 1.6;
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose p {
+  margin: 0 0 1em;
+}
+
+/* Редактор админки ставит пустые абзацы и <br> между абзацами — они дают дыры в тексте.
+   Переносы внутри абзаца остаются */
+.prose p:empty,
+.prose > br {
+  display: none;
+}
+
+.prose h2,
+.prose h3 {
+  margin: 48px 0 16px;
+  font-family: var(--font-display);
+  font-weight: var(--weight-black);
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.prose h2 {
+  font-size: var(--display-s);
+}
+
+.prose h3 {
+  font-size: var(--display-s-compact);
+}
+
+.prose a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.prose a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .prose a:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: var(--prose-width);
+  margin: 56px auto 0;
+  padding-top: 40px;
+  border-top: 1px solid var(--color-line);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--text-l);
+  line-height: 1.4;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 1023px) {
+  .cover {
+    aspect-ratio: 2 / 1;
+    margin: 32px 0 40px;
+  }
+
+  .prose h2,
+  .prose h3 {
+    margin-top: 40px;
+  }
+
+  .bar {
+    margin-top: 40px;
+    padding-top: 24px;
+  }
+}
+
+@media (max-width: 599px) {
+  .cover {
+    aspect-ratio: 4 / 3;
+    margin: 24px 0 32px;
+  }
+
+  .prose,
+  .lead {
+    font-size: var(--text-m);
+  }
+
+  .prose h2 {
+    font-size: var(--display-s-compact);
+  }
+
+  .prose h3 {
+    font-size: var(--text-l);
+  }
+
+  .bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .hint {
+    font-size: var(--text-m);
+  }
+
+  .list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

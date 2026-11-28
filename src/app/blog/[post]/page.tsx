@@ -1,75 +1,100 @@
 import React from 'react';
-import styles from './page.module.scss';
-import classNames from 'classnames/bind';
-import {getPosts} from '@/app/utils/constants';
-import {resolveMediaUrl} from '@/app/utils/product-photos';
-import {SITE_INFO} from "@/app/constants";
-import {Metadata} from "next";
-import {notFound} from "next/navigation";
+import { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { getPosts } from '@/app/utils/constants';
+import { resolveMediaUrl } from '@/app/utils/product-photos';
+import { SITE_INFO } from '@/app/constants';
 import Breadcrumbs from '@/components/shared-components/breadcrumbs/Breadcrumbs';
+import Section from '@/components/home/section/section';
+import SectionHead from '@/components/home/section-head/section-head';
+import MoreLink from '@/components/home/more-link/more-link';
+import PostCard from '@/components/pages-components/blog/post-card/post-card';
+import PostMeta from '@/components/pages-components/blog/post-meta/post-meta';
+import { constructorHref } from '@/components/site/links';
+import styles from './page.module.css';
 
-const cx = classNames.bind(styles);
+export async function generateMetadata({ params }: { params: { post: string } }): Promise<Metadata> {
+  const { posts } = await getPosts();
+  const post = posts.find((item) => item.slug === params.post);
 
-export async function generateMetadata({params}: {
-    params: { post: string };
-}): Promise<Metadata> {
-    const {posts} = await getPosts();
-    const post = posts.find((item) => item.slug === params.post);
-
-    return {
-        title: post ? `${post.title} | PINHEAD STUDIO` : 'Блог | PINHEAD STUDIO',
-        description: post?.subtitle,
-        alternates: {
-            canonical: SITE_INFO.domain + '/blog/' + params.post,
-        },
-    }
+  return {
+    title: post ? `${post.title} | PINHEAD STUDIO` : 'Блог | PINHEAD STUDIO',
+    description: post?.subtitle,
+    metadataBase: new URL(SITE_INFO.domain),
+    alternates: { canonical: `/blog/${params.post}` },
+    openGraph: post
+      ? { type: 'article', title: post.title, description: post.subtitle, images: resolveMediaUrl(post.cover) }
+      : undefined,
+  };
 }
 
 export const generateStaticParams = async () => {
-    const {posts} = await getPosts();
-    return (posts ?? []).filter((item) => item.slug).map((item) => ({ post: item.slug }));
-}
+  const { posts } = await getPosts();
+  return posts.filter((item) => item.slug).map((item) => ({ post: item.slug }));
+};
 
-// Allow on-demand generation for newly published posts (admin create).
-// With `false`, /blog/[new-slug] stays 404 until the next full rebuild.
+// Новые статьи из админки открываются сразу, без пересборки сайта
 export const dynamicParams = true;
 
-const PostPage = async ({params}: { params: { post: string } }) => {
-    const {posts} = await getPosts();
-    const post = posts.find((item) => item.slug === params.post);
+const PostPage = async ({ params }: { params: { post: string } }) => {
+  const { posts } = await getPosts();
+  const post = posts.find((item) => item.slug === params.post);
 
-    if (!post) {
-        notFound();
-    }
+  if (!post) {
+    notFound();
+  }
 
-    return (
-        <section className={cx('postPage')}>
-            <Breadcrumbs items={[{label: 'Главная', href: '/'}, {label: 'Блог', href: '/blog'}, {label: post.title, href: '/blog/'+post.slug}]} />
-            <div className={cx('postPage__head')}>
-                <div className={cx('postPage__head-block', 'postPage__head-block_left')}>
-                    <div className="">
-                        <p className={cx('postPage__post-info-text')}># 00{post.post_id}</p>
-                        <h1 className={cx('postPage__post-title')}>{post.title}</h1>
-                        <p className={cx('postPage__post-subtitle')}>{post.subtitle}</p>
-                    </div>
-                    <div className="">
-                        <p className={cx('postPage__post-info-text')}>{'>> '}</p>
-                        <p className={cx('postPage__post-info-text')}>{post.createdAt}</p>
-                        <p className={cx('postPage__post-info-text')}>Автор: {post.author}</p>
-                        <p className={cx('postPage__post-info-text')}>{post.hashtags}</p>
-                    </div>
-                </div>
-                <div className={cx('postPage__head-block', 'postPage__head-block_right')}>
-                    <div>
-                        <img src={resolveMediaUrl(post.cover)} alt='Обложка поста'/>
-                    </div>
-                </div>
-            </div>
+  const others = posts.filter((item) => item.post_id !== post.post_id).sort((a, b) => b.post_id - a.post_id).slice(0, 2);
 
-            <div className={cx('postPage__main-text-block')} dangerouslySetInnerHTML={post.blog}>
-            </div>
-        </section>
-    )
-}
+  return (
+    <div data-layout="wide" data-inner-page>
+      <Section tone="white" labelledBy="post-title">
+        <div className={styles.crumbs}>
+          <Breadcrumbs
+            items={[
+              { label: 'Главная', href: '/' },
+              { label: 'Блог', href: '/blog' },
+              { label: post.title, href: `/blog/${post.slug}` },
+            ]}
+          />
+        </div>
+        <article className={styles.article}>
+          <header className={styles.head} data-reveal>
+            <PostMeta date={post.createdAt} author={post.author} hashtags={post.hashtags} />
+            <h1 id="post-title" className={styles.title}>
+              {post.title}
+            </h1>
+            {post.subtitle && <p className={styles.lead}>{post.subtitle}</p>}
+          </header>
+          <div className={styles.cover} data-reveal>
+            {/* eslint-disable-next-line @next/next/no-img-element -- обложки лежат на api.pnhd.ru, вне remotePatterns */}
+            <img src={resolveMediaUrl(post.cover)} alt="" className={styles.image} />
+          </div>
+          {/* Текст статьи — HTML из админки блога */}
+          <div className={styles.prose} dangerouslySetInnerHTML={post.blog} />
+        </article>
+        <div className={styles.bar}>
+          <p className={styles.hint}>Собери вещь с&nbsp;принтом в&nbsp;конструкторе&nbsp;— цена видна сразу</p>
+          <MoreLink href={constructorHref}>Нанести принт</MoreLink>
+        </div>
+      </Section>
+
+      {others.length > 0 && (
+        <Section tone="black" labelledBy="more-posts-title">
+          <SectionHead
+            titleId="more-posts-title"
+            title="Ещё статьи"
+            action={<MoreLink href="/blog">Весь блог</MoreLink>}
+          />
+          <ul className={styles.list} data-reveal-group>
+            {others.map((item) => (
+              <PostCard key={item.post_id} post={item} headingLevel="h3" />
+            ))}
+          </ul>
+        </Section>
+      )}
+    </div>
+  );
+};
 
 export default PostPage;
