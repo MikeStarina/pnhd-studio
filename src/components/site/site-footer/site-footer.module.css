@@ -276,6 +276,94 @@ a.contact:hover,
   }
 }
 
+/* Компактный подвал внутренних страниц: три тонкие строки — логотип и меню; контакты и мессенджеры; документы.
+   Кнопки «Нанести принт» нет: она уже в шапке и в призыве в конце страницы */
+.compact .inner {
+  gap: var(--footer-compact-gap);
+  padding-top: var(--footer-compact-pad);
+}
+
+/* Не помещается меню рядом с логотипом — flex сам переносит его строкой ниже, к левому краю */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--footer-line-gap) var(--footer-inline-gap);
+  font-style: normal;
+}
+
+.smallLogo {
+  display: block;
+  flex: none;
+}
+
+.smallLogo img {
+  display: block;
+  width: auto;
+  height: var(--footer-logo-s);
+}
+
+.inlineNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--footer-line-gap) var(--footer-inline-gap);
+}
+
+.inlineNav .navLink {
+  height: var(--footer-row);
+}
+
+.inlineContacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--footer-line-gap) var(--footer-inline-gap);
+}
+
+.phoneS {
+  color: var(--color-white);
+  font-family: var(--font-display);
+  font-size: var(--text-l);
+  font-weight: var(--weight-black);
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--duration) var(--ease);
+}
+
+.contactS {
+  color: var(--color-dim);
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  text-decoration: none;
+  transition: color var(--duration) var(--ease);
+}
+
+.phoneS:hover,
+a.contactS:hover {
+  color: var(--color-lime);
+}
+
+.compact .socials {
+  margin-top: 0;
+}
+
+@media (max-width: 599px) {
+  /* На телефоне меню — в две колонки сверху вниз, как в полном подвале */
+  .inlineNav {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(4, var(--footer-row));
+    gap: 6px 32px;
+  }
+
+  .inlineContacts {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 /* Подвал открывается из-под страницы: край поднимается, а содержимое отстаёт и догоняет к полному показу.
    Без animation-timeline подвал просто въезжает со страницей */
 @supports (animation-timeline: view()) {

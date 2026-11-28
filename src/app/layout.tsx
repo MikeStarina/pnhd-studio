@@ -74,7 +74,8 @@ export default function RootLayout({
           </ChromeGate>
           <main>{children}</main>
           <ChromeGate part="footer">
-            <SiteFooter />
+            {/* Год считается на сервере: в браузере в первые часы 1 января он другой, и гидрация не сошлась бы */}
+            <SiteFooter year={new Date().getFullYear()} />
           </ChromeGate>
           {/* Roistat и коллтрекинг UIS ставят свои cookie: после отказа в уведомлении о cookie их не загружаем, как и Метрику */}
           <Script id='roistat'>
