@@ -147,10 +147,41 @@ const Page: React.FC = () => (
         title="Как заказать вещь с&nbsp;принтом"
         lead="Сначала выбираешь вещь, потом наносишь принт&nbsp;— как в&nbsp;обычном магазине одежды. Цена видна сразу"
       />
-      <div className={styles.cover} data-reveal>
-        <Image src={cover} alt="Яркие принты на ткани крупным планом" className={styles.image} priority sizes="100vw" />
+      <div className={styles.about} data-reveal>
+        <div className={styles.cover}>
+          <Image
+            src={cover}
+            alt="Яркие принты на ткани крупным планом"
+            className={styles.image}
+            priority
+            sizes="(max-width: 1023px) 100vw, 40vw"
+          />
+        </div>
+        <div className={styles.aboutBody}>
+          <h2 className={styles.aboutTitle}>О&nbsp;сайте и&nbsp;конструкторе</h2>
+          <div className={styles.aboutText}>
+          <p>
+            Заказывать одежду с&nbsp;принтом онлайн долго было мучением: в&nbsp;каждом сервисе что-то мешало, а&nbsp;сам
+            заказ растягивался. Поэтому мы сделали свой конструктор с&nbsp;нуля.
+          </p>
+          <p>
+            <strong>Сначала вещь, потом принт.</strong> Во&nbsp;многих конструкторах сразу просят загрузить картинку,
+            а&nbsp;выбор изделия прячется где-то ниже. Нам ближе обычный магазин одежды: выбираешь футболку или худи,
+            а&nbsp;потом наносишь на&nbsp;неё принт.
+          </p>
+          <p>
+            <strong>Всё нужное&nbsp;— без хаоса.</strong> Текст со&nbsp;шрифтами и&nbsp;обводкой, готовые принты,
+            кадрирование и&nbsp;выравнивание по&nbsp;зоне печати есть прямо в&nbsp;конструкторе, а&nbsp;цена считается
+            сразу, пока собираешь вещь.
+          </p>
+          <p>
+            Мы продолжаем развивать конструктор&nbsp;— новости в&nbsp;наших соцсетях. А&nbsp;ниже&nbsp;— как
+            им&nbsp;пользоваться, чтобы заказ получился быстро и&nbsp;без переделок.
+          </p>
+          </div>
+        </div>
       </div>
-      <Steps items={steps} />
+      <Steps items={steps} centered />
     </Section>
 
     <Section tone="black" labelledBy="howto-tips-title">

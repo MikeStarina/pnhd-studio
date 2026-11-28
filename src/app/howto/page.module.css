@@ -2,20 +2,63 @@
   margin: 0 0 var(--header-gap);
 }
 
-/* Обложка страницы — фото с прежнего /howto, широкой карточкой как у статьи блога */
-.cover {
-  aspect-ratio: 21 / 9;
+/* «О сайте и конструкторе» — одна карточка с фото прежнего /howto: фото слева на всю высоту (40%), текст справа (60%).
+   Фото вложено в карточку с отступом --card-inset, поэтому его скругление меньше на этот отступ */
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--card-inset);
   margin: 0 0 72px;
-  overflow: hidden;
+  padding: var(--card-inset);
   border-radius: var(--radius-card);
   background: var(--color-surface);
 }
 
+.cover {
+  position: relative;
+  min-height: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--radius-card) - var(--card-inset));
+  background: var(--color-stage);
+}
+
 .image {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.aboutBody {
+  padding: 32px 32px 32px 16px;
+}
+
+.aboutTitle {
+  margin: 0 0 24px;
+  font-family: var(--font-display);
+  font-size: var(--display-s);
+  font-weight: var(--weight-black);
+  line-height: var(--display-leading);
+  text-transform: uppercase;
+}
+
+.aboutText {
+  max-width: 72ch;
+  font-size: var(--text-l);
+  line-height: 1.5;
+}
+
+.aboutText p {
+  margin: 0;
+}
+
+.aboutText p + p {
+  margin-top: 16px;
+}
+
+.aboutText strong {
+  font-weight: var(--weight-bold);
 }
 
 /* Подсказки: название слева, пояснение справа, строки разделены линией */
@@ -83,10 +126,26 @@
   text-underline-offset: 3px;
 }
 
+/* На планшете и телефоне — фото сверху целиком, в родных пропорциях, текст под ним */
 @media (max-width: 1023px) {
   .cover {
-    aspect-ratio: 2 / 1;
+    aspect-ratio: 2180 / 932;
+  }
+
+  .about {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aboutBody {
+    padding: 16px 16px 24px;
+  }
+
+  .about {
     margin-bottom: 48px;
+  }
+
+  .aboutTitle {
+    font-size: var(--display-s-compact);
   }
 
   .tip {
@@ -109,12 +168,16 @@
 }
 
 @media (max-width: 599px) {
-  .cover {
-    aspect-ratio: 4 / 3;
+  .about {
     margin-bottom: 40px;
   }
 
-  .tipText {
+  .aboutBody {
+    padding: 8px 8px 16px;
+  }
+
+  .tipText,
+  .aboutText {
     font-size: var(--text-m);
   }
 

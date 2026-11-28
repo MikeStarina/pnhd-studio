@@ -1,4 +1,4 @@
-/* Путь заказа: четыре шага в ряд, номера соединены линией со стрелкой.
+/* Путь заказа: четыре шага в ряд, номера соединены линией со стрелкой (у варианта data-centered — по центру колонок).
    Планшет и телефон — столбиком, линия идёт вниз слева */
 .list {
   display: grid;
@@ -62,6 +62,33 @@
   font-size: var(--text-m);
   line-height: 1.5;
   color: color-mix(in srgb, currentColor 72%, transparent);
+}
+
+/* По центру (только в ряд): у колонки поля по 12 px, номер и текст по центру. Линия вынута из потока и тянется
+   от края номера до края номера следующей колонки: центры соседних номеров отстоят ровно на ширину колонки */
+@media (min-width: 1024px) {
+  .list[data-centered] .item {
+    position: relative;
+    align-items: center;
+    padding: 0 12px;
+    text-align: center;
+  }
+
+  .list[data-centered] .track {
+    margin: 0 0 32px;
+  }
+
+  .list[data-centered] .line {
+    position: absolute;
+    top: calc((var(--step-badge) - var(--step-arrow)) / 2);
+    left: calc(50% + var(--step-badge) / 2 + 12px);
+    width: calc(100% - var(--step-badge) - 24px);
+    margin: 0;
+  }
+
+  .list[data-centered] .text {
+    margin: 0 auto;
+  }
 }
 
 @media (max-width: 1023px) {

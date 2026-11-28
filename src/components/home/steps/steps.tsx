@@ -4,9 +4,12 @@ import styles from './steps.module.css';
 
 export type Step = { title: string; text: React.ReactNode };
 
-/** Шаги по порядку — путь заказа: номер в круге, линия со стрелкой к следующему шагу, название и пояснение. */
-const Steps: React.FC<{ items: Step[] }> = ({ items }) => (
-  <ol className={styles.list} data-reveal-group>
+/**
+ * Шаги по порядку — путь заказа: номер в круге, линия со стрелкой к следующему шагу, название и пояснение.
+ * `centered` — на компьютере номер и текст по центру колонки, линия идёт от номера к номеру; в столбик — как обычно.
+ */
+const Steps: React.FC<{ items: Step[]; centered?: boolean }> = ({ items, centered }) => (
+  <ol className={styles.list} data-centered={centered || undefined} data-reveal-group>
     {items.map((item, i) => (
       <li key={item.title} className={styles.item}>
         <div className={styles.track} aria-hidden="true">
