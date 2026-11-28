@@ -1,192 +1,138 @@
 import React from 'react';
-import styles from './page.module.css';
-import Image from "next/image";
-import PriceScreen from "@/components/pages-components/main-page/price-screen/price-screen";
-import MapScreen from "@/components/pages-components/main-page/map-screen/map-screen";
-import { Metadata } from "next";
+import { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { SITE_INFO } from '@/app/constants';
+import methodsData from '@/app/utils/print-methods-data';
 import { ssOptions } from '@/app/utils/method-options-data';
-import {prices} from "@/app/utils/constants";
-import MarkupScript from "@/components/shared-components/markup-script/markup-script";
-import AdvantagesComponent from "@/components/pages-components/method-page/advantages/advantages";
 import Breadcrumbs from '@/components/shared-components/breadcrumbs/Breadcrumbs';
+import MarkupScript from '@/components/shared-components/markup-script/markup-script';
+import Section from '@/components/home/section/section';
+import SectionHead from '@/components/home/section-head/section-head';
+import MoreLink from '@/components/home/more-link/more-link';
+import PriceEstimate from '@/components/home/price-estimate/price-estimate';
+import Delivery from '@/components/home/delivery/delivery';
+import SeoText from '@/components/catalog/seo-text/seo-text';
+import LandingIntro from '@/components/site/landing/landing-intro';
+import LandingLinks from '@/components/site/landing/landing-links';
+import { constructorHref, ogImageHref } from '@/components/site/links';
+import { typograph } from '@/components/site/typograph';
+import { constructorMethods, optionFacts, optionHeading, optionSeoHtml, serviceOffers } from '../../method-texts';
+import styles from './page.module.css';
 
+type Params = { slug: string; type: string };
 
+const findOption = ({ slug, type }: Params) => ssOptions.find((item) => item.slug === slug && item.type === type);
 
-export const generateMetadata = ({ params }: { params: { slug: string, type: string }}): Metadata => {
-    const { slug, type } = params;
-    const option: typeof ssOptions[0] = ssOptions.filter((item) => item.slug === slug && item.type === type)[0];
-
-    return {
-        title: option?.meta.metaTitle,
-        description: option?.meta.metaDescription,
-        keywords: option?.meta.metaKeywords,
-        alternates: {
-            canonical: `https://studio.pnhd.ru/methods/${slug}/${type}`,
-        },
-        openGraph: {
-            type: 'website',
-            url: `https://studio.pnhd.ru/methods/${slug}/${type}`,
-            title: option?.title,
-            description: option?.subtitle,
-            siteName: 'ПИНХЭД СТУДИЯ',
-        }
-    }
-}
 export const dynamicParams = false;
-export const generateStaticParams = async ({ params }: { params: { slug: string }}) => {
-    const filtered = ssOptions.filter((item) => item.slug === params.slug);
-    return filtered.map((item) => ({type: item.type }))
-}
+export const generateStaticParams = async ({ params }: { params: { slug: string } }) =>
+  ssOptions.filter((item) => item.slug === params.slug).map((item) => ({ type: item.type }));
 
+export const generateMetadata = ({ params }: { params: Params }): Metadata => {
+  const option = findOption(params);
+  const path = `/methods/${params.slug}/${params.type}`;
+  return {
+    title: option?.meta.metaTitle,
+    description: option?.meta.metaDescription,
+    keywords: option?.meta.metaKeywords,
+    metadataBase: new URL(SITE_INFO.domain),
+    alternates: { canonical: path },
+    openGraph: {
+      type: 'website',
+      url: path,
+      title: option && optionHeading(option),
+      description: option?.meta.metaDescription,
+      siteName: 'ПИНХЭД СТУДИЯ',
+      images: ogImageHref,
+    },
+  };
+};
 
-const MethodOptionsPage: React.FC<{
-    params: { slug: string, type: string };
-}> = ({ params }) => {
-    const {slug, type} = params;
-    const option: typeof ssOptions[0] = ssOptions.filter((item) => item.slug === slug && item.type === type)[0];
+/** Подстраница метода («DTG печать на футболках»): кратко, плюсы и минусы, фото, цены, как получить заказ, SEO-текст и ссылки */
+const Page: React.FC<{ params: Params }> = ({ params }) => {
+  const option = findOption(params);
+  const method = methodsData.find((item) => item.slug === params.slug);
+  if (!option || !method) notFound();
+  const heading = optionHeading(option);
+  const path = `/methods/${option.slug}/${option.type}`;
+  const siblings = ssOptions.filter((item) => item.slug === option.slug && item.type !== option.type);
 
-    const jsonLdWebPage = {
-        "@context": "https://schema.org",
-        "@type": "WebPage",
-        "name": `${option.title} ${option.subtitle}`,
-        "description": option?.meta.metaDescription ?? "",
-        "url": `https://studio.pnhd.ru/methods/${option?.slug}/${option?.type}`
-        ,
-        "mainEntity": {
-            "@type": "Service",
-            "name": (option.title ?? "").replace(/>/g, '').trim()
-        },
-        "primaryImageOfPage": {
-            "@type": "ImageObject",
-            "url": `https://studio.pnhd.ru${option.cover.src ?? ""}`,
-        }
-    }
-    const offers: object[] = [];
+  return (
+    <div data-layout="wide" data-inner-page>
+      <Section tone="white" labelledBy="option-title">
+        <div className={styles.crumbs}>
+          <Breadcrumbs
+            items={[
+              { label: 'Главная', href: '/' },
+              { label: 'Методы нанесения', href: '/methods' },
+              { label: method.main_title, href: `/methods/${method.slug}` },
+              { label: heading, href: path },
+            ]}
+          />
+        </div>
+        <SectionHead as="h1" titleId="option-title" title={typograph(heading)} />
+        <LandingIntro
+          cover={option.cover}
+          coverAlt={`${heading}: пример работы`}
+          text={typograph(option.mainText.trim() || method.brief_subtitle)}
+          facts={optionFacts(option)}
+          action={
+            constructorMethods.includes(option.slug) ? (
+              <MoreLink href={constructorHref} size="l">
+                Нанести принт
+              </MoreLink>
+            ) : (
+              <MoreLink href="#price" size="l">
+                Рассчитать заказ
+              </MoreLink>
+            )
+          }
+          gallery={option.gallery}
+        />
+      </Section>
 
-    prices.forEach((priceGroup) => {
-        priceGroup.prices.forEach((price) => {
-            const cleanedPrice = price.price.replace(/Р\./g, '').trim();
-            if (cleanedPrice.includes('/')) {
-                const [whitePrice, colorPrice] = cleanedPrice.split('/').map(p => p.trim());
-                offers.push({
-                    "@type": "Offer",
-                    "price": whitePrice,
-                    "priceCurrency": "RUB",
-                    "description": `${priceGroup.name} ${price.format} на белой ткани`,
-                    "availability": "https://schema.org/InStock"
-                });
-                offers.push({
-                    "@type": "Offer",
-                    "price": colorPrice,
-                    "priceCurrency": "RUB",
-                    "description": `${priceGroup.name} ${price.format} на цветной ткани`,
-                    "availability": "https://schema.org/InStock"
-                });
-            } else {
-                offers.push({
-                    "@type": "Offer",
-                    "price": cleanedPrice,
-                    "priceCurrency": "RUB",
-                    "description": `${priceGroup.name} ${price.format}`,
-                    "availability": "https://schema.org/InStock"
-                });
-            }
-        });
-    });
-    const jsonLdService = {
-        "@context": "https://schema.org",
-        "@type": "Service",
-        "name": `${option.title} ${option.subtitle}`,
-        "description": option?.mainText ?? "",
-        "provider": {
-            "@type": "LocalBusiness",
-            "name": "PNHD>STUDIO",
-            "address": {
-                "@type": "PostalAddress",
-                "addressLocality": "Санкт-Петербург",
-                "streetAddress": "ул. Чапыгина, д. 1"
-            }
-        },
-        "areaServed": "Санкт-Петербург",
-        "offers": offers
-    }
-    const breadcrumbItems = [
-        {label: 'Главная', href: '/'},
-        {label: 'Методы печати', href: '/methods'},
-        {label: (option.title ?? "").replace(/>/g, '').trim(), href: `/methods/${option?.slug}`},
-        {label: option.subtitle, href: `/methods/${option?.slug}/${option?.type}`},
-    ];
+      <PriceEstimate source="methods" />
+      <Delivery />
+      <SeoText html={optionSeoHtml(option)} />
 
-    return (
-        <>
-            { option && (
-                <>
-                    <Breadcrumbs items={breadcrumbItems} />
-                    <section className={styles.method_mainScreen}>
-                        <div className={styles.method_titleWrapper}>
-                            <h1
-                                className={styles.method_title}
-                            >{`${option.title} ${option.subtitle}`}</h1>
-                        </div>
-                        <Image
-                            src={option.cover}
-                            alt="обложка"
-                            className={styles.method_cover}
-                        />
-                    </section>
-                    <section className={styles.method_brief}>
-                        <div className={styles.main_text_wrapper}>
-                            <h2 className={styles.brief_title}>КРАТКО</h2>
-                            <p className={styles.brief_text}>{option.mainText}</p>
-                        </div>
-                        <div className={styles.blocks_wrapper}>
-                            <div className={styles.block}>
-                                <h2 className={styles.brief_title}>ПЛЮСЫ</h2>
-                                <ul className={styles.pros_list}>
-                                    {option.pros && option.pros.split(',').map((item, index) => (
-                                        <li className={styles.pros_list_item} key={index}>{item}</li>
-                                    ))}
-                                </ul>
-                            </div>
-                            <div className={styles.block}>
-                                <h2 className={styles.brief_title}>МИНУСЫ</h2>
-                                <ul className={styles.pros_list}>
-                                    {option.cons && option.cons.split(',').map((item, index) => (
-                                        <li className={styles.pros_list_item} key={index}>{item}</li>
-                                    ))}
-                                </ul>
-                            </div>
-                        </div>
-                    </section>
+      <LandingLinks
+        id="option-more-title"
+        title="Что&nbsp;ещё почитать"
+        links={[
+          { href: `/methods/${method.slug}`, label: typograph(method.main_title) },
+          ...siblings.map((item) => ({ href: `/methods/${item.slug}/${item.type}`, label: typograph(optionHeading(item)) })),
+          { href: '/methods', label: 'Все методы нанесения' },
+          { href: '/shop', label: 'Каталог одежды' },
+        ]}
+      />
 
-                    <section className={styles.method_gallery}>
-                        {option.gallery && option.gallery.map((item, index) => (
-                            <Image
-                                className={styles.gallery_img}
-                                alt="print sample"
-                                src={item}
-                                loading="lazy"
-                                decoding="async"
-                                key={index}
-                            />
-                        ))}
-                    </section>
-                    <AdvantagesComponent slug={params.slug} />
-                    <PriceScreen />
-                    <MapScreen />
-                    <section></section>
+      <MarkupScript
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: heading,
+          description: option.meta.metaDescription,
+          url: `${SITE_INFO.domain}${path}`,
+          mainEntity: { '@type': 'Service', name: heading },
+          primaryImageOfPage: { '@type': 'ImageObject', url: `${SITE_INFO.domain}${option.cover.src}` },
+        }}
+      />
+      <MarkupScript
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          name: heading,
+          description: option.mainText.trim(),
+          provider: {
+            '@type': 'LocalBusiness',
+            name: 'PNHD>STUDIO',
+            address: { '@type': 'PostalAddress', addressLocality: 'Санкт-Петербург', streetAddress: 'ул. Чапыгина, д. 1' },
+          },
+          areaServed: 'Санкт-Петербург',
+          offers: serviceOffers(),
+        }}
+      />
+    </div>
+  );
+};
 
-                    <section className={styles.method_description}>
-                        <h2 className={styles.brief_title}>AI/RBTS CONTENT</h2>
-                        <div className={styles.robots_block} dangerouslySetInnerHTML={option.robotsText}></div>
-                    </section>
-
-                    <MarkupScript jsonLd={jsonLdWebPage}/>
-                    <MarkupScript jsonLd={jsonLdService}/>
-                </>
-        )}
-        </>
-    )
-}
-
-export default MethodOptionsPage;
+export default Page;

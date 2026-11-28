@@ -1,7 +1,5 @@
 import React from 'react';
 import { Metadata } from 'next';
-import Image from 'next/image';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SITE_INFO } from '@/app/constants';
 import { printsOptions } from '@/app/utils/prints-options-data';
@@ -12,6 +10,8 @@ import MoreLink from '@/components/home/more-link/more-link';
 import PriceEstimate from '@/components/home/price-estimate/price-estimate';
 import Delivery from '@/components/home/delivery/delivery';
 import SeoText from '@/components/catalog/seo-text/seo-text';
+import LandingIntro from '@/components/site/landing/landing-intro';
+import LandingLinks from '@/components/site/landing/landing-links';
 import { constructorHref, ogImageHref } from '@/components/site/links';
 import { typograph } from '@/components/site/typograph';
 import styles from './page.module.css';
@@ -62,56 +62,32 @@ const Page: React.FC<{ params: { slug: string } }> = ({ params }) => {
           />
         </div>
         <SectionHead as="h1" titleId="print-title" title={typograph(print.subtitle)} />
-        <div className={styles.about} data-reveal>
-          <div className={styles.cover}>
-            <Image src={print.cover} alt="Печать принта на ткани" className={styles.image} priority sizes="(max-width: 1023px) 100vw, 40vw" />
-          </div>
-          <div className={styles.aboutBody}>
-            <p className={styles.aboutText}>{typograph(print.mainText || lead)}</p>
+        <LandingIntro
+          cover={print.cover}
+          coverAlt="Печать принта на ткани"
+          text={typograph(print.mainText || lead)}
+          action={
             <MoreLink href={constructorHref} size="l">
               Нанести принт
             </MoreLink>
-          </div>
-        </div>
-        {print.gallery && (
-          <ul className={styles.gallery} aria-label="Примеры печати" data-reveal-group>
-            {print.gallery.map((photo, index) => (
-              <li key={index} className={styles.shot}>
-                <Image src={photo} alt={`Пример печати, фото ${index + 1}`} className={styles.image} sizes="(max-width: 599px) 50vw, 33vw" />
-              </li>
-            ))}
-          </ul>
-        )}
+          }
+          gallery={print.gallery}
+        />
       </Section>
 
       <PriceEstimate source="prints" />
       <Delivery />
       <SeoText html={html} />
 
-      <Section tone="white" labelledBy="print-more-title">
-        <h2 id="print-more-title" className={styles.moreTitle}>
-          Что&nbsp;ещё печатаем
-        </h2>
-        <ul className={styles.more}>
-          {others.map((item) => (
-            <li key={item.slug}>
-              <Link href={`/prints/${item.slug}`} className={styles.moreLink}>
-                {typograph(item.subtitle)}
-              </Link>
-            </li>
-          ))}
-          <li>
-            <Link href="/methods" className={styles.moreLink}>
-              Методы нанесения
-            </Link>
-          </li>
-          <li>
-            <Link href="/shop" className={styles.moreLink}>
-              Каталог одежды
-            </Link>
-          </li>
-        </ul>
-      </Section>
+      <LandingLinks
+        id="print-more-title"
+        title="Что&nbsp;ещё печатаем"
+        links={[
+          ...others.map((item) => ({ href: `/prints/${item.slug}`, label: typograph(item.subtitle) })),
+          { href: '/methods', label: 'Методы нанесения' },
+          { href: '/shop', label: 'Каталог одежды' },
+        ]}
+      />
     </div>
   );
 };
