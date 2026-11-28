@@ -1,0 +1,171 @@
+.crumbs :global(.breadcrumbs) {
+  margin: 0 0 var(--header-gap);
+}
+
+/* С оглавлением: слева узкая колонка, закреплённая под шапкой; справа текст шириной --prose-width.
+   Без оглавления текст стоит колонкой по левому краю сетки, как заголовок */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, var(--prose-width));
+  gap: 64px;
+}
+
+.layout[data-toc] {
+  grid-template-columns: minmax(220px, 1fr) minmax(0, var(--prose-width));
+}
+
+.toc {
+  position: sticky;
+  top: calc(var(--header-height) + var(--header-gap));
+  align-self: start;
+  max-height: calc(100svh - var(--header-height) - 2 * var(--header-gap));
+  overflow-y: auto;
+}
+
+.tocList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tocLink {
+  display: block;
+  padding: 6px 0;
+  color: var(--color-ink-64);
+  font-size: var(--text-s);
+  line-height: 1.35;
+  text-decoration: none;
+  transition: color var(--duration) var(--ease);
+}
+
+.tocLink:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* Текущий раздел — чёрный, остальные приглушены. Только цвет: жирное начертание шире на 1–3 px,
+   и при прокрутке пункты, переключаясь, дёргают текст вбок */
+.tocLink[aria-current] {
+  color: var(--color-ink);
+}
+
+@media (hover: hover) {
+  .tocLink:hover {
+    color: var(--color-ink);
+  }
+}
+
+.prose {
+  font-size: var(--text-l);
+  line-height: 1.6;
+}
+
+.part + .part {
+  margin-top: 48px;
+}
+
+.heading {
+  margin: 0 0 20px;
+  font-family: var(--font-display);
+  font-size: var(--display-s-compact);
+  font-weight: var(--weight-black);
+  line-height: 1.1;
+  text-transform: uppercase;
+  /* Переход из оглавления: раздел встаёт под шапкой, а не прячется за ней */
+  scroll-margin-top: calc(var(--header-height) + var(--header-gap));
+}
+
+.paragraph {
+  margin: 0 0 1em;
+}
+
+.number {
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: -0.25em 0 1em;
+  padding: 0 0 0 1.25em;
+}
+
+.list li::marker {
+  color: var(--color-muted);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 56px;
+  padding-top: 32px;
+  border-top: 1px solid var(--color-line);
+}
+
+.question {
+  margin: 0;
+}
+
+.docs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-m);
+  list-style: none;
+}
+
+.prose a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.prose a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .prose a:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+@media (max-width: 1023px) {
+  /* Оглавление нужно, пока виден весь документ сбоку; на планшете и телефоне — только текст */
+  .layout[data-toc] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toc {
+    display: none;
+  }
+
+  .part + .part {
+    margin-top: 40px;
+  }
+}
+
+@media (max-width: 599px) {
+  .prose {
+    font-size: var(--text-m);
+  }
+
+  .heading {
+    font-size: var(--text-l);
+  }
+
+  .footer {
+    margin-top: 40px;
+    padding-top: 24px;
+  }
+}

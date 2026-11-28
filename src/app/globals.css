@@ -61,6 +61,11 @@ html::-webkit-scrollbar {
   outline-offset: 2px;
 }
 
+/* Блок, куда переводит фокус переход по якорю (site/smooth-scroll/anchor-links), — не элемент управления: без рамки */
+[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

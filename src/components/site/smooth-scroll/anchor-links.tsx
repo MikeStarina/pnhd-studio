@@ -70,6 +70,9 @@ export default AnchorLinks;
 
 function scrollToBlock(target: HTMLElement, lenis: Lenis | null) {
   const top = blockTop(target);
+  // Фокус — в блок: следующий Tab идёт по его содержимому, а не по ссылкам, с которых пришли
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: true });
   if (lenis) {
     lenis.scrollTo(top);
     return;
