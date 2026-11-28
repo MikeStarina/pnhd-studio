@@ -16,7 +16,8 @@ import LandingIntro from '@/components/site/landing/landing-intro';
 import LandingLinks from '@/components/site/landing/landing-links';
 import { constructorHref, ogImageHref } from '@/components/site/links';
 import { typograph } from '@/components/site/typograph';
-import { constructorMethods, optionFacts, optionHeading, optionSeoHtml, serviceOffers } from '../../method-texts';
+import { constructorMethods, optionFacts, serviceOffers } from '../../method-texts';
+import { seoBody, seoHeading } from '@/components/site/landing/landing-texts';
 import styles from './page.module.css';
 
 type Params = { slug: string; type: string };
@@ -39,7 +40,7 @@ export const generateMetadata = ({ params }: { params: Params }): Metadata => {
     openGraph: {
       type: 'website',
       url: path,
-      title: option && optionHeading(option),
+      title: option && seoHeading(option),
       description: option?.meta.metaDescription,
       siteName: 'ПИНХЭД СТУДИЯ',
       images: ogImageHref,
@@ -52,7 +53,7 @@ const Page: React.FC<{ params: Params }> = ({ params }) => {
   const option = findOption(params);
   const method = methodsData.find((item) => item.slug === params.slug);
   if (!option || !method) notFound();
-  const heading = optionHeading(option);
+  const heading = seoHeading(option);
   const path = `/methods/${option.slug}/${option.type}`;
   const siblings = ssOptions.filter((item) => item.slug === option.slug && item.type !== option.type);
 
@@ -92,14 +93,14 @@ const Page: React.FC<{ params: Params }> = ({ params }) => {
 
       <PriceEstimate source="methods" />
       <Delivery />
-      <SeoText html={optionSeoHtml(option)} />
+      <SeoText html={seoBody(option)} />
 
       <LandingLinks
         id="option-more-title"
         title="Что&nbsp;ещё почитать"
         links={[
           { href: `/methods/${method.slug}`, label: typograph(method.main_title) },
-          ...siblings.map((item) => ({ href: `/methods/${item.slug}/${item.type}`, label: typograph(optionHeading(item)) })),
+          ...siblings.map((item) => ({ href: `/methods/${item.slug}/${item.type}`, label: typograph(seoHeading(item)) })),
           { href: '/methods', label: 'Все методы нанесения' },
           { href: '/shop', label: 'Каталог одежды' },
         ]}

@@ -12,7 +12,6 @@ import { SITE_INFO } from "@/app/constants";
 import CookieNotice from "@/components/site/cookie-notice/cookie-notice";
 import { ANALYTICS_OFF_KEY, METRIKA_ID } from "@/components/site/analytics";
 import { SiteGoals } from "@/components/site/site-goals";
-import { textileOptions } from "@/app/utils/textile-options-data";
 import ContactButton from "@/components/site/contact-button/contact-button";
 import ChromeGate from "@/components/site/chrome-gate";
 import RevealObserver from "@/components/site/reveal/reveal-observer";

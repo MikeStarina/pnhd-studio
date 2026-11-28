@@ -28,9 +28,9 @@ const validate = (name: string, phone: string, agree: boolean): Errors => ({
   ...(agree ? {} : { agree: 'Отметь согласие на\u00a0обработку персональных данных, иначе заявку не\u00a0отправить' }),
 });
 
-export type LeadSource = 'price' | 'methods' | 'prints';
+export type LeadSource = 'price' | 'methods' | 'prints' | 'textile';
 
-/** Заявка менеджеру. source — откуда заявка для Метрики: блок цен на главной, страница методов или посадочные «Принты» */
+/** Заявка менеджеру. source — откуда заявка для Метрики: блок цен на главной, страницы методов, посадочные «Принты» или «Текстиль» */
 const PriceForm: React.FC<{ source?: LeadSource }> = ({ source = 'price' }) => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');

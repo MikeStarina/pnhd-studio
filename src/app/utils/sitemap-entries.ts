@@ -140,6 +140,7 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     );
   }
 
+  entries.push(entry("/textile", 0.6, "monthly"));
   for (const textile of textileOptions) {
     if (!textile.slug) continue;
     entries.push(entry(`/textile/${textile.slug}`, 0.6, "monthly"));

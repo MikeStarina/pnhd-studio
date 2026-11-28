@@ -28,8 +28,8 @@ const LandingIntro: React.FC<{
       </div>
       <div className={styles.aboutBody}>
         <p className={styles.aboutText}>{text}</p>
-        {facts && (
-          <ul className={styles.facts} aria-label="Коротко о методе">
+        {facts && (facts.run || facts.pros.length > 0 || facts.cons.length > 0) && (
+          <ul className={styles.facts} aria-label="Плюсы и ограничения">
             {facts.run && <li className={styles.run}>{facts.run}</li>}
             {facts.pros.map((fact) => (
               <li key={fact} className={styles.pro}>

@@ -1,137 +1,103 @@
-import React from "react";
-import styles from "./page.module.css";
-import methodsData from "@/app/utils/print-methods-data";
-import Image from "next/image";
-import PriceScreen from "@/components/pages-components/main-page/price-screen/price-screen";
-import MapScreen from "@/components/pages-components/main-page/map-screen/map-screen";
-import { Metadata } from "next";
-import DtfCalculator from "@/components/pages-components/method-page/dtf-calculator/dtf-calculator";
-import Link from "next/link";
-import { textileOptions } from "@/app/utils/textile-options-data";
+import React from 'react';
+import { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { SITE_INFO } from '@/app/constants';
+import { textileOptions } from '@/app/utils/textile-options-data';
 import Breadcrumbs from '@/components/shared-components/breadcrumbs/Breadcrumbs';
+import Section from '@/components/home/section/section';
+import SectionHead from '@/components/home/section-head/section-head';
+import MoreLink from '@/components/home/more-link/more-link';
+import PriceEstimate from '@/components/home/price-estimate/price-estimate';
+import Delivery from '@/components/home/delivery/delivery';
+import SeoText from '@/components/catalog/seo-text/seo-text';
+import LandingIntro from '@/components/site/landing/landing-intro';
+import LandingLinks from '@/components/site/landing/landing-links';
+import { factList, seoBody, seoHeading } from '@/components/site/landing/landing-texts';
+import { constructorHref, ogImageHref } from '@/components/site/links';
+import { typograph } from '@/components/site/typograph';
+import styles from './page.module.css';
 
-export const generateMetadata = ({
-    params,
-}: {
-    params: { slug: string };
-}): Metadata => {
-    const option = textileOptions.find((item) => item.slug === params.slug);
-
-    return {
-        title: option?.meta.metaTitle,
-        description: option?.meta.metaDescription,
-        keywords: option?.meta.metaKeywords,
-        openGraph: {
-            type: "website",
-            url: `https://studio.pnhd.ru/textile/${params.slug}`,
-            title: option?.meta.metaTitle,
-            description: option?.meta.metaDescription,
-            siteName: "ПИНХЭД СТУДИЯ",
-        },
-    };
+/** Раздел каталога для изделия: у толстовок отдельного раздела нет, ближе всего худи */
+const catalogFor: Record<string, { href: string; label: string }> = {
+  'pechat-na-futbolkah': { href: '/futbolki', label: 'Футболки в каталоге' },
+  'pechat-na-tolstovkah': { href: '/hudi', label: 'Худи в каталоге' },
+  'pechat-na-hudi': { href: '/hudi', label: 'Худи в каталоге' },
+  'pechat-na-svitshotah': { href: '/svitshoty', label: 'Свитшоты в каталоге' },
 };
+
 export const dynamicParams = false;
-export const generateStaticParams = async () => {
-    return textileOptions.map((item) => ({slug: item.slug}))
-}
+export const generateStaticParams = async () => textileOptions.map(({ slug }) => ({ slug }));
 
-const MethodPage: React.FC<{
-    params: { slug: string };
-}> = ({ params }) => {
-    const textile = textileOptions.find((item) => item.slug === params.slug);
-    //const options = ssOptions.filter((item) => item.parent === method?.name);
-
-    return (
-        <>
-            {textile && (
-                <>
-                    <Breadcrumbs items={[
-                        {label: 'Главная', href: '/'},
-                        {label: 'Текстиль', href: '/textile'},
-                        {label: `${textile.title} ${textile.subtitle}`, href: `/textile/${textile.slug}`},
-                    ]} />
-                    <section className={styles.method_mainScreen}>
-                        <div className={styles.method_titleWrapper}>
-                            <h1
-                                className={styles.method_title}
-                            >{`${textile.title} ${textile.subtitle}`}</h1>
-                        </div>
-                        <Image
-                            src={textile.cover}
-                            alt="обложка"
-                            className={styles.method_cover}
-                        />
-                    </section>
-                    <section className={styles.method_brief}>
-                        <div className={styles.main_text_wrapper}>
-                            <h2 className={styles.brief_title}>КРАТКО</h2>
-                            <p className={styles.brief_text}>{textile.mainText}</p>
-                        </div>
-                        <div className={styles.blocks_wrapper}>
-                            <div className={styles.block}>
-                                <h2 className={styles.brief_title}>ПЛЮСЫ</h2>
-                                <ul className={styles.pros_list}>
-                                    {textile.pros && textile.pros.split(',').map((item, index) => (
-                                        <li className={styles.pros_list_item} key={index}>{item}</li>
-                                    ))}
-                                </ul>
-                            </div>
-                            <div className={styles.block}>
-                                <h2 className={styles.brief_title}>МИНУСЫ</h2>
-                                <ul className={styles.pros_list}>
-                                    {textile.cons && textile.cons.split(',').map((item, index) => (
-                                        <li className={styles.pros_list_item} key={index}>{item}</li>
-                                    ))}
-                                </ul>
-                            </div>
-                        </div>
-                    </section>
-
-                    <section className={styles.method_gallery}>
-                        {textile?.gallery?.map((item, index) => (
-                            <Image
-                                className={styles.gallery_img}
-                                alt="print sample"
-                                src={item}
-                                loading="lazy"
-                                decoding="async"
-                                key={index}
-                            />
-                        ))}
-                    </section>
-
-                    <PriceScreen />
-                    <MapScreen />
-                    <section className={styles.more_block}>
-                        <div className={styles.main_text_wrapper}>
-                            <h2 className={styles.brief_title}>ЧТО ДАЛЬШЕ?</h2>
-                            <div className={styles.link_wrapper}>
-                                <Link href="/methods">К методам печати</Link>
-                                <Link href="/">На главную</Link>
-                                <Link href="/shop">В каталог</Link>
-                            </div>
-                        </div>
-                        {/* <div className={styles.main_text_wrapper}>
-                            <h2 className={styles.brief_title}>ЧТО ЕЩЕ ПОЧИТАТЬ?</h2>
-                            <div className={styles.link_wrapper}>
-                            {options && options.map((item, index) => (
-                                <Link href={`/methods/${item.slug}/${item.type}`} key={index}>{item.title} {item.subtitle}</Link>
-                            ))}
-                            </div>
-                        </div> */}
-                    </section>
-
-                    <section className={styles.method_description}>
-                        <h2 className={styles.brief_title}>AI/RBTS CONTENT</h2>
-
-                        <div
-                            className={styles.robots_block}
-                            dangerouslySetInnerHTML={textile.robotsText}
-                        ></div>
-                    </section>
-                </>
-            )}
-        </>
-    );
+export const generateMetadata = ({ params }: { params: { slug: string } }): Metadata => {
+  const textile = textileOptions.find((item) => item.slug === params.slug);
+  return {
+    title: textile?.meta.metaTitle,
+    description: textile?.meta.metaDescription,
+    keywords: textile?.meta.metaKeywords,
+    metadataBase: new URL(SITE_INFO.domain),
+    alternates: { canonical: `/textile/${params.slug}` },
+    openGraph: {
+      type: 'website',
+      url: `/textile/${params.slug}`,
+      title: textile && seoHeading(textile),
+      description: textile?.meta.metaDescription,
+      siteName: 'ПИНХЭД СТУДИЯ',
+      images: ogImageHref,
+    },
+  };
 };
-export default MethodPage;
+
+/** Посадочная «Печать на футболках» и т. п.: кратко, плюсы и минусы, фото, цены, как получить заказ, SEO-текст и ссылки */
+const Page: React.FC<{ params: { slug: string } }> = ({ params }) => {
+  const textile = textileOptions.find((item) => item.slug === params.slug);
+  if (!textile) notFound();
+  const heading = seoHeading(textile);
+  const catalog = catalogFor[textile.slug];
+  const others = textileOptions.filter((item) => item.slug !== textile.slug);
+
+  return (
+    <div data-layout="wide" data-inner-page>
+      <Section tone="white" labelledBy="textile-title">
+        <div className={styles.crumbs}>
+          <Breadcrumbs
+            items={[
+              { label: 'Главная', href: '/' },
+              { label: 'Текстиль', href: '/textile' },
+              { label: textile.subtitle, href: `/textile/${textile.slug}` },
+            ]}
+          />
+        </div>
+        <SectionHead as="h1" titleId="textile-title" title={typograph(heading)} />
+        <LandingIntro
+          cover={textile.cover}
+          coverAlt="Пример печати на одежде"
+          text={typograph(textile.mainText.trim())}
+          facts={{ pros: factList(textile.pros), cons: factList(textile.cons) }}
+          action={
+            <MoreLink href={constructorHref} size="l">
+              Нанести принт
+            </MoreLink>
+          }
+          gallery={textile.gallery}
+        />
+      </Section>
+
+      <PriceEstimate source="textile" />
+      <Delivery />
+      <SeoText html={seoBody(textile)} />
+
+      <LandingLinks
+        id="textile-more-title"
+        title="Что&nbsp;ещё почитать"
+        links={[
+          ...(catalog ? [catalog] : []),
+          ...others.map((item) => ({ href: `/textile/${item.slug}`, label: typograph(item.subtitle) })),
+          { href: '/methods', label: 'Методы нанесения' },
+          { href: '/prints', label: 'Что печатаем' },
+        ]}
+      />
+    </div>
+  );
+};
+
+export default Page;

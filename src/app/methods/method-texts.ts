@@ -3,6 +3,7 @@ import { ssOptions } from '@/app/utils/method-options-data';
 import { prices } from '@/app/utils/constants';
 import { methodPanels } from '@/components/home/print-methods/data';
 import type { LandingFacts } from '@/components/site/landing/landing-intro';
+import { factList } from '@/components/site/landing/landing-texts';
 
 type Method = (typeof methodsData)[number];
 type MethodOption = (typeof ssOptions)[number];
@@ -48,23 +49,6 @@ export const methodFacts = (slug: string): LandingFacts | undefined => {
   const panel = methodPanels.find((item) => item.slug === slug);
   return panel && { run: panel.minRun, pros: panel.facts, cons: panel.limits };
 };
-
-const FIRST_ELEMENT = /^\s*<(h2|p)>([\s\S]*?)<\/\1>/;
-
-/** Заголовок подстраницы — первая строка её SEO-текста («Печать логотипа шелкографией») */
-export const optionHeading = (option: MethodOption): string =>
-  FIRST_ELEMENT.exec(option.robotsText.__html)?.[2].replace(/<[^>]+>/g, '').trim() ?? sentence(option.subtitle);
-
-/** SEO-текст подстраницы без первой строки — она уже стоит в h1 */
-export const optionSeoHtml = (option: MethodOption): string => option.robotsText.__html.replace(FIRST_ELEMENT, '');
-
-// Тираж уже стоит салатовой «таблеткой» из данных главной — строки про тираж из плюсов и минусов не повторяем
-const RUN = /^(тираж\s+)?от\s+\d+\s+шт/i;
-const factList = (text: string) =>
-  text
-    .split(',')
-    .map((item) => item.replace(/^\s*>\s*/, '').trim())
-    .filter((item) => item && !RUN.test(item));
 
 /** Плюсы и минусы подстраницы (в данных строкой «> Долговечно,> Низкая стоимость») */
 export const optionFacts = (option: MethodOption): LandingFacts => ({

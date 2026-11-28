@@ -18,7 +18,8 @@ import LandingLinks from '@/components/site/landing/landing-links';
 import { constructorHref, ogImageHref } from '@/components/site/links';
 import { typograph } from '@/components/site/typograph';
 import { methodPanels } from '@/components/home/print-methods/data';
-import { constructorMethods, methodFacts, methodSeoHtml, optionHeading, serviceOffers } from '../method-texts';
+import { constructorMethods, methodFacts, methodSeoHtml, serviceOffers } from '../method-texts';
+import { seoHeading } from '@/components/site/landing/landing-texts';
 import styles from './page.module.css';
 
 export const generateMetadata = ({ params }: { params: { slug: string } }): Metadata => {
@@ -90,7 +91,7 @@ const Page: React.FC<{ params: { slug: string } }> = ({ params }) => {
         id="method-more-title"
         title="Что&nbsp;ещё почитать"
         links={[
-          ...options.map((option) => ({ href: `/methods/${option.slug}/${option.type}`, label: typograph(optionHeading(option)) })),
+          ...options.map((option) => ({ href: `/methods/${option.slug}/${option.type}`, label: typograph(seoHeading(option)) })),
           ...others.map((item) => ({ href: `/methods/${item.slug}`, label: methodPanels.find((panel) => panel.slug === item.slug)?.name ?? item.main_title })),
           { href: '/methods', label: 'Все методы нанесения' },
           { href: '/shop', label: 'Каталог одежды' },
