@@ -16,7 +16,7 @@ export const hasChannel = () =>
   Boolean(process.env.ORDER_BITRIX_WEBHOOK || (process.env.ORDER_TELEGRAM_BOT_TOKEN && process.env.ORDER_TELEGRAM_CHAT_ID));
 
 /** @returns куда ушла заявка; бросает ошибку, если не принял ни один настроенный канал. */
-export async function deliver(order: Order): Promise<Delivered> {
+async function deliver(order: Order): Promise<Delivered> {
   const webhook = process.env.ORDER_BITRIX_WEBHOOK;
   if (webhook) {
     try {
@@ -33,7 +33,6 @@ export async function deliver(order: Order): Promise<Delivered> {
 
 /** Номера заявок, которые отправляются прямо сейчас: одну заявку не отправляем дважды одновременно. */
 const busy = new Set<string>();
-export const isBusy = (number: string) => busy.has(number);
 
 /** Отправляет заявку и отмечает результат в хранилище. */
 export async function deliverAndMark(order: Order): Promise<Delivered> {
@@ -60,7 +59,7 @@ const MAX_ATTEMPTS = 60;
 let retrying = false;
 
 /** Повторная отправка заявок, которые не дошли до канала. */
-export async function retryPending(): Promise<void> {
+async function retryPending(): Promise<void> {
   if (!hasChannel() || retrying) return;
   retrying = true;
   try {

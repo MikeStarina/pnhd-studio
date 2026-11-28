@@ -3,6 +3,7 @@ import { Icon } from '@/features/constructor/ui/icons';
 import Section from '../section/section';
 import MoreLink from '../more-link/more-link';
 import { siteContacts } from '../../site/contacts';
+import SocialLink from '../../site/social-link';
 import { constructorHref } from '../../site/links';
 import StudioMap from '../../site/studio-map/studio-map';
 import RouteLink from './route-link';
@@ -72,10 +73,10 @@ const About: React.FC = () => (
         </div>
         <div className={styles.socials}>
           {siteContacts.socials.map((social) => (
-            <a key={social.href} href={social.href} className={styles.social} target="_blank" rel="noopener noreferrer">
+            <SocialLink key={social.href} social={social} className={styles.social}>
               <Icon name={social.icon} size={20} />
               {social.label}
-            </a>
+            </SocialLink>
           ))}
         </div>
       </div>

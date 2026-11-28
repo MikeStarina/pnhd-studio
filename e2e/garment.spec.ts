@@ -6,7 +6,7 @@ const models = (page: import('@playwright/test').Page) => page.getByRole('radiog
 test('модели идут по крою: Regular, Oversize, прочие взрослые, детские в конце', async ({ page }) => {
   await openConstructor(page);
   const labels = await models(page).evaluateAll((els) => els.map((e) => e.querySelector('span')?.textContent?.trim()));
-  expect(labels).toEqual(['REGULAR', 'REGULAR 92/8', 'OVERSIZE', 'FREEFIT', 'KIDS']);
+  expect(labels).toEqual(['REGULAR', 'REGULAR 92/8', 'OVERSIZE', 'OVERSIZE 92/8', 'FREEFIT', 'KIDS']);
 });
 
 test('ткань в конце названия («Бежевая 92/8») — часть модели: цвета 92/8 собраны в одну модель, а не по модели на цвет', async ({ page }) => {

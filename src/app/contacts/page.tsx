@@ -10,6 +10,7 @@ import RouteLink from '@/components/home/about/route-link';
 import StudioMap from '@/components/site/studio-map/studio-map';
 import { Icon } from '@/features/constructor/ui/icons';
 import { siteContacts } from '@/components/site/contacts';
+import SocialLink from '@/components/site/social-link';
 import { businessSiteHref, constructorHref, ogImageHref } from '@/components/site/links';
 import styles from './page.module.css';
 
@@ -82,10 +83,10 @@ const Page: React.FC = () => (
 
           <div className={styles.socials}>
             {siteContacts.socials.map((social) => (
-              <a key={social.href} href={social.href} className={styles.social} target="_blank" rel="noopener noreferrer">
+              <SocialLink key={social.href} social={social} className={styles.social}>
                 <Icon name={social.icon} size={20} />
                 {social.label}
-              </a>
+              </SocialLink>
             ))}
           </div>
 

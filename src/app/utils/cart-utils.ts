@@ -26,10 +26,6 @@ export const itemPrintUnitPrice = (elem: ICartOrderElement): number => {
     }, 0);
 };
 
-export const itemMissingPreview = (_elem: ICartOrderElement): boolean => false;
-
-export const orderMissingPreview = (_order?: Array<ICartOrderElement>): boolean => false;
-
 export const cartSummaryFunc = (order: Array<ICartOrderElement>): number => {
     const totalCartPrice = order?.reduce((acc, elem) => {
         const itemQty = elem.item.sizes.reduce((sizesAcc, size) => sizesAcc + size.userQty!, 0);
@@ -86,11 +82,6 @@ export const orderPricing = (cart: TCartState) => {
     const shipping = cart.isDelivery && !freeShipping ? cart.deliveryParams.deliveryPrice : 0;
     return { total, discounted, shipping, freeShipping };
 };
-
-export const orderHasPrints = (order: Array<ICartOrderElement> | undefined): boolean => {
-    if (!order) return false;
-    return order.some((elem) => elem.prints && getPreviewArrFunc(elem.prints).length > 0);
-}
 
 export const packagesWeightCalcFunc = (order: Array<ICartOrderElement>): Array<{weight: number}> => {
     const orderWeightArr = order.map((elem) => {

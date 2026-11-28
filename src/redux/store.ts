@@ -2,7 +2,6 @@ import { configureStore } from '@reduxjs/toolkit'
 import { reducer as utilsReducer } from './utils-slice/utils.slice';
 import { reducer as cartReducer } from './cart-slice/cart.slice';
 import { reducer as cartDesignsReducer } from './cart-designs-slice/cart-designs.slice';
-import { reducer as leadReducer } from './lead-slice/lead.slice';
 import { reducer as authReducer } from './auth-slice/auth.slice';
 import { api } from '@/api/api';
 import { setupListeners } from '@reduxjs/toolkit/query'
@@ -14,7 +13,6 @@ export const store = configureStore({
     utils: utilsReducer,
     cart: cartReducer,
     cartDesigns: cartDesignsReducer,
-    leads: leadReducer,
     auth: authReducer,
     [ api.reducerPath ]: api.reducer,
   },

@@ -115,15 +115,6 @@ export interface ITotalPrintPriceFunc {
   lsleeve_file?: IPrintFile,
   rsleeve_file?: IPrintFile,
 }
-export interface IUploadPrintResponse {
-  data: {
-    message: string,
-    url: string,
-    name: string,
-    width: number,
-    height: number
-  }
-}
 export interface IInitialPrintParams {
   name: string,
   url: string,

@@ -5,7 +5,6 @@ import "@fontsource-variable/roboto-condensed/wght.css";
 import "./globals.css";
 import ReduxProvider from "@/redux/redux-provider";
 import InfoBar from "@/components/shared-components/info-bar/info-bar";
-import Popup from "@/components/shared-components/popup/popup";
 import AuthInit from "@/components/shared-components/auth/auth-init";
 import Script from "next/script";
 import { SITE_INFO } from "@/app/constants";
@@ -66,7 +65,6 @@ export default function RootLayout({
           <SmoothScroll />
           <AnchorLinks />
           <AuthInit />
-          <Popup />
           <PromoBar initiallyActive={promoActive()} />
           <ChromeGate part="header">
             <SiteHeader />

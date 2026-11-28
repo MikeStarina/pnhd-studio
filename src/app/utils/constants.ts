@@ -4,13 +4,12 @@ import { typograph, typographHtml } from "@/components/site/typograph";
 import { retry } from "@reduxjs/toolkit/query";
 
 
-
 export const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://api.pnhd.ru';
 export const CDN_URL = 'https://cdn.pnhd.ru';
 
 export const ACQUIRE_RATIO = 0.965 //комиссия эквайринга
 
-export const checkResponse = (res: any) => {
+const checkResponse = (res: any) => {
     if (res.ok || res.created) {
         return res.json() as Array<IProduct>;
     }
@@ -79,8 +78,6 @@ export const getPosts = async (): Promise<TBlogPosts> => {
         return { posts: [] };
     }
 }
-
-export const tumblers = ['DTG', 'DTF', 'ТЕРМОПЕРЕНОС', 'ВЫШИВКА'];
 
 export const prices = [
     {
@@ -199,14 +196,6 @@ export const prices = [
     },
 ]
 
-export const dtgPriceForFormat = (format: string, isWhite: boolean): number => {
-    const group = prices.find((item) => item.name === 'DTG');
-    const row = group?.prices.find((item) => item.format === format) as { white?: number; color?: number } | undefined;
-    if (typeof row?.white !== 'number' || typeof row.color !== 'number') return 0;
-    return isWhite ? row.white : row.color;
-};
-
-
 export const feedbackArr = [
     {
         id: 1,
@@ -246,100 +235,3 @@ export const feedbackArr = [
 ]
 
 
-export const faqArr = [
-    {
-        title: 'В какие дни работает студия?',
-        text: 'Ежедневно с 10 до 20 часов. Без выходных',
-    },
-    {
-        title: 'Как к вам проехать?',
-        text: 'Повернуть с Каменноостровского проспекта на улицу Чапыгина и пройти к следующему крыльцу после Wildberries',
-    },
-    {
-        title: 'Можно ли сделать шелкографию на 1 штуку?',
-        text: 'Шелкография — тиражный метод печати, делаем её только для заказов от 50 штук. Ближайший аналог — DTF',
-    },
-    {
-        title: 'Есть ли доставка?',
-        text: `По СПб можно вызвать к нам курьера
-            любой службы. Укажи номер заказа
-            в комментариях и вызови доставку
-            до двери.
-            
-            По РФ доставляем через СДЭК.
-            Если нужна другая транспортная
-            компания, то её можно вызвать самостоятельно`,
-    },
-    {
-        title: 'Можно ли вышить/напечатать логотип известного бренда?',
-        text: `Мы можем отказать в печати
-        логотипа бренда, чтобы не нарушать
-        авторские права, либо запросить
-        подтверждение прав`,
-    },
-]
-
-
-export function getCookie(cookie: string) {
-    return cookie.split('; ').reduce((acc, item) => {
-        const [name, value] = item.split('=')
-        //@ts-ignore
-        acc[name] = value
-        return acc
-    }, {})
-}
-
-
-export const urlQueryStringToObject = (searchParams: string) => {
-    let obj = {};
-    if (searchParams.includes('#')) {
-        searchParams = searchParams.substring(0, searchParams.indexOf('#'));
-    }
-    const paramsArr = searchParams.split('&');
-    paramsArr.forEach((param) => {
-        const keyValueArr = param.split('=')
-        if (keyValueArr[0].includes('utm') ||
-            keyValueArr[0].includes('rs') ||
-            keyValueArr[0].includes('roistat')
-        ) {
-            obj = {
-                ...obj,
-                [keyValueArr[0]]: keyValueArr[1]
-            }
-        }
-    })
-    return obj;
-}
-
-export const getCurrentUrl = (pathname: string, searchParams?: URLSearchParams) => {
-    const search = searchParams?.toString() ? `?${searchParams.toString()}` : '';
-    return `${pathname}${search}`;
-}
-
-
-export function getCurrentPath(): Array<string> {
-    let currentDir: RegExpMatchArray | null = __dirname.match(/(?<=[\/\\]app[\/\\]).+/)
-    let path: Array<string> = []
-
-    if (currentDir) {
-        path = currentDir[0].split(/\/\\]/)
-    }
-
-    return path
-}
-
-
-/*
-{
-  "post_id": 001,
-  "title": "TEST POST",
-  "subtitle": "Test subtitle",
-  "slug": "test-slug",
-  "createdAt": "27.07.2024",
-  "cover": `${apiBaseUrl}/images/classic_tee/white_main.jpg`,
-  "likes": 300,
-  "hashtags": ["#test1","test2","test3"],
-  "author": "Mike Starina",
-  "blog": {"__html": ""}
-}
-*/

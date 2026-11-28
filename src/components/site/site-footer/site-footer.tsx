@@ -3,6 +3,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon } from '@/features/constructor/ui/icons';
+import SocialLink from '../social-link';
 import { siteContacts } from '../contacts';
 import { constructorHref, contactsHref, requisitesHref } from '../links';
 import styles from './site-footer.module.css';
@@ -38,17 +39,9 @@ const SiteFooter: React.FC<{ year: number }> = ({ year }) => {
   const socials = (
     <span className={styles.socials}>
       {siteContacts.socials.map((social) => (
-        <a
-          key={social.href}
-          href={social.href}
-          className={styles.social}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={social.label}
-          title={social.label}
-        >
+        <SocialLink key={social.href} social={social} className={styles.social} aria-label={social.label} title={social.label}>
           <Icon name={social.icon} size={22} />
-        </a>
+        </SocialLink>
       ))}
     </span>
   );

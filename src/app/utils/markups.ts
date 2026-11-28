@@ -32,45 +32,6 @@ export const WebPageJsonLD = {
 }
 
 
-export const FAQPageJsonLD = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "Как к вам проехать?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Повернуть с Каменноостровского проспекта на улицу Чапыгина и пройти к следующему крыльцу после Wildberries"
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Можно ли сделать шелкографию на 1 штуку?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Шелкография — тиражный метод печати, делаем её только для заказов от 50 штук. Ближайший аналог — DTF"
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Есть ли доставка?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "По СПб можно вызвать к нам курьера любой службы. Укажи номер заказа в комментариях и вызови доставку до двери. По РФ доставляем через СДЭК. Если нужна другая транспортная компания, то её можно вызвать самостоятельно"
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Можно ли вышить/напечатать логотип известного бренда?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Мы можем отказать в печати логотипа бренда, чтобы не нарушать авторские права, либо запросить подтверждение прав"
-      }
-    }
-  ]
-}
-
 export const ServiceJsonLD = {
   "@context": "https://schema.org",
   "@type": "Service",
@@ -86,25 +47,6 @@ export const ServiceJsonLD = {
     "serviceUrl": "https://studio.pnhd.ru/",
     "servicePhone": "+78129046156"
   }
-}
-
-export const CatalogPageBreadCrumbsJsonLD = {
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "itemListElement": [
-    {
-      "@type": "ListItem",
-      "position": 1,
-      "name": "Главная",
-      "item": "https://studio.pnhd.ru/"
-    },
-    {
-      "@type": "ListItem",
-      "position": 2,
-      "name": "Каталог",
-      "item": "https://studio.pnhd.ru/shop"
-    }
-  ]
 }
 
 export const CatalogPageNavigationJsonLD = {

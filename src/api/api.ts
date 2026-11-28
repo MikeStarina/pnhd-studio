@@ -7,7 +7,6 @@ import {
 } from "@reduxjs/toolkit/query/react";
 import { apiBaseUrl } from "@/app/utils/constants";
 import {
-  IUploadPrintResponse,
   ICdekCitySearchResponse,
   ICdekPointsResponse,
   ICdekPriceResponse,
@@ -186,13 +185,6 @@ export const api = createApi({
         headers: { "Content-Type": "application/json" },
       }),
     }),
-    uploadPrintImage: builder.mutation<IUploadPrintResponse, FormData>({
-      query: (data) => ({
-        url: "/api/uploads/",
-        method: "POST",
-        body: data,
-      }),
-    }),
     getCdekCitiesData: builder.query<Array<ICdekCitySearchResponse>, string>({
       query: (data) => ({
         url: `/api/shipping/cities?city=${data}`,
@@ -280,15 +272,6 @@ export const api = createApi({
           'Content-length': '',
         },
       })
-    }),
-    getGalleryImages: builder.query<Array<{id: string, src: string, alt: string}>, void>({
-      query: () => ({
-        url: '/api/gallery/',
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      }),
     }),
     promocodeValidation: builder.mutation<unknown, {user_promocode: string}>({
       query: (data) => ({
@@ -382,13 +365,6 @@ export const api = createApi({
         { type: "Products", id },
         { type: "Products", id: "LIST" },
       ],
-    }),
-    getBanners: builder.query<{ data: IBanner[] }, void>({
-      query: () => ({
-        url: "/api/banners",
-        method: "GET",
-      }),
-      providesTags: [{ type: "Banners", id: "PUBLIC" }],
     }),
     getAdminBanners: builder.query<{ data: IBanner[] }, void>({
       query: () => ({
@@ -643,11 +619,9 @@ export const api = createApi({
 });
 
 export const {
-  useUploadPrintImageMutation,
   useGetCdekCitiesDataQuery,
   useGetCdekPointsQuery,
   useGetCdekDeliveryPriceQuery,
-  useGetGalleryImagesQuery,
   useCreateOrderMutation,
   useCreateLeadMutation,
   usePromocodeValidationMutation,
@@ -668,7 +642,6 @@ export const {
   useDeleteProductMutation,
   useUploadProductPhotoMutation,
   useDeleteProductPhotoMutation,
-  useGetBannersQuery,
   useGetAdminBannersQuery,
   useGetBannerByIdQuery,
   useCreateBannerMutation,
