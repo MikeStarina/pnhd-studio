@@ -279,10 +279,20 @@
   overscroll-behavior: contain;
 }
 
-.chartImage {
+.chartScheme {
+  align-self: center;
+  width: min(200px, 50%);
+}
+
+.chartNote {
+  margin: 0;
+  color: var(--color-ink-64);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.chartTable {
   width: 100%;
-  height: auto;
-  border-radius: var(--radius-card-s);
 }
 
 .chartAll {

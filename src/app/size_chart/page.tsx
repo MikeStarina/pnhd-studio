@@ -1,77 +1,73 @@
-import React from "react";
-import styles from "./page.module.css";
-import Image from "next/image";
-import { Metadata } from "next";
-import classicTee from "../../../public/sizeChart/tee_classic_sizes.png";
-import oversizeTee from "../../../public/sizeChart/tee_oversize_sizes.png";
-import freeFit from "../../../public/sizeChart/tee_freefit_sizes.png";
-import standartTee from "../../../public/sizeChart/tee_standart_sizes.png";
-import gildanTee from "../../../public/sizeChart/tee_gildan_sizes.png";
-import promoTee from "../../../public/sizeChart/tee_promo_sizes.png";
-import classicHood from "../../../public/sizeChart/hoodie_classic_sizes.png";
+import React from 'react';
+import { Metadata } from 'next';
+import Link from 'next/link';
+import { SITE_INFO } from '@/app/constants';
 import Breadcrumbs from '@/components/shared-components/breadcrumbs/Breadcrumbs';
-import { ogImageHref } from '@/components/site/links';
-
-const itemsArr = [
-    {
-        title: "Футболки CLASSIC",
-        image: classicTee,
-    },
-    {
-        title: "Футболки OVERSIZE",
-        image: oversizeTee,
-    },
-    {
-        title: "Футболки FREEFIT",
-        image: freeFit,
-    },
-    {
-        title: "Футболки BASIC STANDART",
-        image: standartTee,
-    },
-    {
-        title: "Футболки PROMO",
-        image: promoTee,
-    },
-    {
-        title: "Футболки GILDAN HAMMER",
-        image: gildanTee,
-    },
-    {
-        title: "Худи CLASSIC",
-        image: classicHood,
-    },
-];
+import Section from '@/components/home/section/section';
+import SectionHead from '@/components/home/section-head/section-head';
+import MoreLink from '@/components/home/more-link/more-link';
+import SizeTable, { SizeScheme, garmentNames } from '@/components/catalog/size-chart/size-chart';
+import { sizeCharts, type Garment } from '@/components/catalog/size-charts';
+import { contactsHref, ogImageHref } from '@/components/site/links';
+import styles from './page.module.css';
 
 export const metadata: Metadata = {
-    title: 'Таблицы размеров одежды | ПИНХЭД СТУДИЯ',
-    description: 'Сверьтесь с нашей таблицей размеров одежды перед заказом печати в ПИНХЭД СТУДИЯ. Найдите идеальную посадку для ваших изделий.',
-    keywords: 'печать на футболках, санкт-петербург, недорого, на заказ, цена, от 1 шт, срочный, заказать, хороший, сделать, стоимость, доставка, быстрый, качественный, черный, оверсайз, белый, онлайн, спортивный, свой дизайн, конструктор, создать макет, нанесение, собственный, толстовка, худи, студия, услуги, каталог, а3, а4, одежда, свитшот',
-    metadataBase: new URL('https://studio.pnhd.ru'),
-    openGraph: {
-      type: 'website',
-      title: 'PNHD STUDIO | Главная',
-      images: ogImageHref,
-    },
-  };
-
-const SizeChartPage: React.FC = () => {
-    return (
-        <section className={styles.sizeChart}>
-            <Breadcrumbs items={[{label: 'Главная', href: '/'}, {label: 'Размеры', href: '/size_chart'}]} />
-            <h1 className={styles.sizeChart_mainTitle}>РАЗМЕРЫ / SIZE CHART</h1>
-            {itemsArr.map((item, index) => (
-                <div className={styles.sizeChart_item} key={index}>
-                    <h2 className={styles.item_title}>{item.title}</h2>
-                    <Image
-                        src={item.image}
-                        alt="size chart classic tee"
-                        className={styles.item_img}
-                    />
-                </div>
-            ))}
-        </section>
-    );
+  title: 'Таблица размеров футболок — Pinhead Studio',
+  description:
+    'Замеры футболок Oversize, Freefit, Super Oversize, Basic Standart, Promo и Gildan Hammer в сантиметрах: длина и ширина по груди для каждого размера.',
+  keywords: 'таблица размеров, размеры футболок, oversize, freefit, печать на футболках',
+  metadataBase: new URL(SITE_INFO.domain),
+  alternates: { canonical: '/size_chart' },
+  openGraph: { type: 'website', title: 'Таблица размеров — Pinhead Studio', images: ogImageHref },
 };
 
-export default SizeChartPage;
+const garments: Garment[] = (['tshirt', 'hoodie'] as const).filter((garment) => sizeCharts.some((chart) => chart.garment === garment));
+
+/** «Таблица размеров»: по карточке на вид изделия — схема замеров слева, таблицы моделей справа. */
+const Page: React.FC = () => (
+  <div data-layout="wide" data-inner-page>
+    <Section tone="white" labelledBy="size-chart-title">
+      <div className={styles.crumbs}>
+        <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: 'Таблица размеров', href: '/size_chart' }]} />
+      </div>
+      <SectionHead
+        as="h1"
+        titleId="size-chart-title"
+        title="Таблица размеров"
+        lead="Замеры в&nbsp;сантиметрах, вещь лежит ровно. Проще всего сравнить с&nbsp;футболкой, которая тебе уже подходит: A&nbsp;— длина по&nbsp;центру, B&nbsp;— ширина по&nbsp;груди от&nbsp;шва до&nbsp;шва"
+      />
+      <div className={styles.groups}>
+        {garments.map((garment) => (
+          <section key={garment} className={styles.group} aria-labelledby={`size-${garment}`} data-reveal>
+            <div className={styles.schemeBox}>
+              <SizeScheme garment={garment} />
+            </div>
+            <div className={styles.body}>
+              <h2 id={`size-${garment}`} className={styles.groupTitle}>
+                {garmentNames[garment].many}
+              </h2>
+              {sizeCharts
+                .filter((chart) => chart.garment === garment)
+                .map((chart) => (
+                  <div key={chart.model} className={styles.model}>
+                    <h3 className={styles.modelTitle}>{chart.model}</h3>
+                    <SizeTable chart={chart} caption={`${garmentNames[garment].many} ${chart.model}`} />
+                  </div>
+                ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      <div className={styles.bar} data-reveal>
+        <p className={styles.hint}>
+          Сомневаешься между двумя размерами? <Link href={contactsHref}>Напиши нам</Link>&nbsp;— подскажем
+        </p>
+        <MoreLink href="/shop" size="l">
+          В&nbsp;каталог
+        </MoreLink>
+      </div>
+    </Section>
+  </div>
+);
+
+export default Page;

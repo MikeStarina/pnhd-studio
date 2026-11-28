@@ -1,33 +1,79 @@
 import { IProduct } from '@/app/utils/types';
-import classicTee from '../../../public/sizeChart/tee_classic_sizes.png';
-import oversizeTee from '../../../public/sizeChart/tee_oversize_sizes.png';
-import freeFitTee from '../../../public/sizeChart/tee_freefit_sizes.png';
-import standartTee from '../../../public/sizeChart/tee_standart_sizes.png';
-import gildanTee from '../../../public/sizeChart/tee_gildan_sizes.png';
-import promoTee from '../../../public/sizeChart/tee_promo_sizes.png';
-import classicHoodie from '../../../public/sizeChart/hoodie_classic_sizes.png';
 
-export type SizeChartImage = { title: string; src: string; width: number; height: number };
+export type Garment = 'tshirt' | 'hoodie';
 
-const charts = {
-  tshirt: [
-    { model: /\bCLASSIC\b/i, title: 'Футболки CLASSIC', image: classicTee },
-    { model: /\bOVERSIZE\b/i, title: 'Футболки OVERSIZE', image: oversizeTee },
-    { model: /\bFREEFIT\b/i, title: 'Футболки FREEFIT', image: freeFitTee },
-    { model: /\bSTANDART\b/i, title: 'Футболки BASIC STANDART', image: standartTee },
-    { model: /\bPROMO\b/i, title: 'Футболки PROMO', image: promoTee },
-    { model: /\bGILDAN\b/i, title: 'Футболки GILDAN HAMMER', image: gildanTee },
-  ],
-  hoodie: [{ model: /\bCLASSIC\b/i, title: 'Худи CLASSIC', image: classicHoodie }],
-} as const;
+/** Замеры модели в сантиметрах, вещь лежит ровно: A — длина, B — ширина по груди. Порядок — как у размеров. */
+export type SizeChart = {
+  garment: Garment;
+  model: string;
+  sizes: readonly string[];
+  length: readonly number[];
+  width: readonly number[];
+};
 
-/**
- * Таблица размеров модели — те же картинки, что на /size_chart. Модель берётся из названия товара;
- * REGULAR и прочие модели без своей таблицы дают null: ссылка ведёт на общую страницу.
- */
-export const sizeChartFor = (product: Pick<IProduct, 'type' | 'name'>): SizeChartImage | null => {
-  const list: readonly { model: RegExp; title: string; image: { src: string; width: number; height: number } }[] =
-    charts[product.type as keyof typeof charts] ?? [];
-  const found = list.find(({ model }) => model.test(product.name));
-  return found ? { title: found.title, src: found.image.src, width: found.image.width, height: found.image.height } : null;
+type Entry = SizeChart & { match: RegExp };
+
+// Названия моделей — как в каталоге. Цифры — с картинок прежней страницы /size_chart, где модели назывались иначе:
+// нынешний OVERSIZE там был «Classic», нынешний SUPER OVERSIZE (один размер) — «Oversize».
+// Размеры пишем как на всём сайте (normalizeSizeKey): XXL, XXXL. Таблицу худи вернём с актуальными обмерами.
+const charts: readonly Entry[] = [
+  {
+    garment: 'tshirt',
+    model: 'SUPER OVERSIZE',
+    match: /\bSUPER[\s-]*OVERSIZE\b/i,
+    sizes: ['One size'],
+    length: [80],
+    width: [67.5],
+  },
+  {
+    garment: 'tshirt',
+    model: 'OVERSIZE',
+    match: /\bOVERSIZE\b/i,
+    sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'],
+    length: [69.5, 71.5, 73, 74.5, 76, 77.5, 79],
+    width: [50, 52, 54, 56, 58, 60, 62],
+  },
+  {
+    garment: 'tshirt',
+    model: 'FREEFIT',
+    match: /\bFREEFIT\b/i,
+    sizes: ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'],
+    length: [66, 70, 73, 76, 80, 84, 86, 88],
+    width: [52, 55, 57, 61, 65, 69, 71, 73],
+  },
+  {
+    garment: 'tshirt',
+    model: 'BASIC STANDART',
+    match: /\bSTANDART\b/i,
+    sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'],
+    length: [68, 70, 72, 74, 76, 78, 80],
+    width: [48, 50, 52, 54, 56, 58, 60],
+  },
+  {
+    garment: 'tshirt',
+    model: 'PROMO',
+    match: /\bPROMO\b/i,
+    sizes: ['S', 'M', 'L', 'XL', 'XXL', 'XXXL'],
+    length: [70, 72, 74, 76, 78, 80],
+    width: [50, 52, 54, 56, 58, 60],
+  },
+  {
+    garment: 'tshirt',
+    model: 'GILDAN HAMMER',
+    match: /\bGILDAN\b/i,
+    sizes: ['S', 'M', 'L', 'XL', 'XXL', 'XXXL'],
+    length: [70, 72, 74, 76, 78, 80],
+    width: [50, 52, 54, 56, 58, 60],
+  },
+];
+
+// На странице: сначала модели каталога, потом остальные
+const pageOrder = ['OVERSIZE', 'FREEFIT', 'SUPER OVERSIZE', 'BASIC STANDART', 'PROMO', 'GILDAN HAMMER'];
+
+export const sizeCharts: readonly SizeChart[] = pageOrder.flatMap((model) => charts.filter((chart) => chart.model === model));
+
+/** Таблица модели по названию товара. REGULAR и прочие модели без своей таблицы дают null: ссылка ведёт на /size_chart. */
+export const sizeChartFor = (product: Pick<IProduct, 'type' | 'name'>): SizeChart | null => {
+  const found = charts.find(({ garment, match }) => garment === product.type && match.test(product.name));
+  return found ? { garment: found.garment, model: found.model, sizes: found.sizes, length: found.length, width: found.width } : null;
 };

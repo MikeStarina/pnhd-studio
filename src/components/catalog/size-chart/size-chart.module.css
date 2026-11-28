@@ -1,0 +1,181 @@
+/* Таблица размеров: плотные строки как у «Цен на печать» — линия между строками, цифры моноширинные.
+   Цвета — от родителя (currentColor и --color-line), поэтому работает на белом и сером */
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  height: 44px;
+  padding: 0 8px;
+  border-top: 1px solid var(--color-line);
+  font-size: var(--text-m);
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.table thead th {
+  border-top: 0;
+  height: 32px;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-ink-64);
+}
+
+.table td {
+  font-weight: var(--weight-bold);
+}
+
+.table .corner,
+.table .measure {
+  padding-left: 0;
+  text-align: left;
+}
+
+.table thead .size {
+  color: var(--color-ink);
+}
+
+.measure {
+  font-weight: var(--weight-regular);
+}
+
+.letter {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+}
+
+.measureName {
+  font-size: var(--text-xs);
+  color: var(--color-ink-64);
+}
+
+/* Схема изделия: силуэт — маской из SVG-файла, линии замеров поверх — той же толщины (4 единицы рисунка)
+   и того же цвета, поэтому выглядят частью рисунка; кружки A/B — как в таблице */
+.scheme {
+  position: relative;
+  width: 100%;
+}
+
+.drawing {
+  position: absolute;
+  inset: 0;
+  background: var(--color-ink);
+  -webkit-mask: var(--scheme) center / contain no-repeat;
+  mask: var(--scheme) center / contain no-repeat;
+}
+
+.measures {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.measureLine {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 4;
+  stroke-linecap: butt;
+}
+
+.badge {
+  fill: var(--color-ink);
+}
+
+.badgeText {
+  fill: var(--color-white);
+  font-size: 32px;
+  font-weight: var(--weight-bold);
+}
+
+@media (max-width: 599px) {
+  .table th,
+  .table td {
+    height: 40px;
+    padding: 0 6px;
+    font-size: var(--text-s);
+  }
+
+  /* На телефоне у строки видна только буква; подпись остаётся для экранного чтеца */
+  .measureName {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .letter {
+    margin-right: 0;
+  }
+}
+
+/* Самые узкие телефоны (320 px): восемь размеров помещаются без прокрутки вбок */
+@media (max-width: 359px) {
+  .table th,
+  .table td {
+    padding: 0 2px;
+  }
+
+  .letter {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* Режим высокой контрастности: фон под маской браузер заменил бы системным — задаём системные цвета сами */
+@media (forced-colors: active) {
+  .drawing {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .measureLine {
+    stroke: CanvasText;
+  }
+
+  .badge {
+    fill: CanvasText;
+  }
+
+  .badgeText {
+    fill: Canvas;
+  }
+
+  .letter {
+    forced-color-adjust: none;
+    background: CanvasText;
+    color: Canvas;
+  }
+}

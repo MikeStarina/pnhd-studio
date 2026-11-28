@@ -12,8 +12,8 @@ import { actions as utilActions } from '@/redux/utils-slice/utils.slice';
 import { rub } from '../data';
 import { track, trackAdd, trackDetail } from '@/components/site/analytics';
 import Modal from '../modal/modal';
-import type { SizeChartImage } from '../size-charts';
-import Image from 'next/image';
+import type { SizeChart } from '../size-charts';
+import SizeTable, { SizeScheme, garmentNames } from '../size-chart/size-chart';
 import styles from './product-purchase.module.css';
 
 const emptySizes = (item: IProduct) => item.sizes.map(({ name, qty }) => ({ name, qty, userQty: 0 }));
@@ -22,7 +22,7 @@ const emptySizes = (item: IProduct) => item.sizes.map(({ name, qty }) => ({ name
  * Выбор размеров и покупка. Размеры живут в общем состоянии `utils.sizes` — как у старого выбора размера:
  * по ним же правится позиция корзины (`?itemCartId=`), и корзина читает тот же формат.
  */
-const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChartImage | null }> = ({ item, sizeChart }) => {
+const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChart | null }> = ({ item, sizeChart }) => {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const stateSizes = useAppSelector((store) => store.utils.sizes);
@@ -195,21 +195,25 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChartImage | nu
               <h2 id="size-chart-title" className={styles.chartTitle}>
                 Таблица размеров
               </h2>
-              <p className={styles.chartModel}>{sizeChart.title}</p>
+              <p className={styles.chartModel}>
+                {garmentNames[sizeChart.garment].one} {sizeChart.model}
+              </p>
             </div>
             <button type="button" className={styles.chartClose} aria-label="Закрыть таблицу" onClick={() => setChartOpen(false)}>
               <Icon name="close" size={20} stroke={2} />
             </button>
           </div>
           <div className={styles.chartBody} data-lenis-prevent>
-            <Image
-              src={sizeChart.src}
-              width={sizeChart.width}
-              height={sizeChart.height}
-              alt={`Таблица размеров: ${sizeChart.title}`}
-              sizes="(max-width: 599px) 100vw, 720px"
-              className={styles.chartImage}
-            />
+            <div className={styles.chartTable}>
+              <SizeTable chart={sizeChart} caption={`${garmentNames[sizeChart.garment].one} ${sizeChart.model}`} />
+            </div>
+            <p className={styles.chartNote}>
+              Замеры в&nbsp;сантиметрах, вещь лежит ровно: A&nbsp;— длина по&nbsp;центру, B&nbsp;— ширина по&nbsp;груди от&nbsp;шва
+              до&nbsp;шва
+            </p>
+            <div className={styles.chartScheme}>
+              <SizeScheme garment={sizeChart.garment} />
+            </div>
             <Link href="/size_chart" className={styles.chartAll} target="_blank">
               Все таблицы размеров
               <Icon name="arrowUpRight" size="1.25em" stroke={2} />

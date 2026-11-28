@@ -155,6 +155,7 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     entry("/contacts", 0.5, "yearly"),
     entry("/loyalty", 0.5, "yearly"),
     entry("/howto", 0.5, "yearly"),
+    entry("/size_chart", 0.5, "yearly"),
     entry("/privacy", 0.5, "yearly"),
     entry("/consent", 0.5, "yearly"),
     entry("/oferta", 0.5, "yearly")
