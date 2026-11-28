@@ -18,10 +18,10 @@ const formatPhone = (value: string): string => {
 };
 
 const FIELDS = [
-  { key: 'name', label: 'Имя', type: 'text', autoComplete: 'given-name', placeholder: 'Как к тебе обращаться' },
-  { key: 'surname', label: 'Фамилия', type: 'text', autoComplete: 'family-name', placeholder: 'Для получения заказа' },
+  { key: 'name', label: 'Имя', type: 'text', autoComplete: 'given-name', placeholder: 'Как\u00a0к\u00a0тебе обращаться' },
+  { key: 'surname', label: 'Фамилия', type: 'text', autoComplete: 'family-name', placeholder: 'Для\u00a0получения заказа' },
   { key: 'phone', label: 'Телефон', type: 'tel', autoComplete: 'tel', placeholder: '+7 (999) 999-99-99' },
-  { key: 'telegram', label: 'Ник в Telegram', type: 'text', autoComplete: 'off', placeholder: '@pinhead_fan' },
+  { key: 'telegram', label: 'Ник в\u00a0Telegram', type: 'text', autoComplete: 'off', placeholder: '@pinhead_fan' },
   { key: 'email', label: 'Почта', type: 'email', autoComplete: 'email', placeholder: 'name@example.ru' },
 ] as const;
 

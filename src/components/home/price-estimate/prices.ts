@@ -33,7 +33,7 @@ export const priceMethods: PriceMethod[] = [
     id: 'dtg',
     name: 'DTG',
     slug: 'pryamaya-dtg-pechat',
-    columns: ['На белом', 'На цветном'],
+    columns: ['На\u00a0белом', 'На\u00a0цветном'],
     formats: [a6(400, 500), a5(500, 650), a4(650, 800), a3(800, 900), a3plus(900, 1100)],
   },
   {
@@ -55,7 +55,7 @@ export const priceMethods: PriceMethod[] = [
     name: 'Вышивка',
     slug: 'vishivka',
     columns: ['Цена'],
-    note: 'Тираж — от\u00a020\u00a0штук',
+    note: 'Тираж\u00a0— от\u00a020\u00a0штук',
     formats: [a6(900), a5(1100), a4(1600), a3(2100)],
   },
 ];

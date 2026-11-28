@@ -57,7 +57,7 @@ const ProductCardView: React.FC<{
           <Link
             href={`/constructor?product=${encodeURIComponent(shown.slug)}`}
             className={styles.print}
-            aria-label={`Нанести принт на ${shown.name}`}
+            aria-label={`Нанести принт на\u00a0${shown.name}`}
           >
             <Icon name="brush" size={24} />
             <span className={styles.printLabel} aria-hidden="true">
@@ -92,7 +92,7 @@ const ProductCardView: React.FC<{
           <span className={styles.priceMain}>{rub(shown.price)}</span>
           {shown.withPrint && (
             <span className={styles.priceNote}>
-              с принтом А4 от{' '}
+              с&nbsp;принтом А4 от{' '}
               {shown.withPrint.now < shown.withPrint.full && <s className={styles.priceOld}>{rub(shown.withPrint.full)}</s>}{' '}
               <span>{rub(shown.withPrint.now)}</span>
             </span>

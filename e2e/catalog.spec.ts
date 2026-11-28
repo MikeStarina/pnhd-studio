@@ -46,7 +46,7 @@ test('карточка каталога: кружок меняет цвет на
   await expect(card.getByRole('button', { name: 'бежевый' })).toHaveAttribute('aria-pressed', 'true');
 
   await card.getByRole('button', { name: 'розовый' }).click();
-  await expect(card.getByRole('heading')).toHaveText('Футболка REGULAR розовая');
+  await expect(card.getByRole('heading')).toHaveText('Футболка REGULAR розовая 92/8');
   expect((await card.boundingBox())?.height).toBe(height);
 });
 

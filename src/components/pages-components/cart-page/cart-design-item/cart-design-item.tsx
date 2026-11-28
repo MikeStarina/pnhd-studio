@@ -39,7 +39,7 @@ const CartDesignItem: React.FC<{ design: CartDesign; index: number }> = ({ desig
     const shot = design.previews.find((p) => p.productId === first?.productId && p.side === s);
     const print = design.prints.find((p) => p.side === s);
     return [
-      ...(shot ? [{ asset: shot.asset, alt: `${SIDE_TAB[s]}: изделие с принтом` }] : []),
+      ...(shot ? [{ asset: shot.asset, alt: `${SIDE_TAB[s]}: изделие с\u00a0принтом` }] : []),
       ...(print ? [{ asset: print.asset, alt: `${SIDE_TAB[s]}: принт` }] : []),
     ];
   });

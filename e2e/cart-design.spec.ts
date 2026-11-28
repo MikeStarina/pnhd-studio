@@ -31,7 +31,7 @@ test('изделие с принтом попадает в корзину и п�
   const model = (await page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio', { checked: true }).getAttribute('title'))!;
   await uploadImage(page, 'logo.png', solidPng(1200, 1200, [255, 0, 170]));
 
-  await mainButton(page, /Выбрать размеры/i).click({ force: true });
+  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
   for (const [size, qty] of Object.entries({ M: 2, L: 1 })) {
     const plus = page.getByRole('button', { name: `Больше ${size}`, exact: true });
     await plus.scrollIntoViewIfNeeded();
@@ -54,13 +54,13 @@ test('изделие с принтом попадает в корзину и п�
   await expect(item.getByRole('heading', { name: new RegExp(model, 'i') })).toBeVisible();
   await expect(item.getByText('3 шт.')).toBeVisible();
   await expect(item.getByText(total).first()).toBeVisible();
-  await expect(item.getByRole('button', { name: /^Рассмотреть принт крупно: .*, перед/ }).locator('img')).toBeVisible();
+  await expect(item.getByRole('button', { name: /^Рассмотреть\sпринт\sкрупно:\s.*,\sперед/ }).locator('img')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Корзина, товаров: 1' })).toBeVisible();
   expect(await storedAssets(page)).toBeGreaterThan(0);
 
   await page.reload();
   await expect(item.getByText(total).first()).toBeVisible();
-  await expect(item.getByRole('button', { name: /^Рассмотреть принт крупно: .*, перед/ }).locator('img')).toBeVisible();
+  await expect(item.getByRole('button', { name: /^Рассмотреть\sпринт\sкрупно:\s.*,\sперед/ }).locator('img')).toBeVisible();
 
   await item.getByRole('button', { name: /Удалить/ }).click();
   await expect(page.getByText('свой принт')).toHaveCount(0);
@@ -78,14 +78,14 @@ test('«Нанести принт» у товара в корзине: та же
   await expect(page).toHaveURL(/\/constructor/);
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
   // Размер из корзины перенёсся (итог — за 1 шт. с выбранным размером): можно загружать принт.
-  await expect(page.getByText(/^1 шт · /)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/^1\sшт\s·\s/)).toBeVisible({ timeout: 60_000 });
   await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
   await addButton(page).click();
   await page.getByRole('dialog', { name: 'Добавлено в корзину' }).getByRole('button', { name: 'Перейти в корзину' }).click({ timeout: 90_000 });
   await expect(page).toHaveURL(/\/cart$/);
   const item = page.getByRole('listitem').filter({ hasText: 'свой принт' });
   // Размер M перенёсся в позицию с принтом: у неё степпер M и всего 1 шт.
-  await expect(item.getByRole('button', { name: /^Добавить M/ })).toBeVisible();
+  await expect(item.getByRole('button', { name: /^Добавить\sM/ })).toBeVisible();
   await expect(item.getByText('1 шт.', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Корзина, товаров: 1' })).toBeVisible();
 
@@ -101,7 +101,7 @@ test('«Нанести принт» у товара в корзине: та же
 test('«Сделать ещё вариант» оставляет макет: второе нажатие кладёт вторую позицию', async ({ page }) => {
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(600, 600, [20, 200, 60]));
-  await mainButton(page, /Выбрать размеры/i).click({ force: true });
+  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
   const plus = page.getByRole('button', { name: 'Больше M', exact: true });
   await plus.scrollIntoViewIfNeeded();
   await plus.click();
@@ -125,7 +125,7 @@ test('«Нанести принт» из корзины: перезагрузк�
   await page.getByRole('button', { name: 'В корзину' }).click();
   await page.goto('/cart');
   await page.getByRole('main').getByRole('link', { name: 'Нанести принт', exact: true }).click();
-  await expect(page.getByText(/^1 шт · /)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/^1\sшт\s·\s/)).toBeVisible({ timeout: 60_000 });
   await uploadImage(page, 'logo.png', solidPng(700, 700, [250, 120, 0]));
   await page.waitForTimeout(1200); // черновик сохраняется через 800 мс после правки
 
@@ -148,13 +148,13 @@ test('ссылка на правку позиции, которой уже не�
   await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
   await page.goto('/constructor?edit=d-1-gone');
   await expect(page.getByText('Этого изделия уже нет в корзине — собери новое.')).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('button', { name: /Сохранить в корзине/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Сохранить\sв\sкорзине/i })).toHaveCount(0);
 });
 
 test('количество изделия с принтом меняется в корзине: сумма пересчитывается, переживает перезагрузку', async ({ page }) => {
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(900, 900, [0, 120, 255]));
-  await mainButton(page, /Выбрать размеры/i).click({ force: true });
+  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
   const plusM = page.getByRole('button', { name: 'Больше M', exact: true });
   await plusM.scrollIntoViewIfNeeded();
   await plusM.click();
@@ -178,7 +178,7 @@ test('количество изделия с принтом меняется в 
   await expect(item.getByText('2 шт.')).toBeVisible();
 
   // Последнюю штуку «−» не убирает — для этого кнопка удаления; пока штук две, «−» доступна
-  await item.getByRole('button', { name: /^Добавить M/ }).click();
+  await item.getByRole('button', { name: /^Добавить\sM/ }).click();
   await expect(item.getByText('3 шт.')).toBeVisible();
   await expect.poll(async () => (await item.textContent())!.replace(/\s/g, ' ')).toContain(rub(unit * 3));
 
@@ -186,7 +186,7 @@ test('количество изделия с принтом меняется в 
   await expect(item.getByText('3 шт.')).toBeVisible();
 
   // Превью открывает просмотр крупно: изделие и сам файл печати; Escape закрывает
-  await item.getByRole('button', { name: /^Рассмотреть принт крупно/ }).click();
+  await item.getByRole('button', { name: /^Рассмотреть\sпринт\sкрупно/ }).click();
   const viewer = page.getByRole('dialog', { name: /Фото:/ });
   await expect(viewer.getByRole('img', { name: 'Перед: изделие с принтом' })).toBeVisible();
   await viewer.getByRole('button', { name: 'Следующее фото' }).click();
@@ -194,10 +194,10 @@ test('количество изделия с принтом меняется в 
   await page.keyboard.press('Escape');
   await expect(viewer).toBeHidden();
 
-  await item.getByRole('button', { name: /^Убрать M/ }).click();
-  await item.getByRole('button', { name: /^Убрать M/ }).click();
+  await item.getByRole('button', { name: /^Убрать\sM/ }).click();
+  await item.getByRole('button', { name: /^Убрать\sM/ }).click();
   await expect(item.getByText('1 шт.')).toBeVisible();
-  await expect(item.getByRole('button', { name: /^Убрать M/ })).toBeDisabled();
+  await expect(item.getByRole('button', { name: /^Убрать\sM/ })).toBeDisabled();
 });
 
 test('оформление отправляет изделие с принтом в заявку вместе с файлами; повтор шлёт только неотправленное', async ({ page }) => {
@@ -217,7 +217,7 @@ test('оформление отправляет изделие с принтом
 
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(1000, 1000, [255, 0, 170]));
-  await mainButton(page, /Выбрать размеры/i).click({ force: true });
+  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
   const plus = page.getByRole('button', { name: 'Больше M', exact: true });
   await plus.scrollIntoViewIfNeeded();
   await plus.click();
@@ -238,10 +238,10 @@ test('оформление отправляет изделие с принтом
   await page.getByLabel('Почта').fill('autotest@example.com');
   await page.getByLabel('Ник в Telegram').fill('@pinhead_test');
   // Во время акции отзыв о конструкторе — обязательное поле оформления.
-  const feedback = page.getByLabel(/Отзыв о конструкторе/);
+  const feedback = page.getByLabel(/Отзыв\sо\sконструкторе/);
   if (await feedback.count()) await feedback.fill('Автотест: всё понятно');
   await page.locator('input[type=file][multiple]').setInputFiles({ name: 'maket.png', mimeType: 'image/png', buffer: solidPng(400, 400, [0, 0, 0]) });
-  await page.getByLabel(/согласие на обработку/).check();
+  await page.getByLabel(/согласие\sна\sобработку/).check();
   const before = await storedCount();
   await page.getByRole('button', { name: 'Оформить заказ' }).click();
 

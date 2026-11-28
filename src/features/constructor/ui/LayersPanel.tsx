@@ -47,7 +47,7 @@ export function LayersPanel({ hex, open = true, onToggle, embedded = false }: Pr
     <>
       {embedded ? (
         <div className={d.clearRow}>
-          <h4 className={d.headSmall}>На этой стороне · {top.length}</h4>
+          <h4 className={d.headSmall}>На&nbsp;этой стороне · {top.length}</h4>
           {clearBtn}
         </div>
       ) : (
@@ -67,7 +67,7 @@ export function LayersPanel({ hex, open = true, onToggle, embedded = false }: Pr
         </div>
       )}
       {!top.length && (
-        <p className={d.empty}><Icon name="layers" size={18} />Пока пусто — добавь картинку или текст.</p>
+        <p className={d.empty}><Icon name="layers" size={18} />Пока пусто&nbsp;— добавь картинку или&nbsp;текст.</p>
       )}
       {/* s.layers нужен мобильной вёрстке: там список не сворачивается. */}
       <ul className={`${s.layers} ${d.list} ${top.length === 1 ? d.single : ''}`} hidden={embedded ? undefined : !open}>
@@ -77,7 +77,7 @@ export function LayersPanel({ hex, open = true, onToggle, embedded = false }: Pr
             <li key={l.id} className={`${active ? d.layerActive : d.layer} ${l.hidden ? d.layerHidden : ''}`}>
               <button
                 type="button" className={d.main} onClick={() => selectLayer(l.id)} aria-pressed={active}
-                aria-disabled={l.hidden || undefined} title={l.hidden ? `${label(l)} — скрыт` : label(l)}
+                aria-disabled={l.hidden || undefined} title={l.hidden ? `${label(l)}\u00a0— скрыт` : label(l)}
               >
                 <span className={s.thumb} style={{ background: hex }} aria-hidden>
                   {l.kind === 'image' ? (

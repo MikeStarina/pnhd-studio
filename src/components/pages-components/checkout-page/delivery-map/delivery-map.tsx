@@ -23,7 +23,7 @@ class MapBoundary extends Component<{ children: ReactNode }, { failed: boolean }
 
   render() {
     return this.state.failed ? (
-      <p className={form.status}>Карта не загрузилась — выбери пункт выдачи в списке выше.</p>
+      <p className={form.status}>Карта не&nbsp;загрузилась&nbsp;— выбери пункт выдачи в&nbsp;списке выше.</p>
     ) : (
       this.props.children
     );

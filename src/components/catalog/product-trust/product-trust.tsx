@@ -8,7 +8,7 @@ import styles from './product-trust.module.css';
 const facts: { icon: IconName; text: React.ReactNode }[] = [
   { icon: 'clock', text: <>Готово от&nbsp;15&nbsp;минут</> },
   { icon: 'tshirt', text: <>Печать от&nbsp;1&nbsp;штуки</> },
-  { icon: 'mapPin', text: <>Самовывоз или доставка по&nbsp;РФ</> },
+  { icon: 'mapPin', text: <>Самовывоз или&nbsp;доставка по&nbsp;РФ</> },
   { icon: 'discount', text: <>Оплата бонусами до&nbsp;50%</> },
 ];
 
@@ -34,7 +34,7 @@ const ProductTrust: React.FC<{ rating: YandexRating | null }> = ({ rating }) => 
       )}
       Отзывы на&nbsp;Яндекс Картах
       <Icon name="arrowUpRight" size="1.25em" stroke={2} />
-      <span className="visually-hidden"> (откроется в новой вкладке)</span>
+      <span className="visually-hidden"> (откроется в&nbsp;новой вкладке)</span>
     </a>
   </div>
 );

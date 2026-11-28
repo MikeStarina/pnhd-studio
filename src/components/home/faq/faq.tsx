@@ -4,9 +4,10 @@ import Section from '../section/section'
 import SectionHead from '../section-head/section-head'
 import FaqList from './faq-list'
 import { faqItems, faqJsonLd, type FaqItem } from './data'
+import { typograph } from '@/components/site/typograph'
 import styles from './faq.module.css'
 
-/** Вопросы по умолчанию — общие, с главной; страницы разделов передают свои. */
+/** Вопросы по умолчанию — общие, с главной; страницы разделов передают свои. Тексты проходят типограф здесь, на сервере. */
 const Faq: React.FC<{
   items?: FaqItem[]
   ctaHref?: string
@@ -36,7 +37,7 @@ const Faq: React.FC<{
           </Link>
         )}
       </div>
-      <FaqList items={items} />
+      <FaqList items={items.map(({ question, answer }) => ({ question: typograph(question), answer: typograph(answer) }))} />
     </div>
   </Section>
 )

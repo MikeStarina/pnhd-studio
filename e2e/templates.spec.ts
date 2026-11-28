@@ -6,15 +6,15 @@ test('готовый принт без фото вживую: одно прев�
   await openConstructor(page);
   // На телефоне каталог принтов — на втором шаге.
   if (isMobile) await page.getByRole('button', { name: 'Добавить принт' }).click();
-  await page.getByRole('button', { name: /Готовые принты/ }).first().click();
+  await page.getByRole('button', { name: /Готовые\sпринты/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Готовые принты' });
   await expect(dialog).toBeVisible();
 
   await expect(dialog.getByRole('group', { name: /вживую/ })).toHaveCount(0);
-  await expect(dialog.getByRole('button', { name: /Снимок с подписью/ })).toHaveCount(1);
+  await expect(dialog.getByRole('button', { name: /Снимок\sс\sподписью/ })).toHaveCount(1);
 
   const before = await layerCount(page);
-  await dialog.getByRole('button', { name: /Снимок с подписью/ }).click();
+  await dialog.getByRole('button', { name: /Снимок\sс\sподписью/ }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => layerCount(page)).toBeGreaterThan(before);
 });

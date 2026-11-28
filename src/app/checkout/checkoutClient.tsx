@@ -158,23 +158,23 @@ const validate = (cart: TCartState, agree: boolean, feedback: string | null, pri
     ...(userData.surname.trim().length < 2
       ? { surname: 'Укажи фамилию' }
       : `${userData.surname} ${userData.name}`.length > OWNER_NAME_MAX
-        ? { surname: `Имя и фамилия вместе — не длиннее ${OWNER_NAME_MAX - 1} знаков` }
+        ? { surname: `Имя и\u00a0фамилия вместе\u00a0— не\u00a0длиннее ${OWNER_NAME_MAX - 1} знаков` }
         : {}),
     ...(userData.phone.replace(/\D/g, '').length === 11 ? {} : { phone: 'Введи телефон полностью' }),
     ...(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userData.email.trim()) ? {} : { email: 'Проверь адрес почты' }),
     ...(!userData.telegram.trim()
-      ? { telegram: 'Укажи ник в Telegram' }
-      : telegramNick(userData.telegram) ? {} : { telegram: 'Ник — от 5 знаков: латиница, цифры и _' }),
-    ...(isDelivery && !deliveryParams.validCityTo ? { city: 'Выбери город из подсказок' } : {}),
+      ? { telegram: 'Укажи ник в\u00a0Telegram' }
+      : telegramNick(userData.telegram) ? {} : { telegram: 'Ник\u00a0— от\u00a05 знаков: латиница, цифры и\u00a0_' }),
+    ...(isDelivery && !deliveryParams.validCityTo ? { city: 'Выбери город из\u00a0подсказок' } : {}),
     ...(isDelivery && deliveryParams.validCityTo && !deliveryParams.validDeliveryPoint
       ? { point: 'Выбери пункт выдачи' }
       : {}),
     ...(waitingPrice ? { point: 'Дождись расчёта доставки' } : {}),
     ...(feedback === null || feedback.trim() ? {} : { feedback: PROMO_TEXT.commentError }),
-    ...(printFiles === null || printFiles.length ? {} : { printFiles: 'Приложи файлы для печати' }),
+    ...(printFiles === null || printFiles.length ? {} : { printFiles: 'Приложи файлы для\u00a0печати' }),
     // Код в поле без «Применить» скидки не даёт: молча оформить заказ без неё нельзя.
-    ...(cart.user_promocode.trim() && !cart.validPromoCode.name ? { promo: 'Нажми «Применить» или очисти поле' } : {}),
-    ...(agree ? {} : { agree: 'Отметь согласие на обработку персональных данных, иначе заказ не отправить' }),
+    ...(cart.user_promocode.trim() && !cart.validPromoCode.name ? { promo: 'Нажми «Применить» или\u00a0очисти поле' } : {}),
+    ...(agree ? {} : { agree: 'Отметь согласие на\u00a0обработку персональных данных, иначе заказ не\u00a0отправить' }),
   };
 };
 
@@ -241,7 +241,7 @@ const CheckoutPage: React.FC = () => {
     : order.length === 0
       ? 'рассчитает менеджер'
       : freeShipping
-      ? 'бесплатно по промокоду'
+      ? 'бесплатно по\u00a0промокоду'
       : !deliveryParams.validCityTo
       ? 'выбери город'
       : deliveryParams.deliveryPrice > 0
@@ -425,7 +425,7 @@ const CheckoutPage: React.FC = () => {
               <fieldset className={form.section} disabled={busy}>
                 <legend className={form.legend}>
                   <span className={form.step}>{feedbackNeeded ? '04' : '03'}</span>
-                  Файлы для печати
+                  Файлы для&nbsp;печати
                 </legend>
                 <PrintFilesField
                   files={printFiles} onChange={setPrintFiles} disabled={busy}
@@ -449,7 +449,7 @@ const CheckoutPage: React.FC = () => {
                       <span className={styles.itemName}>
                         {elem.item.name}
                         <span className={styles.itemMeta}>
-                          {qty} шт.{prints > 0 ? `, принтов: ${prints}` : ''}
+                          {qty}&nbsp;шт.{prints > 0 ? `, принтов: ${prints}` : ''}
                         </span>
                       </span>
                       <span className={styles.itemPrice}>{rub((elem.item.price + itemPrintUnitPrice(elem)) * qty)}</span>
@@ -459,8 +459,8 @@ const CheckoutPage: React.FC = () => {
                 {designs.map((design, i) => (
                   <li key={design.id} className={styles.itemRow}>
                     <span className={styles.itemName}>
-                      {design.garment.name} — свой принт
-                      <span className={styles.itemMeta}>{designPrices[i].qty} шт.</span>
+                      {design.garment.name}&nbsp;— свой принт
+                      <span className={styles.itemMeta}>{designPrices[i].qty}&nbsp;шт.</span>
                     </span>
                     <span className={styles.itemPrice}>{rub(designPrices[i].total)}</span>
                   </li>
@@ -506,10 +506,10 @@ const CheckoutPage: React.FC = () => {
                       Промокод {validPromoCode.name} применён
                     </>
                   )}
-                  {validPromoCode.name && designs.length > 0 && <span>. На изделия со своим принтом он не действует</span>}
+                  {validPromoCode.name && designs.length > 0 && <span>. На&nbsp;изделия со&nbsp;своим принтом он&nbsp;не&nbsp;действует</span>}
                   {errors.promo && <span className={form.error}>{errors.promo}</span>}
                   {promo === 'invalid' && <span className={form.error}>Такого промокода нет</span>}
-                  {promo === 'error' && <span className={form.error}>Не удалось проверить промокод, попробуй ещё раз</span>}
+                  {promo === 'error' && <span className={form.error}>Не&nbsp;удалось проверить промокод, попробуй ещё раз</span>}
                 </p>
               </div>
 
@@ -520,7 +520,7 @@ const CheckoutPage: React.FC = () => {
                 </div>
                 {discounted < total && (
                   <div className={summary.row}>
-                    <dt>Со скидкой</dt>
+                    <dt>Со&nbsp;скидкой</dt>
                     <dd>{rub(discounted + designTotal)}</dd>
                   </div>
                 )}
@@ -550,13 +550,13 @@ const CheckoutPage: React.FC = () => {
                   <p className={styles.failureText}>
                     <Icon name="alert" size="1.25em" stroke={2} />
                     {reason === 'asset'
-                      ? 'Макет не сохранился в браузере, без него заказ не оформить. Удали изделие из корзины и собери его заново в конструкторе'
+                      ? 'Макет не\u00a0сохранился в\u00a0браузере, без\u00a0него заказ не\u00a0оформить. Удали изделие из\u00a0корзины и\u00a0собери его заново в\u00a0конструкторе'
                       : reason === 'catalog'
-                        ? 'В каталоге изменились размеры или цвета изделия со своим принтом. Открой его из корзины и выбери размеры заново'
+                        ? 'В\u00a0каталоге изменились размеры или\u00a0цвета изделия со\u00a0своим принтом. Открой его из\u00a0корзины и\u00a0выбери размеры заново'
                         : failed === 'all'
-                          ? 'Не удалось оформить заказ. Проверь соединение и попробуй ещё раз'
-                          : 'Не удалось оформить заказ полностью: часть уже принята, изделие со своим принтом — нет. Нажми «Повторить», принятое второй раз не уйдёт'}
-                    {reason !== 'network' && failed === 'designs' && '. Остальной заказ уже принят, второй раз он не уйдёт'}
+                          ? 'Не\u00a0удалось оформить заказ. Проверь соединение и\u00a0попробуй ещё раз'
+                          : 'Не\u00a0удалось оформить заказ полностью: часть уже принята, изделие со\u00a0своим принтом\u00a0— нет. Нажми «Повторить», принятое второй раз не\u00a0уйдёт'}
+                    {reason !== 'network' && failed === 'designs' && '. Остальной заказ уже принят, второй раз он\u00a0не\u00a0уйдёт'}
                   </p>
                   {reason === 'network' ? (
                     <button type="button" className={styles.retry} onClick={send} disabled={busy}>
@@ -564,7 +564,7 @@ const CheckoutPage: React.FC = () => {
                     </button>
                   ) : (
                     <Link href="/cart" className={styles.retry}>
-                      В корзину
+                      В&nbsp;корзину
                     </Link>
                   )}
                 </div>
@@ -573,7 +573,7 @@ const CheckoutPage: React.FC = () => {
               <button type="submit" className={summary.submit} disabled={busy}>
                 {busy ? 'Оформляем…' : 'Оформить заказ'}
               </button>
-              <p className={styles.note}>Менеджер подтвердит заказ и пришлёт ссылку на оплату</p>
+              <p className={styles.note}>Менеджер подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату</p>
             </aside>
           </div>
         </form>

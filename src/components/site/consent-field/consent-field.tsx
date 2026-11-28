@@ -30,7 +30,7 @@ export default function ConsentField({ id, checked, onChange, error, disabled, t
         <span>
           Даю{' '}
           <Link href="/consent" target="_blank" className={styles.link}>
-            согласие на обработку персональных данных
+            согласие на&nbsp;обработку персональных данных
           </Link>
         </span>
       </label>
@@ -40,7 +40,7 @@ export default function ConsentField({ id, checked, onChange, error, disabled, t
         </p>
       )}
       <p className={styles.note}>
-        Отправляя, ты принимаешь{' '}
+        Отправляя, ты&nbsp;принимаешь{' '}
         <Link href="/privacy" target="_blank" className={styles.link}>
           политику конфиденциальности
         </Link>

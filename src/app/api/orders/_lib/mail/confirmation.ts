@@ -122,7 +122,7 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
   </td></tr>
 
   <tr><td class="px" style="padding:28px 32px 0;font-size:12px;line-height:18px;color:${MUTED};">
-    Письмо пришло после заказа на&nbsp;<a href="${SITE}" style="color:${MUTED};">studio.pnhd.ru</a>. Отвечать на&nbsp;него не&nbsp;нужно — менеджер напишет или позвонит сам.<br>
+    Письмо пришло после заказа на&nbsp;<a href="${SITE}" style="color:${MUTED};">studio.pnhd.ru</a>. Отвечать на&nbsp;него не&nbsp;нужно&nbsp;— менеджер напишет или&nbsp;позвонит сам.<br>
     ${esc(siteContacts.company)}
   </td></tr>
 

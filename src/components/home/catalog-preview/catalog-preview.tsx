@@ -31,7 +31,7 @@ const CatalogPreview: React.FC = async () => {
       <div className={styles.fit}>
         <SectionHead
           titleId="catalog-title"
-          title={<>Выбери вещь для принта</>}
+          title={<>Выбери вещь для&nbsp;принта</>}
           action={
             tiles.length > 0 && (
               <MoreLink href="/shop" size="l">
@@ -86,7 +86,7 @@ const CatalogPreview: React.FC = async () => {
           </ul>
         ) : (
           <p className={styles.empty}>
-            Каталог сейчас не загрузился. Открой <Link href="/shop">полный каталог</Link> или обнови страницу чуть позже.
+            Каталог сейчас не&nbsp;загрузился. Открой <Link href="/shop">полный каталог</Link> или&nbsp;обнови страницу чуть позже.
           </p>
         )}
       </div>

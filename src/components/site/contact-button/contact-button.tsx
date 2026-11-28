@@ -68,7 +68,7 @@ const ContactButton = () => {
   return (
     <div ref={rootRef} className={styles.root} data-open={open || undefined} data-on-dark={onDark || undefined}>
       <div id={menuId} className={styles.menu} role="group" aria-label="Написать нам">
-        <p className={styles.title}>Ответим в мессенджере</p>
+        <p className={styles.title}>Ответим в&nbsp;мессенджере</p>
         <TelegramLink className={styles.link} onClick={close}>
           <span className={styles.mark}>
             <Image src={tg} alt="" width={16} height={14} />

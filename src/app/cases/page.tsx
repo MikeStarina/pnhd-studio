@@ -27,11 +27,11 @@ const CasesPage: React.FC = () => (
         titleId="cases-title"
         as="h1"
         title="Кейсы"
-        lead="Одежда с принтом для команд, мероприятий и&nbsp;промо: задача, изделия и&nbsp;метод печати в&nbsp;каждом проекте"
+        lead="Одежда с&nbsp;принтом для&nbsp;команд, мероприятий и&nbsp;промо: задача, изделия и&nbsp;метод печати в&nbsp;каждом проекте"
       />
       <Cases layout="grid" />
       <div className={styles.bar} data-reveal>
-        <p className={styles.hint}>Нужна одежда с принтом для команды или события? Собери её в&nbsp;конструкторе</p>
+        <p className={styles.hint}>Нужна одежда с&nbsp;принтом для&nbsp;команды или&nbsp;события? Собери её&nbsp;в&nbsp;конструкторе</p>
         <MoreLink href={constructorHref}>Нанести принт</MoreLink>
       </div>
     </Section>

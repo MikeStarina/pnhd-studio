@@ -193,7 +193,7 @@ const ConstructorLive: React.FC<Props> = ({ href }) => {
       </>
     ),
     reached(2) && print !== null && 'Готовый принт',
-    ordered && 'В корзине',
+    ordered && 'В\u00a0корзине',
   ];
   const printTile = (
     <span className={styles.tile} {...mark('prints')} data-on={(print !== null && step >= 2) || undefined}>
@@ -203,9 +203,9 @@ const ConstructorLive: React.FC<Props> = ({ href }) => {
   );
   const orderButton = (
     <span className={styles.orderBtn} {...mark('order')} data-on={ordered || undefined}>
-      <span className={styles.orderLabel}>В корзину</span>
+      <span className={styles.orderLabel}>В&nbsp;корзину</span>
       <span className={styles.orderLabel}>
-        <Icon name="checkMark" size={14} stroke={2} />В корзине
+        <Icon name="checkMark" size={14} stroke={2} />В&nbsp;корзине
       </span>
     </span>
   );
@@ -274,7 +274,7 @@ const ConstructorLive: React.FC<Props> = ({ href }) => {
           aria-label={`Конструктор: ${garment.name.toLowerCase()}, цвет — ${color.name.toLowerCase()}${print ? ', с принтом' : ''}`}
         >
           <div className={styles.bar} aria-hidden="true">
-            {['Выбери вещь', 'Нанеси принт', 'Положи в корзину'].map((label, i) => {
+            {['Выбери вещь', 'Нанеси принт', 'Положи в\u00a0корзину'].map((label, i) => {
               const current = i === (step < 2 ? 0 : step - 1);
               return (
                 <span key={label} className={current ? `${styles.barStep} ${styles.barStepOn}` : styles.barStep}>
@@ -408,7 +408,7 @@ const ConstructorLive: React.FC<Props> = ({ href }) => {
               <Icon name="checkMark" size={18} />
             </span>
             <span className={styles.toastText}>
-              <span className={styles.toastTitle}>Добавлено в корзину</span>
+              <span className={styles.toastTitle}>Добавлено в&nbsp;корзину</span>
               <span className={styles.toastHint}>Цена окончательная&nbsp;— осталось оформить заказ</span>
             </span>
           </div>

@@ -119,7 +119,7 @@ test('оформление: ошибки полей, сбой отправки �
   await page.getByLabel('Телефон').fill('9991234567');
   await page.getByLabel('Почта').fill('autotest@example.com');
   await page.getByLabel('Ник в Telegram').fill('@pinhead_test');
-  await page.getByLabel(/согласие на обработку/).check();
+  await page.getByLabel(/согласие\sна\sобработку/).check();
   await submit.click();
 
   await expect(page.getByRole('alert').filter({ hasText: 'Не удалось оформить заказ' })).toBeVisible();
@@ -178,7 +178,7 @@ const fillContacts = async (page: Page) => {
   await page.getByLabel('Телефон').fill('9991234567');
   await page.getByLabel('Почта').fill('autotest@example.com');
   await page.getByLabel('Ник в Telegram').fill('@pinhead_test');
-  await page.getByLabel(/согласие на обработку/).check();
+  await page.getByLabel(/согласие\sна\sобработку/).check();
 };
 
 const chooseCdek = async (page: Page, city: string) => {

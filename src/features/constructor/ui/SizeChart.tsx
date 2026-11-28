@@ -14,7 +14,7 @@ export function SizeChart({ sizes, onClose }: { sizes: string[]; onClose: () => 
         <h3>Таблица размеров</h3>
         <table className={s.chart}>
           <thead>
-            <tr><th>Размер</th><th>Ширина по груди</th><th>Длина</th><th>Рукав</th></tr>
+            <tr><th>Размер</th><th>Ширина по&nbsp;груди</th><th>Длина</th><th>Рукав</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -22,7 +22,7 @@ export function SizeChart({ sizes, onClose }: { sizes: string[]; onClose: () => 
             ))}
           </tbody>
         </table>
-        <p className={s.muted}>Размеры в сантиметрах, замер изделия лёжа. Допуск ±1–2 см; у разных моделей крой отличается.</p>
+        <p className={s.muted}>Размеры в&nbsp;сантиметрах, замер изделия лёжа. Допуск ±1–2&nbsp;см; у&nbsp;разных моделей крой отличается.</p>
         <button className={s.cta} onClick={close}>Понятно</button>
       </div>
     </div>

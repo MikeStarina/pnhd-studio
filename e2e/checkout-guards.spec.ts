@@ -20,7 +20,7 @@ async function addCatalogItem(page: Page) {
   await page.goto('/shop/futbolka-regular-chernaya');
   await page.getByRole('button', { name: 'Добавить M' }).click();
   await page.getByRole('button', { name: 'В корзину' }).click();
-  await expect(page.getByRole('link', { name: /Корзина, товаров: [1-9]/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Корзина,\sтоваров:\s[1-9]/ })).toBeVisible();
 }
 
 async function designInCart(page: Page) {
@@ -111,7 +111,7 @@ test('цена и остаток товара изменились в катал
   await page.getByRole('button', { name: 'Добавить M' }).click();
   await page.getByRole('button', { name: 'Добавить M' }).click();
   await page.getByRole('button', { name: 'В корзину' }).click();
-  await expect(page.getByRole('link', { name: /Корзина, товаров: 1/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Корзина,\sтоваров:\s1/ })).toBeVisible();
 
   // Пока товар лежал в корзине, он подорожал до 1 700 ₽, а размера M осталась одна штука.
   await page.route((url) => url.pathname === '/api/products' && url.hostname !== 'localhost', async (route) => {
@@ -137,7 +137,7 @@ test('каталог принят, изделие с принтом не ушл�
   await page.getByRole('button', { name: 'Добавить M' }).click();
   await page.getByRole('button', { name: 'Добавить M' }).click();
   await page.getByRole('button', { name: 'В корзину' }).click();
-  await expect(page.getByRole('link', { name: /Корзина, товаров: 1/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Корзина,\sтоваров:\s1/ })).toBeVisible();
   await designInCart(page);
   // Заявка на изделие с принтом срывается по связи.
   let offline = true;

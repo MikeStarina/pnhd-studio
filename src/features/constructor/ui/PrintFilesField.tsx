@@ -5,7 +5,7 @@ import { Icon } from './icons';
 import st from './printFiles.module.css';
 
 const size = (bytes: number) =>
-  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} КБ` : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} МБ`;
+  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))}\u00a0КБ` : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')}\u00a0МБ`;
 
 /**
  * Поле «Файлы для печати»: клиент прикладывает свои макеты (PDF, AI, PSD…), они уходят в сделку вместе с заявкой.
@@ -29,7 +29,7 @@ export function PrintFilesField({ files, onChange, disabled, inputId, error }: {
     const found = picked.map(printFileProblem).filter(Boolean);
     const fresh = picked.filter((f) => !printFileProblem(f) && !files.some((x) => x.name === f.name && x.size === f.size));
     const room = PRINT_FILES.maxCount - files.length;
-    if (fresh.length > room) found.push(`Не больше ${PRINT_FILES.maxCount} файлов — остальные пришли менеджеру ссылкой`);
+    if (fresh.length > room) found.push(`Не\u00a0больше ${PRINT_FILES.maxCount} файлов\u00a0— остальные пришли менеджеру ссылкой`);
     setProblems(found);
     if (fresh.length && room > 0) onChange([...files, ...fresh.slice(0, room)]);
   };
@@ -51,9 +51,9 @@ export function PrintFilesField({ files, onChange, disabled, inputId, error }: {
         />
         <Icon name="upload" size={24} />
         <span className={st.text}>
-          <span className={st.title}>Приложить файлы для печати</span>
+          <span className={st.title}>Приложить файлы для&nbsp;печати</span>
           <span id={`${id}-hint`} className={st.hint}>
-            PDF, AI, PSD, EPS, CDR, TIFF, PNG, JPG, SVG, ZIP — до {PRINT_FILES.maxCount} файлов по {PRINT_FILES.maxMb} МБ
+            PDF, AI, PSD, EPS, CDR, TIFF, PNG, JPG, SVG, ZIP&nbsp;— до {PRINT_FILES.maxCount} файлов по {PRINT_FILES.maxMb}&nbsp;МБ
           </span>
         </span>
       </label>

@@ -5,10 +5,10 @@ import type { IBlogPost } from '@/app/utils/types';
 import PostMeta from '../post-meta/post-meta';
 import styles from './post-card.module.css';
 
-/** Начало текста статьи без разметки — обрезается по слову */
+/** Начало текста статьи без разметки — обрезается по обычному пробелу: неразрывный держит предлог вместе со словом */
 const excerpt = (html: string) => {
-  const text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-  return text.length <= 180 ? text : `${text.slice(0, 180).replace(/\s+\S*$/, '').replace(/[,.:;!?–—-]+$/, '')}…`;
+  const text = html.replace(/<[^>]*>/g, ' ').replace(/[ \t\r\n]+/g, ' ').trim();
+  return text.length <= 180 ? text : `${text.slice(0, 180).replace(/ [^ ]*$/, '').replace(/[\s,.:;!?–—-]+$/u, '')}…`;
 };
 
 /**

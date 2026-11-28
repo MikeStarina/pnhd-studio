@@ -26,6 +26,7 @@ import {
   type SearchParams,
 } from '../filters';
 import styles from './catalog-page.module.css';
+import { typograph } from '@/components/site/typograph';
 
 type ActivePill = { label: string; next: Filters };
 
@@ -103,10 +104,10 @@ const CatalogPage: React.FC<{
           <SectionHead
             as="h1"
             titleId="catalog-title"
-            title={title}
+            title={typograph(title)}
             lead={
               inSection.length > 0
-                ? `${inSection.length} ${modelsWord(inSection.length)} — на любую нанесём твой принт`
+                ? `${inSection.length} ${modelsWord(inSection.length)}\u00a0— на\u00a0любую нанесём твой принт`
                 : undefined
             }
           />
@@ -163,7 +164,7 @@ const CatalogPage: React.FC<{
               <div className={styles.empty}>
                 {all.length === 0 ? (
                   <>
-                    <p className={styles.emptyTitle}>Каталог сейчас не загрузился</p>
+                    <p className={styles.emptyTitle}>Каталог сейчас не&nbsp;загрузился</p>
                     <p className={styles.emptyText}>Попробуй обновить страницу чуть позже.</p>
                     <div className={styles.emptyActions}>
                       <Link href={path} className={styles.primary}>
@@ -173,8 +174,8 @@ const CatalogPage: React.FC<{
                   </>
                 ) : inSection.length === 0 ? (
                   <>
-                    <p className={styles.emptyTitle}>В этом разделе пока нет моделей</p>
-                    <p className={styles.emptyText}>Посмотри другие разделы или нанеси принт в конструкторе.</p>
+                    <p className={styles.emptyTitle}>В&nbsp;этом разделе пока нет моделей</p>
+                    <p className={styles.emptyText}>Посмотри другие разделы или&nbsp;нанеси принт в&nbsp;конструкторе.</p>
                     <div className={styles.emptyActions}>
                       <Link href="/shop" className={styles.primary}>
                         Весь каталог
@@ -186,9 +187,9 @@ const CatalogPage: React.FC<{
                   </>
                 ) : (
                   <>
-                    <p className={styles.emptyTitle}>Ничего не нашлось</p>
+                    <p className={styles.emptyTitle}>Ничего не&nbsp;нашлось</p>
                     <p className={styles.emptyText}>
-                      {countActive(filters) > 0 ? 'С такими фильтрами моделей нет.' : 'Моделей нет.'}
+                      {countActive(filters) > 0 ? 'С\u00a0такими фильтрами моделей нет.' : 'Моделей нет.'}
                     </p>
                     <div className={styles.emptyActions}>
                       <Link href={path} scroll={false} className={styles.primary}>

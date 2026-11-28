@@ -1,5 +1,6 @@
 import { IProduct, ICategory } from "./types";
-import { TBlogPosts } from "./types";
+import { IBlogPost, TBlogPosts } from "./types";
+import { typograph, typographHtml } from "@/components/site/typograph";
 import { retry } from "@reduxjs/toolkit/query";
 
 
@@ -60,7 +61,19 @@ export const getPosts = async (): Promise<TBlogPosts> => {
             next: { revalidate: 3600, tags: ['blogTag'] },
         }).then(checkResponse);
 
-        return posts?.posts ? posts : { posts: [] };
+        // Тексты из админки приходят без неразрывных пробелов — расставляем один раз здесь, для списка и статьи
+        return posts?.posts
+            ? {
+                  ...posts,
+                  posts: posts.posts.map((post: IBlogPost) => ({
+                      ...post,
+                      // Поля из админки могут быть пустыми: одна такая статья не должна обнулять весь блог
+                      title: typograph(post.title ?? ''),
+                      subtitle: post.subtitle && typograph(post.subtitle),
+                      blog: { __html: typographHtml(post.blog?.__html ?? '') },
+                  })),
+              }
+            : { posts: [] };
     } catch (err) {
         console.warn('getPosts failed:', err);
         return { posts: [] };

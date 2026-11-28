@@ -52,7 +52,7 @@ const CookieNotice: React.FC = () => {
   return (
     <section className={styles.notice} aria-label="Уведомление о cookie">
       <p className={styles.text}>
-        Мы используем cookie и&nbsp;Яндекс Метрику, чтобы сайт работал и&nbsp;становился удобнее. Подробнее&nbsp;—
+        Мы&nbsp;используем cookie и&nbsp;Яндекс Метрику, чтобы сайт работал и&nbsp;становился удобнее. Подробнее&nbsp;—
         в&nbsp;<Link href="/privacy">политике конфиденциальности</Link>.
       </p>
       <div className={styles.actions}>

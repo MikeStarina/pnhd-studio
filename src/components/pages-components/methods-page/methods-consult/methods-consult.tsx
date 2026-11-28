@@ -12,10 +12,10 @@ export default function MethodsConsult() {
       <div className={styles.shell}>
         <div className={styles.text}>
           <h2 id="consult-title" className={styles.title}>
-            Не знаешь, какой метод выбрать?
+            Не&nbsp;знаешь, какой метод выбрать?
           </h2>
           <p className={styles.lead}>
-            Оставь телефон — менеджер спросит, что и&nbsp;на&nbsp;чём печатаем, подскажет метод и&nbsp;посчитает цену
+            Оставь телефон&nbsp;— менеджер спросит, что&nbsp;и&nbsp;на&nbsp;чём печатаем, подскажет метод и&nbsp;посчитает цену
           </p>
         </div>
         <PriceForm source="methods" />

@@ -66,7 +66,7 @@ const Page: React.FC = () => (
         as="h1"
         titleId="contacts-title"
         title="Контакты"
-        lead="Звони, пиши в&nbsp;мессенджер или приезжай в&nbsp;студию на&nbsp;Петроградской&nbsp;— поможем с&nbsp;принтом и&nbsp;макетом"
+        lead="Звони, пиши в&nbsp;мессенджер или&nbsp;приезжай в&nbsp;студию на&nbsp;Петроградской&nbsp;— поможем с&nbsp;принтом и&nbsp;макетом"
       />
 
       <div className={styles.card} data-reveal-group>
@@ -102,7 +102,7 @@ const Page: React.FC = () => (
               <dd>{siteContacts.hours}</dd>
             </div>
             <div className={styles.detail}>
-              <dt>Как пройти</dt>
+              <dt>Как&nbsp;пройти</dt>
               <dd>
                 С&nbsp;Каменноостровского проспекта поверни на&nbsp;улицу Чапыгина и&nbsp;пройди к&nbsp;следующему крыльцу после
                 Вайлдберриз
@@ -118,7 +118,7 @@ const Page: React.FC = () => (
     </Section>
 
     <Section tone="black" id="requisites" labelledBy="requisites-title">
-      <SectionHead titleId="requisites-title" title="Реквизиты" lead="Пригодятся для договора и&nbsp;счёта" />
+      <SectionHead titleId="requisites-title" title="Реквизиты" lead="Пригодятся для&nbsp;договора и&nbsp;счёта" />
       <dl className={styles.requisites} data-reveal-group>
         {requisites.map((row) => (
           <div key={row.title} className={styles.requisite}>
@@ -129,7 +129,7 @@ const Page: React.FC = () => (
       </dl>
       <div className={styles.bar} data-reveal>
         <p className={styles.hint}>
-          Нужен тираж для компании? <a href={businessSiteHref}>Pinhead для бизнеса</a>
+          Нужен тираж для&nbsp;компании? <a href={businessSiteHref}>Pinhead для&nbsp;бизнеса</a>
         </p>
         <MoreLink href={constructorHref} size="l">
           Нанести принт

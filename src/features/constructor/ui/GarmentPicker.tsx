@@ -156,7 +156,7 @@ export function GarmentPicker({ garments, garmentId, variant, onSelect, linked }
           )}
           {sizes.length > 0 && (
             <div className={c.aboutSizes}>
-              <span className={c.aboutLabel}>{oneSize ? 'Размер' : 'Размеры в наличии'}</span>
+              <span className={c.aboutLabel}>{oneSize ? 'Размер' : 'Размеры в\u00a0наличии'}</span>
               <div className={c.sizeChips}>
                 {sizes.map((z) => <span key={z} className={c.sizeChip} title={z}>{sizeLabel(z)}</span>)}
               </div>

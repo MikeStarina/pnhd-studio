@@ -37,7 +37,7 @@ test('файл печати совпадает с превью и с разме�
 
   // Второй слой сдвигаем вниз и вправо, чтобы элементы не перекрывались.
   await dragLayer(page, -1, 0.1, 2.2);
-  await expect(page.getByRole('button', { name: /Принт вне зоны/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Принт\sвне\sзоны/i })).toHaveCount(0);
 
   const number = await orderAndSubmit(page, { M: 1 });
   const { meta, file } = await readStored(number);
@@ -47,7 +47,7 @@ test('файл печати совпадает с превью и с разме�
   // 1. Размер файла печати = габарит принта (см) при dpi из имени файла.
   const dpi = Number(print.name.match(/_(\d+)dpi/)?.[1]);
   expect(dpi).toBeGreaterThanOrEqual(150);
-  const cm = meta.order.sides[0].match(/≈(\d+)×(\d+) см/)!;
+  const cm = meta.order.sides[0].match(/≈(\d+)×(\d+)\sсм/)!;
   const pr = await colorBox(page, print.buf, 'red');
   const pb = await colorBox(page, print.buf, 'blue');
   expect(Math.abs((pr.imgW / dpi) * 2.54 - Number(cm[1]))).toBeLessThanOrEqual(1);
@@ -72,7 +72,7 @@ test('файл печати переда не обрезан по зоне ру�
   const { meta, file } = await readStored(number);
   const print = await file('print_front');
   const dpi = Number(print.name.match(/_(\d+)dpi/)?.[1]);
-  const cm = meta.order.sides.find((x) => x.startsWith('перед'))!.match(/≈(\d+)×(\d+) см/)!;
+  const cm = meta.order.sides.find((x) => x.startsWith('перед'))!.match(/≈(\d+)×(\d+)\sсм/)!;
   const box = await colorBox(page, print.buf, 'red');
   // Квадрат целиком в файле и в заявленном размере.
   expect(Math.abs(box.imgW / box.imgH - 1)).toBeLessThan(0.05);

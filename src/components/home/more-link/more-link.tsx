@@ -40,7 +40,7 @@ const MoreLink: React.FC<{
       {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
     >
       {children}
-      {external && <span className="visually-hidden"> (откроется в новой вкладке)</span>}
+      {external && <span className="visually-hidden"> (откроется в&nbsp;новой вкладке)</span>}
       <span className={styles.arrow} aria-hidden="true">
         {icon}
       </span>

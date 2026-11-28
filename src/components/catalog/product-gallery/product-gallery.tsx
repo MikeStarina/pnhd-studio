@@ -107,7 +107,7 @@ const ProductGallery: React.FC<{
           <button
             type="button"
             className={styles.zoom}
-            aria-label="Открыть фото на весь экран"
+            aria-label="Открыть фото на&nbsp;весь экран"
             aria-haspopup="dialog"
             onClick={() => openZoom()}
           >

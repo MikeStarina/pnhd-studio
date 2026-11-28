@@ -21,7 +21,7 @@ const OrderItems: React.FC = () => {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: motionSeconds('--duration-reveal-part'), ease: EASE_OUT_SOFT, delay: motionSeconds('--reveal-stagger') * 6 }}
     >
-      <h2 id="thanks-items-title" className={styles.title}>В твоём заказе</h2>
+      <h2 id="thanks-items-title" className={styles.title}>В&nbsp;твоём заказе</h2>
       <ul className={styles.list}>
         {items.map((item, i) => (
           <li key={`${item.name}-${i}`} className={styles.item}>
@@ -32,7 +32,7 @@ const OrderItems: React.FC = () => {
             <span className={styles.body}>
               <span className={styles.name}>{item.name}</span>
               {item.details.map((line) => <span key={line} className={styles.meta}>{line}</span>)}
-              <span className={styles.meta}>{item.qty} шт</span>
+              <span className={styles.meta}>{item.qty}&nbsp;шт</span>
             </span>
             <span className={styles.price}>
               {item.fullTotal && <s className={styles.full}>{rub(item.fullTotal)}</s>}

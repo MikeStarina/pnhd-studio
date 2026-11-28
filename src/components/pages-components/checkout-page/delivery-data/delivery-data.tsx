@@ -86,7 +86,7 @@ const DeliveryData: React.FC<{ errors: TCheckoutErrors; disabled: boolean }> = (
           <span className={form.dot} aria-hidden="true" />
           <span className={form.choiceText}>
             <span className={form.choiceTitle}>Доставка СДЭК</span>
-            <span className={form.choiceNote}>До пункта выдачи, цена — после выбора города</span>
+            <span className={form.choiceNote}>До&nbsp;пункта выдачи, цена&nbsp;— после выбора города</span>
           </span>
         </label>
       </div>
@@ -120,13 +120,13 @@ const DeliveryData: React.FC<{ errors: TCheckoutErrors; disabled: boolean }> = (
               </p>
             ) : (
               <p id="checkout-city-hint" className={form.hint}>
-                {cities.isLoading ? 'Загружаем города СДЭК…' : 'Выбери город из подсказок'}
+                {cities.isLoading ? 'Загружаем города СДЭК…' : 'Выбери город из\u00a0подсказок'}
               </p>
             )}
           </div>
           {cities.isError && (
             <p className={form.status} role="alert">
-              Не удалось загрузить города.
+              Не&nbsp;удалось загрузить города.
               <button type="button" className={form.retry} onClick={() => cities.refetch()}>
                 Повторить
               </button>

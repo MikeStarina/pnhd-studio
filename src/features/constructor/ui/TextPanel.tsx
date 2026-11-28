@@ -8,7 +8,7 @@ import { Icon, type IconName } from './icons';
 import d from './design.module.css';
 
 const ALIGNS: Array<[TextLayer['align'], string, IconName]> = [
-  ['left', 'По левому краю', 'alignLeft'], ['center', 'По центру', 'alignCenter'], ['right', 'По правому краю', 'alignRight'],
+  ['left', 'По\u00a0левому краю', 'alignLeft'], ['center', 'По\u00a0центру', 'alignCenter'], ['right', 'По\u00a0правому краю', 'alignRight'],
 ];
 
 /** Текст по умолчанию у нового слоя (как в store.addText): пока он не тронут, поле сразу в фокусе. */
@@ -116,15 +116,15 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
           ref={areaRef} className={d.textarea} rows={2} value={layer.text} aria-label="Текст" placeholder="Введи текст"
           onChange={(e) => set({ text: e.target.value }, 'merge')}
         />
-        <div className={d.seg} role="group" aria-label="Начертание и выравнивание">
+        <div className={d.seg} role="group" aria-label="Начертание и&nbsp;выравнивание">
           <button
             type="button" className={`${d.segBtn} ${d.compact}`} aria-pressed={layer.bold} disabled={!def?.bold && !layer.bold}
-            title={def && !def.bold ? 'У этого шрифта нет жирного начертания' : 'Жирный'} aria-label="Жирный"
+            title={def && !def.bold ? 'У\u00a0этого шрифта нет жирного начертания' : 'Жирный'} aria-label="Жирный"
             onClick={() => set({ bold: !layer.bold })}
           ><Icon name="bold" size={20} /></button>
           <button
             type="button" className={`${d.segBtn} ${d.compact}`} aria-pressed={layer.italic} disabled={!def?.italic && !layer.italic}
-            title={def && !def.italic ? 'У этого шрифта нет курсива' : 'Курсив'} aria-label="Курсив"
+            title={def && !def.italic ? 'У\u00a0этого шрифта нет курсива' : 'Курсив'} aria-label="Курсив"
             onClick={() => set({ italic: !layer.italic })}
           ><Icon name="italic" size={20} /></button>
           {ALIGNS.map(([a, label, icon]) => (
@@ -140,7 +140,7 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
         <div className={d.sub}>Шрифт</div>
         {/* Телефон: поле поиска и горизонтальная лента карточек */}
         {search(d.fontSearchMobile)}
-        {!shownFonts.length && <p className={`${d.fontNone} ${d.fontNoneMobile}`}>Ничего не найдено</p>}
+        {!shownFonts.length && <p className={`${d.fontNone} ${d.fontNoneMobile}`}>Ничего не&nbsp;найдено</p>}
         <div className={d.fontStrip} ref={stripRef} role="group" aria-label="Шрифт" hidden={!shownFonts.length}>
           {shownFonts.map((f) => (
             <button
@@ -164,7 +164,7 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
         {fontsOpen && search(d.desktopFont)}
         {fontsOpen && (
           <div className={`${d.desktopFont} ${d.fontList}`}>
-            {!shownFonts.length && <p className={d.fontNone}>Ничего не найдено</p>}
+            {!shownFonts.length && <p className={d.fontNone}>Ничего не&nbsp;найдено</p>}
             {FONT_GROUPS.map(([grp, title]) => shownFonts.some((f) => f.group === grp) && (
               <div key={grp} style={{ display: 'contents' }}>
                 <div className={d.fontGroup}>{title}</div>

@@ -5,10 +5,10 @@ const NotFound: React.FC = () => (
   <StatusScreen
     tone="problem"
     title={<>Такой страницы нет</>}
-    text={<>Возможно, адрес изменился или в&nbsp;ссылке опечатка. Начни с&nbsp;главной или загляни в&nbsp;каталог.</>}
+    text={<>Возможно, адрес изменился или&nbsp;в&nbsp;ссылке опечатка. Начни с&nbsp;главной или&nbsp;загляни в&nbsp;каталог.</>}
     actions={[
-      { label: 'На главную', href: '/' },
-      { label: 'В каталог', href: '/shop' },
+      { label: 'На\u00a0главную', href: '/' },
+      { label: 'В\u00a0каталог', href: '/shop' },
     ]}
   />
 );

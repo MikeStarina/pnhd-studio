@@ -33,12 +33,12 @@ const CartSummary: React.FC = () => {
       </h2>
       <dl className={styles.rows}>
         <div className={styles.row}>
-          <dt>Изделия, {qty} шт.</dt>
+          <dt>Изделия, {qty}&nbsp;шт.</dt>
           <dd>{rub(total)}</dd>
         </div>
         <div className={styles.row}>
           <dt>Доставка</dt>
-          <dd className={styles.muted}>при оформлении</dd>
+          <dd className={styles.muted}>при&nbsp;оформлении</dd>
         </div>
       </dl>
       <p className={styles.total}>

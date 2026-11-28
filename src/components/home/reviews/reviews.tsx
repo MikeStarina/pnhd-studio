@@ -27,7 +27,7 @@ const Stars = ({ value, size }: { value: number; size: number }) => (
         <Icon name="star" size={size} />
       </span>
     ))}
-    <span className="visually-hidden">Оценка {value} из 5</span>
+    <span className="visually-hidden">Оценка {value} из&nbsp;5</span>
   </span>
 )
 
@@ -36,7 +36,7 @@ const Reviews = async () => {
   const items = (reviews.length > 0 ? reviews : ownReviews).slice(0, SHOWN)
   return (
     <Section tone="white" id="reviews" labelledBy="reviews-title">
-      <SectionHead titleId="reviews-title" title="Что говорят клиенты" />
+      <SectionHead titleId="reviews-title" title="Что&nbsp;говорят клиенты" />
       <div className={styles.row}>
         <a className={styles.summary} href={REVIEWS_URL} target="_blank" rel="noopener noreferrer">
           <span className={styles.summarySource}>Яндекс Карты</span>
@@ -53,14 +53,14 @@ const Reviews = async () => {
             </span>
           ) : (
             <span className={styles.scoreBlock}>
-              <span className={styles.fallbackTitle}>Все отзывы — на&nbsp;Яндекс Картах</span>
+              <span className={styles.fallbackTitle}>Все отзывы&nbsp;— на&nbsp;Яндекс Картах</span>
             </span>
           )}
           <span className={styles.cta}>
             Читать все отзывы
             <Icon name="arrowUpRight" size="1.25em" stroke={2} />
           </span>
-          <span className="visually-hidden"> (откроется в новой вкладке)</span>
+          <span className="visually-hidden"> (откроется в&nbsp;новой вкладке)</span>
         </a>
         <ul className={styles.grid} data-reveal-group="fan">
           {items.map(({ name, text, date, stars }, i) => (
@@ -80,7 +80,7 @@ const Reviews = async () => {
                     {name.charAt(0).toUpperCase()}
                   </span>
                   <span className={styles.name}>{name}</span>
-                  <span className="visually-hidden"> — все отзывы на Яндекс Картах (откроется в новой вкладке)</span>
+                  <span className="visually-hidden"> — все отзывы на&nbsp;Яндекс Картах (откроется в&nbsp;новой вкладке)</span>
                 </span>
               </a>
             </li>

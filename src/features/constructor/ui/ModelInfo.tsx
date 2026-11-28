@@ -49,7 +49,7 @@ export function ModelInfo({ garment, onClose }: { garment: Garment; onClose: () 
           <div className={m.gallery}>
             <div className={m.stage}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img key={photos[index]} src={photos[index]} alt={`${garment.name}, фото ${index + 1} из ${photos.length}`} draggable={false} />
+              <img key={photos[index]} src={photos[index]} alt={`${garment.name}, фото ${index + 1} из\u00a0${photos.length}`} draggable={false} />
             </div>
             {photos.length > 1 && (
               <div className={m.thumbs}>

@@ -22,14 +22,14 @@ const Business: React.FC = () => (
           уже работали
         </>
       }
-      lead="Печатаем одежду для команд, мероприятий и&nbsp;промо: от&nbsp;корпоративных подарков до&nbsp;униформы"
+      lead="Печатаем одежду для&nbsp;команд, мероприятий и&nbsp;промо: от&nbsp;корпоративных подарков до&nbsp;униформы"
     />
     <Clients />
     <div className={styles.footer} data-reveal>
       <a href={businessSiteHref} className={styles.link} target="_blank" rel="noopener noreferrer">
-        Большой тираж или корпоративный заказ? Оптовый отдел&nbsp;— на&nbsp;pnhd.ru&nbsp;
+        Большой тираж или&nbsp;корпоративный заказ? Оптовый отдел&nbsp;— на&nbsp;pnhd.ru&nbsp;
         <Icon name="arrowRight" size="1.25em" stroke={2} />
-        <span className="visually-hidden"> (откроется в новой вкладке)</span>
+        <span className="visually-hidden"> (откроется в&nbsp;новой вкладке)</span>
       </a>
       <MoreLink href={constructorHref}>Нанести принт</MoreLink>
     </div>

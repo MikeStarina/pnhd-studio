@@ -84,7 +84,7 @@ const PriceTable: React.FC = () => {
           <PriceStage format={active} fabric={fabric} />
           <p className={styles.sticker}>
             <BrandMark name="star-8" size={14} />
-            На твоей вещи — та же цена
+            На&nbsp;твоей вещи&nbsp;— та&nbsp;же цена
           </p>
           <figcaption className={styles.figcaption}>
             <span>
@@ -102,12 +102,12 @@ const PriceTable: React.FC = () => {
 
         <div key={method.id} id="price-tab-panel" className={styles.panel} role="tabpanel" aria-labelledby={`price-tab-${method.id}`}>
           <table className={styles.table} onMouseLeave={() => setHovered(null)}>
-            <caption className={styles.caption}>Цены {method.name}: за один принт по формату</caption>
+            <caption className={styles.caption}>Цены {method.name}: за&nbsp;один принт по&nbsp;формату</caption>
             <thead>
               <tr>
                 <th scope="col" className={styles.th}>Формат</th>
                 <th scope="col" className={`${styles.th} ${styles.price}`}>
-                  {method.columns.length > 1 ? `На ${fabric === 'white' ? 'белой' : 'цветной'} ткани` : 'Цена'}
+                  {method.columns.length > 1 ? `На\u00a0${fabric === 'white' ? 'белой' : 'цветной'} ткани` : 'Цена'}
                 </th>
               </tr>
             </thead>
@@ -143,15 +143,15 @@ const PriceTable: React.FC = () => {
 
           <div className={styles.foot}>
             <p className={styles.note}>
-              Цена — за один принт на одной стороне вещи.{' '}
-              {method.note ?? 'Скидки на тираж от\u00a010\u00a0штук — у\u00a0менеджера'}
+              Цена&nbsp;— за&nbsp;один принт на&nbsp;одной стороне вещи.{' '}
+              {method.note ?? 'Скидки на\u00a0тираж от\u00a010\u00a0штук\u00a0— у\u00a0менеджера'}
             </p>
             <div className={styles.links}>
               <Link href={`/methods/${method.slug}`} className={styles.more}>
-                О методе&nbsp;<Icon name="arrowRight" size="1.25em" stroke={2} />
+                О&nbsp;методе&nbsp;<Icon name="arrowRight" size="1.25em" stroke={2} />
               </Link>
               <Link href="/constructor" className={`${styles.more} ${styles.build}`}>
-                Собрать в конструкторе&nbsp;<Icon name="arrowRight" size="1.25em" stroke={2} />
+                Собрать в&nbsp;конструкторе&nbsp;<Icon name="arrowRight" size="1.25em" stroke={2} />
               </Link>
             </div>
           </div>

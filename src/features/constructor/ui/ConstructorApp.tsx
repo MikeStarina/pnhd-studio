@@ -262,7 +262,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
   /** Показывает черновик на холсте; его картинки перед этим читаются из IndexedDB (restoreImages). */
   const openDraft = (d: Draft) => {
     st.hydrate(d);
-    if (d.imagesDropped) setHint('Картинки из прошлого раза не сохранились — загрузи их заново.');
+    if (d.imagesDropped) setHint('Картинки из\u00a0прошлого раза не\u00a0сохранились\u00a0— загрузи их\u00a0заново.');
     setDraft(null);
     setDraftGate('open');
   };
@@ -301,8 +301,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
       // Говорим один раз, когда сохранение перестало получаться, а не после каждой правки.
       if (r === lastSave.current) return;
       lastSave.current = r;
-      if (r === 'no-images') setHint('Картинка не сохранится в этом браузере: после обновления страницы загрузи её заново.');
-      else if (r === 'failed') setHint('Дизайн не сохранится в этом браузере: после обновления страницы он пропадёт.');
+      if (r === 'no-images') setHint('Картинка не\u00a0сохранится в\u00a0этом браузере: после обновления страницы загрузи её\u00a0заново.');
+      else if (r === 'failed') setHint('Дизайн не\u00a0сохранится в\u00a0этом браузере: после обновления страницы он\u00a0пропадёт.');
     }, 800);
     return () => clearTimeout(t);
   }, [draftGate, st.garmentId, st.variantId, st.side, st.method, st.quantities, st.layers]);
@@ -434,7 +434,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      setFileError('Не получилось открыть файл. Попробуй PNG или JPG.');
+      setFileError('Не\u00a0получилось открыть файл. Попробуй PNG или\u00a0JPG.');
     };
     img.src = url;
   };
@@ -503,7 +503,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     if (empty) {
       st.setSide(empty.side);
       st.selectLayer(empty.id);
-      setHint('Вставь своё фото в рамку или удали её.');
+      setHint('Вставь своё фото в\u00a0рамку или\u00a0удали её.');
       return false;
     }
     // Принт выходит за зону печати — за границей он не напечатается: ведём к первому такому слою.
@@ -511,7 +511,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     if (out.length) {
       st.setSide(out[0].side);
       st.selectLayer(out[0].id);
-      setHint('Часть принта за границей зоны печати. Сдвинь или уменьши — или нажми «Вписать в зону».');
+      setHint('Часть принта за\u00a0границей зоны печати. Сдвинь или\u00a0уменьши\u00a0— или\u00a0нажми «Вписать в\u00a0зону».');
       return false;
     }
     if (!price?.qty) { setTab('order'); finishTo('order'); return false; }
@@ -532,7 +532,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
       if (initial && draftScope) clearDraft(draftScope);
     } catch (e) {
       console.error('[constructor] add to cart failed', e);
-      setHint('Не получилось сохранить принт. Попробуй ещё раз.');
+      setHint('Не\u00a0получилось сохранить принт. Попробуй ещё раз.');
     } finally {
       setAdding(false);
     }
@@ -621,8 +621,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
                     aria-checked={v.productId === st.variantId}
                     className={v.productId === st.variantId ? s.swatchActive : s.swatch}
                     style={{ background: v.hex }}
-                    title={n ? `${v.colorName} — ${n} шт в заявке` : v.colorName}
-                    aria-label={n ? `${v.colorName}, ${n} шт` : v.colorName}
+                    title={n ? `${v.colorName}\u00a0— ${n}\u00a0шт\u00a0в\u00a0заявке` : v.colorName}
+                    aria-label={n ? `${v.colorName}, ${n}\u00a0шт` : v.colorName}
                     onClick={() => { st.selectVariant(v.productId); track('color_select', { color: v.colorName }); }}
                   >
                     {n > 0 && <span className={s.swatchCount} aria-hidden>{n > 99 ? '99+' : n}</span>}
@@ -677,7 +677,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
         {/* Слои */}
         <section ref={layersRef} className={s.section} data-section="layers" data-collapsed={layersOpen ? undefined : ''}>
           <div className={s.summary}>
-            <SumRow title="Слои" meta={sideLayerCount ? `${sideLayerCount} на стороне` : 'пусто'} onClick={() => finishTo('layers')} />
+            <SumRow title="Слои" meta={sideLayerCount ? `${sideLayerCount} на\u00a0стороне` : 'пусто'} onClick={() => finishTo('layers')} />
           </div>
           <div className={s.full}>
             <LayersPanel hex={hex} open={layersOpen} onToggle={() => setLayersOpen((v) => !v)} />
@@ -689,7 +689,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
           {backRow}
           <div className={s.summary}>
             <SumRow title="Нанесение" meta={methodName} onClick={() => finishTo('order')} />
-            <SumRow title="Размеры" meta={price?.qty ? `${price.qty} шт` : 'не выбраны'} onClick={() => finishTo('order')} />
+            <SumRow title="Размеры" meta={price?.qty ? `${price.qty}\u00a0шт` : 'не\u00a0выбраны'} onClick={() => finishTo('order')} />
           </div>
           <div className={s.full}>
             <OrderPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} withMethod={!narrow} />
@@ -700,7 +700,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
         <OrderFooter
           price={price} hasDesign={hasDesign} blocked={blocked}
           onAddToCart={toPrint ? () => setTab('design') : addToCart} adding={adding} addLabel={addLabel}
-          stepLabel={toPrint ? 'К принту' : undefined}
+          stepLabel={toPrint ? 'К\u00a0принту' : undefined}
         />
       </aside>
 

@@ -12,7 +12,7 @@ const layerBox = (page: Page) =>
   });
 
 /** Размер принта из подписи под рамкой: «9 × 9 см · A6». */
-const caption = (page: Page) => page.getByText(/^\d+(,\d)? × \d+(,\d)? см · /).first();
+const caption = (page: Page) => page.getByText(/^\d+(,\d)?\s×\s\d+(,\d)?\sсм\s·\s/).first();
 
 test('зона футболки — прямоугольник по центру до нижнего шва', async ({ page }) => {
   test.skip(test.info().project.name.startsWith('mobile'), 'проверка раскладки — десктоп');
@@ -27,7 +27,7 @@ test('новая картинка встаёт на грудь и не счит�
   test.skip(test.info().project.name.startsWith('mobile'), 'проверка раскладки — десктоп');
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(1200, 1200, [255, 0, 170]));
-  await expect(page.getByRole('button', { name: /Принт вне зоны/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Принт\sвне\sзоны/i })).toHaveCount(0);
 });
 
 test('«На сердце» и «По центру груди» ставят принт в 7 см от шва горловины', async ({ page }) => {
@@ -41,12 +41,12 @@ test('«На сердце» и «По центру груди» ставят п�
 
   await page.getByRole('button', { name: 'На сердце' }).click();
   // Принт на сердце — не шире 9 см, с тем же отступом сверху, правее центра на 10 см от оси.
-  await expect(page.getByText(/^9 × 9 см · /)).toBeVisible();
+  await expect(page.getByText(/^9\s×\s9\sсм\s·\s/)).toBeVisible();
   const heart = await layerBox(page);
   expect(Math.abs(heart.top - chest.top)).toBeLessThan(1.5);
   expect((heart.cx - chest.cx) / heart.w).toBeGreaterThan(1.05);
   expect((heart.cx - chest.cx) / heart.w).toBeLessThan(1.17);
-  await expect(page.getByRole('button', { name: /Принт вне зоны/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Принт\sвне\sзоны/i })).toHaveCount(0);
 });
 
 test('на спине — кнопка «На спине», на переде её нет', async ({ page }) => {
@@ -68,16 +68,16 @@ test('принт, поднятый к горловине выше зоны, — 
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(900, 900, [255, 0, 170]));
   await page.getByRole('button', { name: 'По центру груди' }).click();
-  await expect(page.getByRole('button', { name: /Принт вне зоны/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Принт\sвне\sзоны/i })).toHaveCount(0);
 
   // Поднимаем принт к горловине: верх уходит выше зоны. Отпущенный над обрезанной частью, он теряет выделение —
   // кнопка «Принт вне зоны» ведёт к нему.
   await dragLayer(page, -1, 0, -0.9);
-  await page.getByRole('button', { name: /Принт вне зоны/i }).click();
-  await expect(page.getByText(/за границей зоны печати/).first()).toBeVisible();
+  await page.getByRole('button', { name: /Принт\sвне\sзоны/i }).click();
+  await expect(page.getByText(/за\sграницей\sзоны\sпечати/).first()).toBeVisible();
 
-  await page.getByRole('button', { name: /Вписать в зону/i }).click();
-  await expect(page.getByRole('button', { name: /Принт вне зоны/i })).toHaveCount(0);
+  await page.getByRole('button', { name: /Вписать\sв\sзону/i }).click();
+  await expect(page.getByRole('button', { name: /Принт\sвне\sзоны/i })).toHaveCount(0);
 });
 
 /** Выбирает тип изделия: список типов раскрывается кнопкой «Изменить», если он свёрнут. */
@@ -96,7 +96,7 @@ test('у худи карман-кенгуру — отдельная вклад�
   await expect(page.getByText('34 × 25 см', { exact: true })).toBeVisible();
 
   await uploadImage(page, 'logo.png', solidPng(1200, 1200, [255, 0, 170]));
-  await expect(page.getByRole('button', { name: /Принт вне зоны/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Принт\sвне\sзоны/i })).toHaveCount(0);
 
   const number = await orderAndSubmit(page, { M: 1 });
   const { meta } = await readStored(number);
@@ -122,7 +122,7 @@ test('зип-худи: принт через молнию не «вне зоны
 
   // Картинка встаёт по центру, то есть поперёк молнии.
   await uploadImage(page, 'logo.png', solidPng(900, 900, [230, 20, 20]));
-  await expect(page.getByRole('button', { name: /Принт вне зоны/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Принт\sвне\sзоны/i })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'На сердце' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'По центру груди' })).toHaveCount(0);
 

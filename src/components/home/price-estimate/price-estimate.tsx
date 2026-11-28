@@ -9,7 +9,7 @@ const PriceEstimate: React.FC = () => (
     <div className={styles.shell} data-reveal>
       <div className={styles.prices}>
         <h2 id="price-title" className={styles.title}>
-          Цены на печать
+          Цены на&nbsp;печать
         </h2>
         <PriceTable />
       </div>

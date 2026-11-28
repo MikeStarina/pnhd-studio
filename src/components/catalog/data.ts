@@ -53,7 +53,7 @@ export type Badge = { label: string; tone: 'new' | 'sale' | 'default' | 'out' };
 
 /** Метки на фото товара: «Нет в наличии» и теги из админки (NEW, SALE…) */
 export const productBadges = (product: IProduct, tags: ITag[]): Badge[] => [
-  ...(inStock(product) ? [] : [{ label: 'Нет в наличии', tone: 'out' as const }]),
+  ...(inStock(product) ? [] : [{ label: 'Нет в\u00a0наличии', tone: 'out' as const }]),
   ...toTagArray(product.tags).flatMap((id) => {
     const tag = tags.find((item) => item._id === id);
     if (!tag) return [];

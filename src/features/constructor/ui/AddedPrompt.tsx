@@ -34,18 +34,18 @@ export function AddedPrompt({ design, onCart, onMore, onShop }: {
   return (
     <div className={s.modalBg} data-leaving={leaving || undefined} onClick={(e) => e.target === e.currentTarget && dismiss(onMore)}>
       <div className={s.modal} role="dialog" aria-modal="true" aria-labelledby="added-title">
-        <h3 id="added-title">Добавлено в корзину</h3>
+        <h3 id="added-title">Добавлено в&nbsp;корзину</h3>
         <div className={s.added}>
           {/* eslint-disable-next-line @next/next/no-img-element -- снимок из IndexedDB, object URL */}
           {url ? <img src={url} alt={preview ? `${SIDE_TAB[preview.side]}, ${preview.color}` : ''} /> : <span aria-hidden />}
           <p>
             <b>{design.garment.name}</b>
-            <span className={s.muted}>свой принт · {design.price.qty} шт · {rub(design.price.total)}</span>
+            <span className={s.muted}>свой принт · {design.price.qty}&nbsp;шт · {rub(design.price.total)}</span>
           </p>
         </div>
         {/* autoFocus: окно открывается по нажатию, фокус сразу на главном действии */}
         {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
-        <button className={s.cta} autoFocus onClick={() => dismiss(onCart)}>Перейти в корзину</button>
+        <button className={s.cta} autoFocus onClick={() => dismiss(onCart)}>Перейти в&nbsp;корзину</button>
         <button className={s.btn} onClick={() => dismiss(onMore)}>Сделать ещё вариант</button>
         <button className={s.btn} onClick={() => dismiss(onShop)}>Продолжить покупки</button>
       </div>

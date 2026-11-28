@@ -17,13 +17,13 @@ export const CartLoading: React.FC = () => (
 export const CartEmpty: React.FC = () => (
   <div className={styles.empty} data-reveal>
     <Icon name="bag" size={32} />
-    <h2 className={styles.title}>В корзине пока пусто</h2>
+    <h2 className={styles.title}>В&nbsp;корзине пока пусто</h2>
     <p className={styles.text}>
-      Выбери изделие в&nbsp;каталоге или собери своё в&nbsp;конструкторе&nbsp;— оно появится здесь.
+      Выбери изделие в&nbsp;каталоге или&nbsp;собери своё в&nbsp;конструкторе&nbsp;— оно появится здесь.
     </p>
     <div className={styles.actions}>
       <div className={styles.primary}>
-        <MoreLink href="/shop">Перейти в каталог</MoreLink>
+        <MoreLink href="/shop">Перейти в&nbsp;каталог</MoreLink>
       </div>
       <Link href="/constructor" className={styles.secondary}>
         Открыть конструктор

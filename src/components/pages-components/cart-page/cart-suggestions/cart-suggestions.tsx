@@ -44,7 +44,7 @@ const CartSuggestions: React.FC<{ cards: SuggestionCard[] }> = ({ cards }) => {
   ].slice(0, SHOWN);
   if (picked.length === 0) return null;
 
-  const title = empty ? 'Посмотри в каталоге' : 'С этим заказывают';
+  const title = empty ? 'Посмотри в\u00a0каталоге' : 'С\u00a0этим заказывают';
 
   return (
     <Section tone="white" labelledBy="cart-suggestions-title">

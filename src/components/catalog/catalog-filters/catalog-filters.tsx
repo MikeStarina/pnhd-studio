@@ -18,7 +18,7 @@ import {
 import styles from './catalog-filters.module.css';
 
 const listGroups = [
-  { key: 'categories', title: 'Для кого' },
+  { key: 'categories', title: 'Для\u00a0кого' },
   { key: 'sizes', title: 'Размер' },
   { key: 'colors', title: 'Цвет' },
   { key: 'tags', title: 'Метки' },

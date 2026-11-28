@@ -13,9 +13,9 @@ const footerNav = [
   { label: 'Услуги', href: '/#methods' },
   { label: 'Методы нанесения', href: '/methods' },
   { label: 'Бонусы', href: '/loyalty' },
-  { label: 'О нас', href: '/#about' },
+  { label: 'О\u00a0нас', href: '/#about' },
   { label: 'Блог', href: '/blog' },
-  { label: 'Как заказать', href: '/howto' },
+  { label: 'Как\u00a0заказать', href: '/howto' },
   { label: 'Контакты', href: contactsHref },
 ];
 

@@ -88,7 +88,7 @@ export const mainButton = (page: Page, name: RegExp) => page.getByRole('button',
 
 /** Размеры → «В корзину». Пока размеры не выбраны, главная кнопка ведёт к размерам. */
 export async function addToCart(page: Page, sizes: Record<string, number>) {
-  await mainButton(page, /Выбрать размеры/i).click({ force: true });
+  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
   for (const [size, qty] of Object.entries(sizes)) {
     const plus = page.getByRole('button', { name: `Больше ${size}`, exact: true });
     await plus.scrollIntoViewIfNeeded();
@@ -110,10 +110,10 @@ export async function fillCheckout(page: Page, feedback = 'Автотест: в�
   await page.getByLabel('Телефон').fill('9001234567');
   await page.getByLabel('Почта').fill('autotest@example.com');
   await page.getByLabel('Ник в Telegram').fill('@pinhead_test');
-  const field = page.getByLabel(/Отзыв о конструкторе/);
+  const field = page.getByLabel(/Отзыв\sо\sконструкторе/);
   if (feedback && (await field.count())) await field.fill(feedback);
   if (printFile) await page.locator('input[type=file][multiple]').setInputFiles({ name: 'maket.png', mimeType: 'image/png', buffer: solidPng(400, 400, [0, 0, 0]) });
-  await page.getByLabel(/согласие на обработку/).check();
+  await page.getByLabel(/согласие\sна\sобработку/).check();
 }
 
 /**

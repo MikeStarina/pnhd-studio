@@ -23,9 +23,9 @@ const formatPhone = (value: string): string => {
 };
 
 const validate = (name: string, phone: string, agree: boolean): Errors => ({
-  ...(name.trim().length >= 2 ? {} : { name: 'Укажи, как к тебе обращаться' }),
+  ...(name.trim().length >= 2 ? {} : { name: 'Укажи, как\u00a0к\u00a0тебе обращаться' }),
   ...(phone.replace(/\D/g, '').length === 11 ? {} : { phone: 'Введи телефон полностью' }),
-  ...(agree ? {} : { agree: 'Отметь согласие на обработку персональных данных, иначе заявку не отправить' }),
+  ...(agree ? {} : { agree: 'Отметь согласие на\u00a0обработку персональных данных, иначе заявку не\u00a0отправить' }),
 });
 
 /** Заявка менеджеру. source — откуда заявка для Метрики: блок цен на главной или страница методов */
@@ -69,7 +69,7 @@ const PriceForm: React.FC<{ source?: 'price' | 'methods' }> = ({ source = 'price
     return (
       <div className={styles.card}>
         <div className={styles.result} role="status">
-          <p className={styles.resultText}>Спасибо! Менеджер свяжется с тобой в рабочее время</p>
+          <p className={styles.resultText}>Спасибо! Менеджер свяжется с&nbsp;тобой в&nbsp;рабочее время</p>
           <button type="button" className={styles.secondary} onClick={again}>
             Отправить ещё
           </button>
@@ -84,7 +84,7 @@ const PriceForm: React.FC<{ source?: 'price' | 'methods' }> = ({ source = 'price
         <div className={styles.formHead}>
           <h3 className={styles.formTitle}>Посчитаем твой заказ</h3>
           <p className={styles.formLead}>
-            Тираж, несколько мест нанесения или шелкография — менеджер позвонит и&nbsp;назовёт точную цену и&nbsp;сроки
+            Тираж, несколько мест нанесения или&nbsp;шелкография&nbsp;— менеджер позвонит и&nbsp;назовёт точную цену и&nbsp;сроки
           </p>
         </div>
         <div className={styles.field}>
@@ -126,14 +126,14 @@ const PriceForm: React.FC<{ source?: 'price' | 'methods' }> = ({ source = 'price
         </div>
         {isError && (
           <div className={styles.failure} role="alert">
-            <p className={styles.failureText}>Не удалось отправить. Проверь соединение и попробуй ещё раз</p>
+            <p className={styles.failureText}>Не&nbsp;удалось отправить. Проверь соединение и&nbsp;попробуй ещё раз</p>
             <button type="button" className={styles.secondary} onClick={send}>Повторить</button>
           </div>
         )}
         <button type="submit" className={styles.submit} disabled={!ready || isLoading}>
           {isLoading ? 'Отправляем…' : 'Передать менеджеру'}
         </button>
-        <p className={styles.hours}>Отвечаем в рабочее время: {siteContacts.hours.toLowerCase()}</p>
+        <p className={styles.hours}>Отвечаем в&nbsp;рабочее время: {siteContacts.hours.toLowerCase()}</p>
       </form>
     </div>
   );

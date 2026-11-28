@@ -33,6 +33,7 @@ import SectionHead from '@/components/home/section-head/section-head';
 import SheetCut from '@/components/home/sheet-cut/sheet-cut';
 import MoreLink from '@/components/home/more-link/more-link';
 import styles from './page.module.css';
+import { typograph } from '@/components/site/typograph';
 
 type TProps = { params: { slug: string } };
 
@@ -130,7 +131,7 @@ const ProductPage: React.FC<TProps> = async ({ params }) => {
           <div className={styles.panel}>
             <h1 className={styles.title}>{item.name}</h1>
             <p className={styles.price}>{rub(item.price)}</p>
-            {item.description && <p className={styles.description}>{item.description}</p>}
+            {item.description && <p className={styles.description}>{typograph(item.description)}</p>}
 
             {item.color && (
               <div className={styles.colors}>

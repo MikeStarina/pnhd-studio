@@ -24,7 +24,7 @@ export const colorsWord = (n: number) => {
 /** Мягкая подпись об остатке: нужно больше, чем есть (в том числе при нуле) — остальное под заказ. null — остаток известен и хватает. */
 export function stockHint(stock: number | undefined, want: number): string | null {
   if (!STOCK_HINTS || stock === undefined || want <= stock) return null;
-  return stock <= 0 ? 'нет в наличии — под заказ' : `в наличии ${stock} — остальное под заказ`;
+  return stock <= 0 ? 'нет в\u00a0наличии\u00a0— под\u00a0заказ' : `в\u00a0наличии ${stock}\u00a0— остальное под\u00a0заказ`;
 }
 
 /** «DTG — прямая печать» → «DTG» и «прямая печать». */
@@ -59,7 +59,7 @@ export function MethodPicker() {
               className={method === m ? o.segBtnActive : o.segBtn} onClick={() => setMethod(m)}
             >
               {name}
-              {off ? <small>пока недоступно на рукавах</small> : sub && <small>{sub}</small>}
+              {off ? <small>пока недоступно на&nbsp;рукавах</small> : sub && <small>{sub}</small>}
             </button>
           );
         })}
@@ -107,11 +107,11 @@ export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
         )}
       </div>
       {variant && garment && garment.variants.length > 1 && (
-        <p className={o.forColor}><i style={{ background: variant.hex }} />Для цвета «{variant.colorName}»</p>
+        <p className={o.forColor}><i style={{ background: variant.hex }} />Для&nbsp;цвета «{variant.colorName}»</p>
       )}
       {copyFrom.length > 0 && (
         <div className={o.copy}>
-          <span className={o.note}>Те же размеры, что у:</span>
+          <span className={o.note}>Те&nbsp;же размеры, что&nbsp;у:</span>
           {copyFrom.slice(0, 3).map((l) => (
             <button key={l.productId} type="button" className={o.copyBtn} title={sizeList(l.sizes)}
               onClick={() => { copySizes(l.productId); track('sizes_copy'); }}>
@@ -142,34 +142,34 @@ export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
       </div>
       {lines.length > 0 && (
         <div className={o.cart}>
-          <p className={o.cartHead}>В заявке{lines.length > 1 && ` · ${colorsWord(lines.length)}`}</p>
+          <p className={o.cartHead}>В&nbsp;заявке{lines.length > 1 && ` · ${colorsWord(lines.length)}`}</p>
           {lines.map((l) => (
             <div key={l.productId} className={l.productId === variant?.productId ? o.lineActive : o.line}>
               <button type="button" className={o.lineMain} onClick={() => selectVariant(l.productId)}
                 aria-label={`${l.color}: ${sizeList(l.sizes)}`}>
                 <i style={{ background: l.hex }} />
                 <span className={o.lineName}>{l.color}<small>{sizeList(l.sizes)}</small></span>
-                <span className={o.lineSum}>{l.qty} шт<small>{rub(l.total)}</small></span>
+                <span className={o.lineSum}>{l.qty}&nbsp;шт<small>{rub(l.total)}</small></span>
               </button>
-              <button type="button" className={o.lineDel} aria-label={`Убрать ${l.color} из заявки`} title="Убрать из заявки"
+              <button type="button" className={o.lineDel} aria-label={`Убрать ${l.color} из\u00a0заявки`} title="Убрать из&nbsp;заявки"
                 onClick={() => { clearSizes(l.productId); track('color_remove'); }}>
                 <Icon name="close" size={14} />
               </button>
             </div>
           ))}
-          {lines.length > 1 && <p className={o.total}>Итого: <b>{price!.qty} шт</b></p>}
+          {lines.length > 1 && <p className={o.total}>Итого: <b>{price!.qty}&nbsp;шт</b></p>}
         </div>
       )}
       {elsewhere.map(({ g, qty }) => (
         <p key={g.id} className={o.elsewhere}>
-          У модели «{g.name}» набрано {qty} шт — они не в этой заявке: в одной заявке одна модель.{' '}
+          У&nbsp;модели «{g.name}» набрано {qty}&nbsp;шт&nbsp;— они не&nbsp;в&nbsp;этой заявке: в&nbsp;одной заявке одна модель.{' '}
           <button type="button" className={o.inlineLink} onClick={() => openGarment(g.id)}>Открыть</button>
         </p>
       ))}
 
       {price?.current && price.current.sides.length > 0 && (
         <div className={o.card}>
-          {lines.length > 1 && <div className={`${o.row} ${o.plain}`}><span className={o.note}>Цена за шт · {price.current.color}</span></div>}
+          {lines.length > 1 && <div className={`${o.row} ${o.plain}`}><span className={o.note}>Цена за&nbsp;шт · {price.current.color}</span></div>}
           <div className={o.row}>
             <span>Изделие{price.current.garment < price.current.garmentFull && <span className={o.promo}>{PROMO_TEXT.badge}</span>}</span>
             <span>
@@ -181,15 +181,15 @@ export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
             <div key={x.side} className={o.row}>
               <span>
                 Печать: {SIDE_LABEL[x.side].toLowerCase()} · {x.format}{mixed && ` · ${x.method.toUpperCase()}`}
-                {x.oversize && <span className={o.note}> (крупнее формата — уточнит менеджер)</span>}
+                {x.oversize && <span className={o.note}> (крупнее формата&nbsp;— уточнит менеджер)</span>}
               </span>
               <span>{rub(x.price)}</span>
             </div>
           ))}
-          {price.tierFrom > 1 && <div className={`${o.row} ${o.plain}`}><span className={o.note}>Цена печати за тираж от {price.tierFrom} шт</span></div>}
+          {price.tierFrom > 1 && <div className={`${o.row} ${o.plain}`}><span className={o.note}>Цена печати за&nbsp;тираж от {price.tierFrom}&nbsp;шт</span></div>}
           {price.next && (
             <div className={o.badge}>
-              <Icon name="discount" size={16} />От {price.next.qty} шт дешевле — {rub(price.next.perItem)} за шт
+              <Icon name="discount" size={16} />От {price.next.qty}&nbsp;шт&nbsp;дешевле&nbsp;— {rub(price.next.perItem)} за&nbsp;шт
             </div>
           )}
         </div>
@@ -226,7 +226,7 @@ function CountUp({ value }: { value: number }) {
   return <>{rub(shown)}</>;
 }
 
-export function OrderFooter({ price, hasDesign, blocked = false, onAddToCart, adding = false, addLabel = 'В корзину', stepLabel }: {
+export function OrderFooter({ price, hasDesign, blocked = false, onAddToCart, adding = false, addLabel = 'В\u00a0корзину', stepLabel }: {
   price: Price | null;
   hasDesign: boolean;
   /** Принт выходит за зону печати: кнопка ведёт к проблемному слою. */
@@ -247,9 +247,9 @@ export function OrderFooter({ price, hasDesign, blocked = false, onAddToCart, ad
       <div className={o.footerPrice}>
         <div className={o.sum} data-testid="constructor-total">{price ? <CountUp value={price.qty ? price.total : price.current?.perItem ?? 0} /> : '—'}</div>
         {price?.qty ? (
-          <p className={o.sub2}>{one ? `${one.qty} шт · ${rub(one.perItem)} за шт` : `${price.qty} шт · ${colorsWord(price.lines.length)}`}</p>
+          <p className={o.sub2}>{one ? `${one.qty}\u00a0шт · ${rub(one.perItem)} за\u00a0шт` : `${price.qty}\u00a0шт · ${colorsWord(price.lines.length)}`}</p>
         ) : price?.current ? (
-          <p className={o.sub2}>за 1 шт</p>
+          <p className={o.sub2}>за&nbsp;1&nbsp;шт</p>
         ) : null}
       </div>
       {/* Кнопка всегда активна: до заявки она ведёт к следующему шагу (на телефоне это единственный путь вперёд) */}

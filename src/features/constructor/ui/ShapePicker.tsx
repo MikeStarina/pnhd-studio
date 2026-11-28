@@ -11,8 +11,8 @@ export function ShapePicker({ value, onChange }: { value: PhotoShape | null; onC
         <button
           type="button"
           className={styles.btn}
-          title="Без формы"
-          aria-label="Без формы"
+          title="Без&nbsp;формы"
+          aria-label="Без&nbsp;формы"
           aria-pressed={value === null}
           onClick={() => onChange(null)}
         >

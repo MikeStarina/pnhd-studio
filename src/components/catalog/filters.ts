@@ -27,12 +27,12 @@ export const emptyFilters: Filters = { categories: [], colors: [], tags: [], typ
 
 export const printableOptions = [
   { value: '', label: 'Все' },
-  { value: 'print', label: 'Для печати' },
-  { value: 'blank', label: 'С принтом' },
+  { value: 'print', label: 'Для\u00a0печати' },
+  { value: 'blank', label: 'С\u00a0принтом' },
 ] as const;
 
 export const sortOptions = [
-  { value: '', label: 'По порядку' },
+  { value: '', label: 'По\u00a0порядку' },
   { value: 'ASC', label: 'Сначала дешевле' },
   { value: 'DESC', label: 'Сначала дороже' },
 ] as const;

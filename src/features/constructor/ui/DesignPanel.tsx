@@ -19,10 +19,10 @@ function OverflowWarn({ onFit }: { onFit: () => void }) {
     <div className={d.overflowBox} role="alert">
       <p className={`${d.badge} ${d.badgeWarn}`}>
         <Icon name="alert" size={18} />
-        <span>Часть принта за границей зоны печати — она не напечатается. Сдвинь или уменьши.</span>
+        <span>Часть принта за&nbsp;границей зоны печати&nbsp;— она не&nbsp;напечатается. Сдвинь или&nbsp;уменьши.</span>
       </p>
       <button type="button" className={d.slotBtn} onClick={onFit}>
-        <Icon name="fit" size={20} />Вписать в зону
+        <Icon name="fit" size={20} />Вписать в&nbsp;зону
       </button>
     </div>
   );
@@ -43,8 +43,8 @@ function PlaceRow({ places, onPlace }: { places: PlaceSpot[]; onPlace: (spot: Pl
 /** Подпись слоя в списке готового принта. */
 const memberLabel = (l: DesignLayer) =>
   l.kind === 'text' ? `«${l.text.replace(/\s+/g, ' ').trim().slice(0, 28) || 'Пустой текст'}»`
-    : isLetterSlot(l) && l.mask?.kind === 'text' ? `Буква «${l.mask.text}»${l.placeholder ? ' — без фото' : ''}`
-    : l.slot !== undefined ? (l.placeholder ? 'Место под фото' : 'Фото') : 'Графика';
+    : isLetterSlot(l) && l.mask?.kind === 'text' ? `Буква «${l.mask.text}»${l.placeholder ? ' — без\u00a0фото' : ''}`
+    : l.slot !== undefined ? (l.placeholder ? 'Место под\u00a0фото' : 'Фото') : 'Графика';
 import { Icon, type IconName } from './icons';
 import { TextPanel } from './TextPanel';
 import s from './constructor.module.css';
@@ -99,12 +99,12 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
 
   // Действия со слоем: одна сегментная панель иконок
   const actions: Array<{ icon: IconName; label: string; run: () => void; pressed?: boolean }> = selected ? [
-    { icon: 'alignCenterX', label: 'По центру по горизонтали', run: () => stage.current?.align(selected.id, 'centerX') },
-    { icon: 'alignCenterY', label: 'По центру по вертикали', run: () => stage.current?.align(selected.id, 'centerY') },
-    { icon: 'fit', label: 'Вписать: максимальный размер в зоне печати', run: () => stage.current?.align(selected.id, 'fit') },
-    { icon: 'flip', label: 'Отразить по горизонтали', run: () => updateLayer(selected.id, { flipX: !selected.flipX }), pressed: !!selected.flipX },
-    { icon: 'flipV', label: 'Отразить по вертикали', run: () => updateLayer(selected.id, { flipY: !selected.flipY }), pressed: !!selected.flipY },
-    ...(garment ? [{ icon: 'rotate' as const, label: 'Повернуть на 90°', run: () => updateLayer(selected.id, quarterTurn(selected, areaAspect(garment, selected))) }] : []),
+    { icon: 'alignCenterX', label: 'По\u00a0центру по\u00a0горизонтали', run: () => stage.current?.align(selected.id, 'centerX') },
+    { icon: 'alignCenterY', label: 'По\u00a0центру по\u00a0вертикали', run: () => stage.current?.align(selected.id, 'centerY') },
+    { icon: 'fit', label: 'Вписать: максимальный размер в\u00a0зоне печати', run: () => stage.current?.align(selected.id, 'fit') },
+    { icon: 'flip', label: 'Отразить по\u00a0горизонтали', run: () => updateLayer(selected.id, { flipX: !selected.flipX }), pressed: !!selected.flipX },
+    { icon: 'flipV', label: 'Отразить по\u00a0вертикали', run: () => updateLayer(selected.id, { flipY: !selected.flipY }), pressed: !!selected.flipY },
+    ...(garment ? [{ icon: 'rotate' as const, label: 'Повернуть на\u00a090°', run: () => updateLayer(selected.id, quarterTurn(selected, areaAspect(garment, selected))) }] : []),
   ] : [];
 
   const kindLabel = selected?.kind === 'text' ? 'Текст' : 'Картинка';
@@ -120,7 +120,7 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
               <Icon name="upload" size={24} />
               <span className={d.cardText}>
                 <span className={d.cardTitlePrimary}>Загрузить картинку</span>
-                <span className={d.cardNote}>PNG, JPG, SVG · до 15 МБ</span>
+                <span className={d.cardNote}>PNG, JPG, SVG · до&nbsp;15&nbsp;МБ</span>
               </span>
             </button>
             {onTemplates && (
@@ -128,7 +128,7 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
                 <Icon name="brush" size={22} />
                 <span className={d.cardText}>
                   <span className={d.cardTitle}>Готовые принты</span>
-                  <span className={d.cardNote}>Выбери и поменяй текст</span>
+                  <span className={d.cardNote}>Выбери и&nbsp;поменяй текст</span>
                 </span>
               </button>
             )}
@@ -174,7 +174,7 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
               />
             </label>
           )}
-          <p className={d.note}>Принт двигается, поворачивается и меняет размер целиком. Чтобы поменять текст или фото — нажми на него ещё раз или выбери здесь:</p>
+          <p className={d.note}>Принт двигается, поворачивается и&nbsp;меняет размер целиком. Чтобы поменять текст или&nbsp;фото&nbsp;— нажми на&nbsp;него ещё раз или&nbsp;выбери здесь:</p>
           <div className={d.groupList}>
             {members.map((l) => (
               <button key={l.id} type="button" className={d.slotBtn} onClick={() => selectLayer(l.id)}>
@@ -185,11 +185,11 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
           </div>
           {groupOut && <OverflowWarn onFit={() => stage.current?.align(`${GROUP_ID}${group}`, 'fit')} />}
           <PlaceRow places={places} onPlace={(spot) => stage.current?.place(`${GROUP_ID}${group}`, spot)} />
-          <div className={d.seg} role="group" aria-label="Положение и размер">
+          <div className={d.seg} role="group" aria-label="Положение и&nbsp;размер">
             {([
-              { icon: 'alignCenterX', label: 'По центру по горизонтали', mode: 'centerX' },
-              { icon: 'alignCenterY', label: 'По центру по вертикали', mode: 'centerY' },
-              { icon: 'fit', label: 'Вписать: максимальный размер в зоне печати', mode: 'fit' },
+              { icon: 'alignCenterX', label: 'По\u00a0центру по\u00a0горизонтали', mode: 'centerX' },
+              { icon: 'alignCenterY', label: 'По\u00a0центру по\u00a0вертикали', mode: 'centerY' },
+              { icon: 'fit', label: 'Вписать: максимальный размер в\u00a0зоне печати', mode: 'fit' },
             ] as const).map((a) => (
               <button
                 key={a.icon} type="button" className={d.segBtn} title={a.label} aria-label={a.label}
@@ -197,7 +197,7 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
               ><Icon name={a.icon} size={20} /></button>
             ))}
             <button
-              type="button" className={d.segBtn} title="Разъединить: двигать слои по отдельности" aria-label="Разъединить"
+              type="button" className={d.segBtn} title="Разъединить: двигать слои по&nbsp;отдельности" aria-label="Разъединить"
               onClick={() => ungroup(group)}
             ><Icon name="layers" size={20} /></button>
           </div>
@@ -244,17 +244,17 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
               <Icon name={dpi >= MIN_DPI ? 'check' : 'alert'} size={18} />
               <span>
                 {dpi === Infinity
-                  ? 'Векторный файл — качество отличное.'
+                  ? 'Векторный файл\u00a0— качество отличное.'
                   : dpi >= MIN_DPI
-                    ? `Качество печати хорошее (${dpi} dpi).`
-                    : `Низкое разрешение (${dpi} dpi) — при таком размере печать может выйти нечёткой. Уменьши картинку или загрузи файл побольше.`}
+                    ? `Качество печати хорошее (${dpi}\u00a0dpi).`
+                    : `Низкое разрешение (${dpi}\u00a0dpi)\u00a0— при\u00a0таком размере печать может выйти нечёткой. Уменьши картинку или\u00a0загрузи файл побольше.`}
               </span>
             </p>
           )}
           {selectedOut && <OverflowWarn onFit={() => stage.current?.align(selected.id, 'fit')} />}
           {selected.kind === 'image' && !selected.placeholder && onCrop && (
             <button type="button" className={d.slotBtn} onClick={() => onCrop(selected.id)}>
-              <Icon name="crop" size={20} />{selected.slot !== undefined ? 'Подвинуть фото в рамке' : 'Кадрировать'}
+              <Icon name="crop" size={20} />{selected.slot !== undefined ? 'Подвинуть фото в\u00a0рамке' : 'Кадрировать'}
             </button>
           )}
           {selected.kind === 'image' && onShape && selected.slot === undefined && !selected.placeholder && !selected.isVector
@@ -265,11 +265,11 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
             />
           )}
           {selected.kind === 'image' && selected.crop && selected.slot === undefined && !selected.cropped && !selected.mask && (
-            <p className={d.note}>Пустые поля по краям убрали — размер и цена считаются по самому рисунку.</p>
+            <p className={d.note}>Пустые поля по&nbsp;краям убрали&nbsp;— размер и&nbsp;цена считаются по&nbsp;самому рисунку.</p>
           )}
 
           <PlaceRow places={places} onPlace={(spot) => stage.current?.place(selected.id, spot)} />
-          <div className={d.seg} role="group" aria-label="Положение и размер">
+          <div className={d.seg} role="group" aria-label="Положение и&nbsp;размер">
             {actions.map((a) => (
               <button
                 key={a.icon} type="button" className={d.segBtn} title={a.label} aria-label={a.label}

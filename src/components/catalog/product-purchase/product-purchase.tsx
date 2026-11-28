@@ -117,7 +117,7 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChartImage | nu
           <Link href="/size_chart" className={styles.chart} target="_blank">
             <Icon name="ruler" size="1.25em" stroke={2} />
             Подобрать размер
-            <span className="visually-hidden"> (откроется в новой вкладке)</span>
+            <span className="visually-hidden"> (откроется в&nbsp;новой вкладке)</span>
           </Link>
         )}
       </div>
@@ -128,7 +128,7 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChartImage | nu
           return (
             <li key={row.name} className={styles.row} data-out={out}>
               <span className={styles.size}>{normalizeSizeKey(row.name)}</span>
-              {out && <span className={styles.outText}>нет в наличии</span>}
+              {out && <span className={styles.outText}>нет в&nbsp;наличии</span>}
               <div className={styles.stepper}>
                 <button
                   type="button"
@@ -160,14 +160,14 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChartImage | nu
       <p className={styles.total}>
         <span className={styles.totalLabel}>Итого</span>
         <span>
-          {totalQty} шт. · {rub(totalQty * item.price)}
+          {totalQty}&nbsp;шт. · {rub(totalQty * item.price)}
         </span>
       </p>
 
       <div className={styles.actions}>
         {/* Пока размер не выбран, кнопка сама говорит, чего не хватает: подсказка под ней терялась */}
         <button type="button" className={styles.primary} disabled={totalQty === 0 || busy} onClick={submit}>
-          {totalQty === 0 ? 'Выбери размер' : editing ? 'Сохранить' : 'В корзину'}
+          {totalQty === 0 ? 'Выбери размер' : editing ? 'Сохранить' : 'В\u00a0корзину'}
         </button>
         {item.isForPrinting && (
           <Link href={`/constructor?product=${encodeURIComponent(item.slug)}`} className={styles.secondary}>
@@ -180,9 +180,9 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChartImage | nu
         {added && (
           <>
             <Icon name="checkMark" size="1.25em" stroke={2} />
-            Добавлено в корзину
+            Добавлено в&nbsp;корзину
             <Link href="/cart" className={styles.cartLink}>
-              Перейти в корзину
+              Перейти в&nbsp;корзину
               <Icon name="arrowRight" size="1.25em" stroke={2} />
             </Link>
           </>
@@ -213,7 +213,7 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChartImage | nu
             <Link href="/size_chart" className={styles.chartAll} target="_blank">
               Все таблицы размеров
               <Icon name="arrowUpRight" size="1.25em" stroke={2} />
-              <span className="visually-hidden"> (откроется в новой вкладке)</span>
+              <span className="visually-hidden"> (откроется в&nbsp;новой вкладке)</span>
             </Link>
           </div>
         </Modal>

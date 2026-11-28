@@ -16,7 +16,7 @@ const picks = [
   { id: 'longsleeve', label: 'Лонгслив', mockup: '/home/constructor/longsleeve.webp', slug: 'longsliv-classic-belyj-woman' },
 ];
 
-const steps = ['Выбери одежду из каталога', 'Расположи принт', 'Оформи заказ', 'Дождись и забери заказ'];
+const steps = ['Выбери одежду из\u00a0каталога', 'Расположи принт', 'Оформи заказ', 'Дождись и\u00a0забери заказ'];
 
 const Hero: React.FC = () => {
   const [garmentId, setGarmentId] = useState('hoodie');
@@ -42,7 +42,7 @@ const Hero: React.FC = () => {
               Печатаем с&nbsp;2015&nbsp;года
             </Link>
             <p className={styles.aboutText}>
-              Пинхэд Студия&nbsp;— печать на&nbsp;одежде с&nbsp;2015&nbsp;года. Своя вещь или наша, от&nbsp;1&nbsp;штуки&nbsp;—
+              Пинхэд Студия&nbsp;— печать на&nbsp;одежде с&nbsp;2015&nbsp;года. Своя вещь или&nbsp;наша, от&nbsp;1&nbsp;штуки&nbsp;—
               изделие готово от&nbsp;15&nbsp;минут.
             </p>
           </aside>

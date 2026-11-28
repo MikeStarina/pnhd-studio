@@ -1,3 +1,5 @@
+import { typograph } from '@/components/site/typograph'
+
 export const YANDEX_ORG_ID = '183887374171'
 
 export type YandexRating = { score: number; reviews: number; ratings: number }
@@ -18,7 +20,12 @@ export const getYandexReviews = async (): Promise<{ rating: YandexRating | null;
   }).catch(() => null)
   if (!response?.ok) return { rating: null, reviews: [] }
   const html = await response.text()
-  return { rating: parseRating(html), reviews: parseReviews(html).sort((a, b) => reviewTime(b.date) - reviewTime(a.date)) }
+  return {
+    rating: parseRating(html),
+    reviews: parseReviews(html)
+      .sort((a, b) => reviewTime(b.date) - reviewTime(a.date))
+      .map((review) => ({ ...review, text: typograph(review.text) })),
+  }
 }
 
 const months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']

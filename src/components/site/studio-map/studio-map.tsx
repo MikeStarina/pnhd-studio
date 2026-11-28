@@ -16,7 +16,7 @@ const StudioMap: React.FC = () => (
     </div>
     <YandexMap />
     <a href={mapLink} className={styles.link} target="_blank" rel="noopener noreferrer">
-      Открыть в Картах
+      Открыть в&nbsp;Картах
     </a>
   </div>
 );

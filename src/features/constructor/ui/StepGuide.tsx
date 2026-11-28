@@ -5,9 +5,9 @@ import g from './guide.module.css';
 export type GuideStep = 1 | 2 | 3;
 
 const STEPS: Array<{ n: GuideStep; title: string; note: string }> = [
-  { n: 1, title: 'Выбери вещь', note: 'модель и цвет слева' },
-  { n: 2, title: 'Нанеси принт', note: 'картинка, текст или готовый принт' },
-  { n: 3, title: 'Положи в корзину', note: 'размеры и цена справа' },
+  { n: 1, title: 'Выбери вещь', note: 'модель и\u00a0цвет слева' },
+  { n: 2, title: 'Нанеси принт', note: 'картинка, текст или\u00a0готовый принт' },
+  { n: 3, title: 'Положи в\u00a0корзину', note: 'размеры и\u00a0цена справа' },
 ];
 
 /**
@@ -20,7 +20,7 @@ export function StepGuide({ active, done, onStep }: {
   onStep: (n: GuideStep) => void;
 }) {
   return (
-    <nav className={g.guide} aria-label="Как заказать">
+    <nav className={g.guide} aria-label="Как&nbsp;заказать">
       <ol className={g.strip}>
         {STEPS.map(({ n, title, note }, i) => {
           const isDone = done(n);

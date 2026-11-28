@@ -15,12 +15,12 @@ const stagger = (index: number) => ({ '--i': index }) as React.CSSProperties;
 const DirectionSwitch: React.FC = () => (
   <nav className={styles.direction} aria-label="Направление">
     <a href={businessSiteHref} className={styles.segment} target="_blank" rel="noopener noreferrer">
-      Для бизнеса
+      Для&nbsp;бизнеса
       <Icon name="arrowUpRight" size={14} />
-      <span className="visually-hidden"> (откроется в новой вкладке)</span>
+      <span className="visually-hidden"> (откроется в&nbsp;новой вкладке)</span>
     </a>
     <span className={styles.segmentCurrent} aria-current="page">
-      Для себя
+      Для&nbsp;себя
     </span>
   </nav>
 );
@@ -75,7 +75,7 @@ const SiteHeader: React.FC = () => {
             {/* Номер — скрытым текстом: коллтрекинг подменяет его на странице по источнику и городу */}
             <a href={siteContacts.phoneHref} className={styles.call} title={siteContacts.phone}>
               <Icon name="call" size={20} />
-              <span className="visually-hidden">Позвонить в студию: {siteContacts.phone}</span>
+              <span className="visually-hidden">Позвонить в&nbsp;студию: {siteContacts.phone}</span>
             </a>
             <Link href="/cart" className={styles.cart} aria-label={`Корзина, товаров: ${cartCount}`}>
               <Icon name="bag" size={20} />

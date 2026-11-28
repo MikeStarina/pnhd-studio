@@ -28,7 +28,7 @@ const shrinkViewport = (page: Page, px: number, scale = 1) =>
 
 /** Добавляет надпись и возвращает её поле «Текст». */
 async function addText(page: Page) {
-  await mainButton(page, /Добавить принт/i).click();
+  await mainButton(page, /Добавить\sпринт/i).click();
   await page.getByRole('button', { name: 'Добавить текст' }).click();
   return page.getByLabel('Текст', { exact: true });
 }
@@ -45,7 +45,7 @@ test('увеличенная щипком страница не включает
 
   await expect(keyboardLayout(page)).toHaveCount(0);
   await expect(page.getByRole('radiogroup', { name: 'Цвет изделия' })).toBeVisible();
-  await expect(mainButton(page, /Добавить принт/i)).toBeVisible();
+  await expect(mainButton(page, /Добавить\sпринт/i)).toBeVisible();
 });
 
 test('поле осталось в фокусе без клавиатуры: зум щипком раскладку набора не включает', async ({ page }) => {

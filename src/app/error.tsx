@@ -22,7 +22,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
       note={`Работаем ${siteContacts.hours.toLowerCase()}`}
       actions={[
         { label: 'Попробовать ещё раз', onClick: reset },
-        { label: 'На главную', href: '/' },
+        { label: 'На\u00a0главную', href: '/' },
       ]}
     />
   );

@@ -7,7 +7,7 @@ import Steps, { type Step } from '../steps/steps';
 const steps: Step[] = [
   { title: 'Согласуй', text: <>Менеджер перезвонит, проверит макет и&nbsp;назовёт цену и&nbsp;срок</> },
   { title: 'Оплати', text: <>Картой любого банка. Бонусами&nbsp;— до&nbsp;50% суммы</> },
-  { title: 'Забери', text: <>В&nbsp;студии на&nbsp;Чапыгина, 1, курьером по&nbsp;Петербургу или через СДЭК по&nbsp;всей России</> },
+  { title: 'Забери', text: <>В&nbsp;студии на&nbsp;Чапыгина, 1, курьером по&nbsp;Петербургу или&nbsp;через СДЭК по&nbsp;всей России</> },
   { title: 'Проверь', text: <>Если с&nbsp;вещью что-то не&nbsp;так&nbsp;— заменим</> },
 ];
 
@@ -16,7 +16,7 @@ const Delivery: React.FC = () => (
   <Section tone="white" id="delivery" labelledBy="delivery-title">
     <SectionHead
       titleId="delivery-title"
-      title={<>Как получить заказ</>}
+      title={<>Как&nbsp;получить заказ</>}
       lead="После заявки всё просто: согласовали, оплатили, забрали"
     />
     <Steps items={steps} />

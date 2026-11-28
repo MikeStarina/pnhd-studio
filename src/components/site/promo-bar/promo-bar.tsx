@@ -9,7 +9,7 @@ import { CATALOG_CATEGORIES } from '@/components/catalog/data';
 import styles from './promo-bar.module.css';
 
 /** Скрытая заглушка той же ширины, что отсчёт, — пока браузер не посчитал время */
-const PLACEHOLDER = '0 дней 00:00:00';
+const PLACEHOLDER = '0\u00a0дней 00:00:00';
 
 /** Где видна полоса: главная, каталог с разделами и страницы товаров. В конструкторе цены со скидкой и так на виду */
 const shownOn = (pathname: string) =>
@@ -62,7 +62,7 @@ const PromoBar: React.FC<{ initiallyActive: boolean }> = ({ initiallyActive }) =
         <span className={styles.textLong}>{PROMO_TEXT.barLong}</span>
         <span className={styles.textShort}>{PROMO_TEXT.barShort}</span>
         <span className={styles.timer}>
-          <span className={styles.timerLabel}>до конца</span>
+          <span className={styles.timerLabel}>до&nbsp;конца</span>
           <time className={styles.clock} dateTime={new Date(PROMO_ENDS_AT).toISOString()} data-ready={now !== null || undefined}>
             {now === null ? PLACEHOLDER : left(now)}
           </time>

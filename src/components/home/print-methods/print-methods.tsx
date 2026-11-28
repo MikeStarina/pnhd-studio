@@ -12,11 +12,11 @@ const PrintMethods: React.FC = () => (
     <SectionHead
       titleId="methods-title"
       title={methodsTitle(methodPanels.length)}
-      lead="Под любой тираж, ткань и&nbsp;срок: от&nbsp;одной футболки за&nbsp;15&nbsp;минут до&nbsp;партии в&nbsp;цветах по&nbsp;Пантону"
+      lead="Под&nbsp;любой тираж, ткань и&nbsp;срок: от&nbsp;одной футболки за&nbsp;15&nbsp;минут до&nbsp;партии в&nbsp;цветах по&nbsp;Пантону"
     />
     <MethodPanels panels={methodPanels} />
     <div className={styles.bar}>
-      <p className={styles.hint}>Не знаешь, какой метод нужен? Сравни цены в&nbsp;расчёте ниже</p>
+      <p className={styles.hint}>Не&nbsp;знаешь, какой метод нужен? Сравни цены в&nbsp;расчёте ниже</p>
       <MoreLink href="#price">Сравнить цены</MoreLink>
     </div>
   </Section>

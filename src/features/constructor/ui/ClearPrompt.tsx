@@ -19,7 +19,7 @@ export function ClearPrompt({ count, onConfirm, onCancel }: { count: number; onC
       <div className={s.modal} role="dialog" aria-label="Очистить всё?">
         <h3>Очистить всё?</h3>
         <p className={s.muted}>
-          Удалим все слои на всех сторонах ({count}). Изделие, цвет и размеры останутся. Это можно отменить кнопкой «Отменить».
+          Удалим все слои на&nbsp;всех сторонах ({count}). Изделие, цвет и&nbsp;размеры останутся. Это можно отменить кнопкой «Отменить».
         </p>
         <button type="button" className={s.btnDanger} onClick={() => dismiss(onConfirm)}>Очистить всё</button>
         <button type="button" className={s.btn} onClick={() => dismiss(onCancel)} autoFocus>Оставить</button>

@@ -34,7 +34,7 @@ const Blog = async () => {
           as="h1"
           titleId="blog-title"
           title="Блог"
-          lead="Как выбрать ткань и&nbsp;способ печати, сколько это стоит и&nbsp;что нового в&nbsp;студии"
+          lead="Как&nbsp;выбрать ткань и&nbsp;способ печати, сколько это стоит и&nbsp;что&nbsp;нового в&nbsp;студии"
         />
         {sorted.length > 0 ? (
           <ul className={styles.list} data-reveal-group>
@@ -46,7 +46,7 @@ const Blog = async () => {
           <p className={styles.empty}>Статьи сейчас не&nbsp;загрузились. Обнови страницу чуть позже</p>
         )}
         <div className={styles.bar} data-reveal>
-          <p className={styles.hint}>Уже знаешь, что хочешь? Собери вещь с&nbsp;принтом в&nbsp;конструкторе</p>
+          <p className={styles.hint}>Уже знаешь, что&nbsp;хочешь? Собери вещь с&nbsp;принтом в&nbsp;конструкторе</p>
           <MoreLink href={constructorHref}>Нанести принт</MoreLink>
         </div>
       </Section>

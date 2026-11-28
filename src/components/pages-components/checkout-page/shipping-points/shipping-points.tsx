@@ -31,7 +31,7 @@ const ShippingPoints: React.FC<{ error?: string }> = ({ error }) => {
   if (points.isError || !points.data) {
     return (
       <p className={form.status} role="alert">
-        Не удалось загрузить пункты выдачи.
+        Не&nbsp;удалось загрузить пункты выдачи.
         <button type="button" className={form.retry} onClick={() => points.refetch()}>
           Повторить
         </button>
@@ -58,7 +58,7 @@ const ShippingPoints: React.FC<{ error?: string }> = ({ error }) => {
             aria-describedby={error ? 'checkout-point-error' : undefined}
           >
             <option value="" disabled>
-              {points.data.length ? `Выбери из ${points.data.length} в списке или на карте` : 'В этом городе нет пунктов'}
+              {points.data.length ? `Выбери из\u00a0${points.data.length} в\u00a0списке или\u00a0на\u00a0карте` : 'В\u00a0этом городе нет пунктов'}
             </option>
             {points.data.map((point) => (
               <option key={point.uuid} value={point.uuid}>
@@ -76,7 +76,7 @@ const ShippingPoints: React.FC<{ error?: string }> = ({ error }) => {
       </div>
       {price.isError && (
         <p className={form.status} role="alert">
-          Не удалось посчитать доставку.
+          Не&nbsp;удалось посчитать доставку.
           <button type="button" className={form.retry} onClick={() => price.refetch()}>
             Повторить
           </button>

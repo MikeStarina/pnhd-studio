@@ -115,14 +115,14 @@ function LiveCarousel({ title, photos, onPick, children }: { title: string; phot
   };
 
   return (
-    <div className={t.live} role="group" aria-roledescription="карусель" aria-label={`${title}: как это выглядит вживую`} onKeyDown={onKey}>
+    <div className={t.live} role="group" aria-roledescription="карусель" aria-label={`${title}: как\u00a0это выглядит вживую`} onKeyDown={onKey}>
       <div
         ref={trackRef} className={t.track} id={id} tabIndex={0} aria-label="Слайды"
         onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
       >
         <button type="button" className={t.slide} aria-label={`${title}: применить`} aria-roledescription="слайд" onClick={onPick}>{children}</button>
         {photos.map((p, i) => (
-          <div key={p.src} className={t.slide} role="group" aria-roledescription="слайд" aria-label={`Фото ${i + 1} из ${photos.length}`}>
+          <div key={p.src} className={t.slide} role="group" aria-roledescription="слайд" aria-label={`Фото ${i + 1} из\u00a0${photos.length}`}>
             <img className={t.photo} src={p.src} alt={p.alt} width={p.width} height={p.height} loading="lazy" decoding="async" draggable={false} />
           </div>
         ))}
@@ -135,7 +135,7 @@ function LiveCarousel({ title, photos, onPick, children }: { title: string; phot
       </button>
       <div className={t.dots}>
         {Array.from({ length: count }, (_, i) => (
-          <button key={i} type="button" className={t.dot} data-on={i === index || undefined} aria-label={`Слайд ${i + 1} из ${count}`} aria-current={i === index || undefined} onClick={() => go(i)} />
+          <button key={i} type="button" className={t.dot} data-on={i === index || undefined} aria-label={`Слайд ${i + 1} из\u00a0${count}`} aria-current={i === index || undefined} onClick={() => go(i)} />
         ))}
       </div>
     </div>
@@ -240,7 +240,7 @@ export function TemplatePicker({ hex, onClose }: { hex: string; onClose: () => v
         </div>
         {pending && (
           <div className={t.confirm} role="alertdialog" aria-label="Подтверждение замены">
-            <p className={t.confirmText}>Заменить текущий принт на этой стороне?</p>
+            <p className={t.confirmText}>Заменить текущий принт на&nbsp;этой стороне?</p>
             <div className={t.confirmBtns}>
               <button type="button" className={t.btnGhost} onClick={() => setPending(null)}>Отмена</button>
               <button type="button" className={t.btnMain} onClick={() => apply(pending)}>Заменить</button>

@@ -53,17 +53,17 @@ test('с принтом за границей зоны заявку оформи
   await dragLayer(page, 0, -4, 0);
 
   // Главная кнопка не открывает форму, а выбирает проблемный слой и объясняет, что мешает.
-  await page.getByRole('button', { name: /Принт вне зоны/i }).click({ force: true });
-  await expect(page.getByText(/за границей зоны печати/).first()).toBeVisible();
+  await page.getByRole('button', { name: /Принт\sвне\sзоны/i }).click({ force: true });
+  await expect(page.getByText(/за\sграницей\sзоны\sпечати/).first()).toBeVisible();
   await expect(page.getByPlaceholder('Как к тебе обращаться')).toHaveCount(0);
-  await page.getByRole('button', { name: /Вписать в зону/i }).click();
-  await expect(page.getByRole('button', { name: /Принт вне зоны/i })).toHaveCount(0);
+  await page.getByRole('button', { name: /Вписать\sв\sзону/i }).click();
+  await expect(page.getByRole('button', { name: /Принт\sвне\sзоны/i })).toHaveCount(0);
 });
 
 test('у конструктора один путь — корзина: заявки в обход корзины нет', async ({ page }) => {
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(1200, 1200, [255, 0, 170]));
-  await page.getByRole('button', { name: /Выбрать размеры/i }).last().click({ force: true });
+  await page.getByRole('button', { name: /Выбрать\sразмеры/i }).last().click({ force: true });
   await page.getByRole('button', { name: 'Больше M', exact: true }).click();
   await expect(page.getByRole('button', { name: 'В корзину', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Заявка без корзины' })).toHaveCount(0);
@@ -96,7 +96,7 @@ test('без согласия на обработку персональных �
   await uploadImage(page, 'logo.png', solidPng(1200, 1200, [255, 0, 170]));
   await addToCart(page, { M: 1 });
   await fillCheckout(page);
-  const consent = page.getByLabel(/согласие на обработку/);
+  const consent = page.getByLabel(/согласие\sна\sобработку/);
   await consent.uncheck();
   const before = await storedCount();
   await page.getByRole('button', { name: 'Оформить заказ' }).click();

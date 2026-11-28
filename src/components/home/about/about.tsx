@@ -10,8 +10,8 @@ import styles from './about.module.css';
 
 
 const stats = [
-  { value: 'с 2015', caption: 'делаем одежду с принтом' },
-  { value: 'от 1 шт.', caption: 'минимальный тираж' },
+  { value: 'с\u00a02015', caption: 'делаем одежду с\u00a0принтом' },
+  { value: 'от\u00a01\u00a0шт.', caption: 'минимальный тираж' },
 ];
 
 
@@ -19,7 +19,7 @@ const About: React.FC = () => (
   <Section tone="white" id="about" labelledBy="about-title">
     {/* Видимой метки над блоком нет; название остаётся для экранных дикторов и структуры страницы */}
     <h2 id="about-title" className="visually-hidden">
-      О нас и контакты
+      О&nbsp;нас и&nbsp;контакты
     </h2>
 
     <div className={styles.row} data-reveal-group>

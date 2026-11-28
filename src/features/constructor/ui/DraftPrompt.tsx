@@ -11,8 +11,8 @@ export function DraftPrompt({ draft, onNew, onContinue }: { draft: Draft; onNew:
     <div className={s.modalBg} data-leaving={leaving || undefined}>
       <div className={s.modal} role="dialog" aria-label="Продолжить дизайн?">
         <h3>Продолжить дизайн?</h3>
-        <p className={s.muted}>Мы сохранили твой дизайн в этом браузере ({when}).</p>
-        {draft.imagesDropped && <p className={s.warn}>Картинки не сохранились — их нужно загрузить заново.</p>}
+        <p className={s.muted}>Мы&nbsp;сохранили твой дизайн в&nbsp;этом браузере ({when}).</p>
+        {draft.imagesDropped && <p className={s.warn}>Картинки не&nbsp;сохранились&nbsp;— их&nbsp;нужно загрузить заново.</p>}
         <button className={s.cta} onClick={() => dismiss(onContinue)}>Продолжить</button>
         <button className={s.btn} onClick={() => dismiss(onNew)}>Начать новый</button>
       </div>

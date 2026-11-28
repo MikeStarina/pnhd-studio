@@ -22,8 +22,8 @@ const Page: React.FC<{ searchParams: { [n: string]: string | undefined } }> = ({
       }
       note={`Работаем ${siteContacts.hours.toLowerCase()}`}
       actions={[
-        { label: 'Вернуться в каталог', href: '/shop' },
-        { label: 'На главную', href: '/' },
+        { label: 'Вернуться в\u00a0каталог', href: '/shop' },
+        { label: 'На\u00a0главную', href: '/' },
       ]}
     >
       <OrderItems />

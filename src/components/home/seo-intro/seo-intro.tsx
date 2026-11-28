@@ -27,9 +27,9 @@ const promises: Fact[] = [
     text: <>за&nbsp;принт формата А6. На&nbsp;твоей вещи&nbsp;— та&nbsp;же цена</>,
     link: { href: '#price', label: 'Все цены' },
   },
-  { value: '0', unit: '₽', text: <>за&nbsp;помощь дизайнера: вместе поправим, где и&nbsp;как встанет рисунок</> },
+  { value: '0', unit: '₽', text: <>за&nbsp;помощь дизайнера: вместе поправим, где&nbsp;и&nbsp;как&nbsp;встанет рисунок</> },
   { value: '15', unit: 'мин', text: <>ждать звонка после заявки в&nbsp;рабочее время. Назовём цену и&nbsp;срок</>, link: { href: '#price', label: 'Оставить заявку' } },
-  { prefix: 'до', value: '50', unit: '%', text: <>заказа можно оплатить бонусами. 500&nbsp;бонусов&nbsp;— сразу за&nbsp;регистрацию</>, link: { href: '/loyalty', label: 'Про бонусы' } },
+  { prefix: 'до', value: '50', unit: '%', text: <>заказа можно оплатить бонусами. 500&nbsp;бонусов&nbsp;— сразу за&nbsp;регистрацию</>, link: { href: '/loyalty', label: 'Про\u00a0бонусы' } },
 ];
 
 /** Второй блок главной: начинается с бегущей строки, ниже — шапка по центру и четыре обещания студии. */
@@ -47,10 +47,10 @@ const SeoIntro: React.FC = () => (
       centered
       lead={
         <>
-          Печатаем на{' '}
+          Печатаем на{'\u00a0'}
           {products.map((product, i) => (
             <React.Fragment key={product.href}>
-              {i > 0 && (i === products.length - 1 ? ' и ' : ', ')}
+              {i > 0 && (i === products.length - 1 ? ' и\u00a0' : ', ')}
               <Link href={product.href} className={styles.link}>
                 {product.title}
               </Link>
@@ -58,7 +58,7 @@ const SeoIntro: React.FC = () => (
           ))}{' '}
           в&nbsp;Санкт-Петербурге.
           <br />
-          Подарок в&nbsp;одном экземпляре, вещи для друзей или тираж для команды&nbsp;— от&nbsp;одной штуки до&nbsp;тысяч.
+          Подарок в&nbsp;одном экземпляре, вещи для&nbsp;друзей или&nbsp;тираж для&nbsp;команды&nbsp;— от&nbsp;одной штуки до&nbsp;тысяч.
         </>
       }
       readOnScroll
