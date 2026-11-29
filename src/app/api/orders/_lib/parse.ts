@@ -49,12 +49,24 @@ export interface OrderLine {
   total: number;
 }
 
+/**
+ * Вид файла заявки — по нему канал раскладывает файлы:
+ * client — картинки из конструктора и файлы, приложенные на оформлении; preview — изделие с принтом;
+ * print_png — файл печати из конструктора; print_pdf — файл печати в размер; order_pdf — сводка заказа;
+ * design_json — слои макета; other — заявка сохранена до этого поля.
+ */
+export type FileKind = 'client' | 'preview' | 'print_png' | 'print_pdf' | 'order_pdf' | 'design_json' | 'other';
+
 export interface OrderFile {
   /** Что это за файл — для подписи в канале заявок. */
   title: string;
   /** Имя с номером заказа в начале. */
   name: string;
   file: File;
+  kind: FileKind;
+  /** У превью: цвет и сторона — подписи на общей картинке макетов. У PDF печати — сторона для порядка в сделке. */
+  color?: string;
+  side?: Side;
 }
 
 export class BadOrder extends Error {
@@ -89,14 +101,14 @@ const PNG = ['image/png'];
 const IMAGES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 
 /** Какие поля с файлами принимаем: шаблон имени поля, типы, предел размера, подпись. */
-const FILE_RULES: Array<{ key: RegExp; types: string[]; maxMb: number; title: (m: RegExpMatchArray) => string }> = [
-  { key: PREVIEW_KEY, types: PNG, maxMb: 20, title: (m) => `Макет на изделии: ${SIDE_NAME[m[2]]}` },
-  { key: PRINT_KEY, types: PNG, maxMb: 80, title: (m) => `Файл печати: ${SIDE_NAME[m[1]]}` },
+const FILE_RULES: Array<{ key: RegExp; types: string[]; maxMb: number; kind: FileKind; title: (m: RegExpMatchArray) => string }> = [
+  { key: PREVIEW_KEY, types: PNG, maxMb: 20, kind: 'preview', title: (m) => `Макет на изделии: ${SIDE_NAME[m[2]]}` },
+  { key: PRINT_KEY, types: PNG, maxMb: 80, kind: 'print_png', title: (m) => `Файл печати: ${SIDE_NAME[m[1]]}` },
   // Число картинок в конструкторе не ограничено: 100 — с запасом, общий предел размера всё равно действует.
-  { key: /^original_\d{1,2}$/, types: IMAGES, maxMb: 15, title: () => 'Файл клиента' },
-  { key: /^print_vector_(front|back|pocket|sleeve_left|sleeve_right)$/, types: ['application/pdf'], maxMb: 80, title: (m) => `Файл печати DTF, текст в кривых (PDF): ${SIDE_NAME[m[1]]}` },
-  { key: /^order_pdf$/, types: ['application/pdf'], maxMb: 20, title: () => 'PDF заказа' },
-  { key: /^design_json$/, types: ['application/json'], maxMb: 5, title: () => 'Данные макета (JSON): слои, положение, шрифты' },
+  { key: /^original_\d{1,2}$/, types: IMAGES, maxMb: 15, kind: 'client', title: () => 'Файл клиента' },
+  { key: /^print_vector_(front|back|pocket|sleeve_left|sleeve_right)$/, types: ['application/pdf'], maxMb: 80, kind: 'print_pdf', title: (m) => `Файл печати DTF, текст в кривых (PDF): ${SIDE_NAME[m[1]]}` },
+  { key: /^order_pdf$/, types: ['application/pdf'], maxMb: 20, kind: 'order_pdf', title: () => 'PDF заказа' },
+  { key: /^design_json$/, types: ['application/json'], maxMb: 5, kind: 'design_json', title: () => 'Данные макета (JSON): слои, положение, шрифты' },
 ];
 
 const rub = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
@@ -211,7 +223,7 @@ export async function parseOrder(req: Request): Promise<Order> {
         continue;
       }
       const base = safeName(v.name.replace(/\.[^.]*$/, ''), key);
-      files.push({ title: 'Файл для печати от клиента', name: `${number}_file_${attachment[1]}_${base}.${ext}`, file: v });
+      files.push({ title: 'Файл для печати от клиента', name: `${number}_file_${attachment[1]}_${base}.${ext}`, file: v, kind: 'client' });
       continue;
     }
     const rule = FILE_RULES.find((r) => r.key.test(key));
@@ -239,7 +251,11 @@ export async function parseOrder(req: Request): Promise<Order> {
     // Файлы клиента нумеруем: два из них могут называться одинаково (на iPhone все фото — image.jpg).
     const base = safeName(v.name.replace(/\.[^.]*$/, ''), key);
     const name = key.startsWith('original_') ? `${number}_${key.slice('original_'.length)}_${base}` : `${number}_${base}`;
-    files.push({ title, name: `${name}.${kind.ext}`, file: v });
+    files.push({
+      title, name: `${name}.${kind.ext}`, file: v, kind: rule.kind,
+      ...(pv ? { color, side: pv[2] as Side } : {}),
+      ...(rule.kind === 'print_pdf' ? { side: m[1] as Side } : {}),
+    });
   }
   if (![...seen].some((k) => PRINT_KEY.test(k))) throw new BadOrder('no_print_file');
 
@@ -304,6 +320,8 @@ export async function parseOrder(req: Request): Promise<Order> {
       title: `Файл печати (PDF в размер): ${SIDE_NAME[x.side]}`,
       name: `${number}_print_${x.side}.pdf`,
       file: await printPdf(png, x.wCm, `${number}_print_${x.side}.pdf`),
+      kind: 'print_pdf',
+      side: x.side,
     });
   }
 
@@ -326,26 +344,52 @@ export async function parseOrder(req: Request): Promise<Order> {
   };
 }
 
-/** Текст заявки для менеджера — один для всех каналов. */
-export function orderText(o: Order): string {
+/** Блок текста заявки: подзаголовок (у первого блока нет) и строки. */
+export interface OrderSection { title: string; lines: string[] }
+
+/** Текст заявки для менеджера блоками — один для всех каналов; канал сам решает, как выделить подзаголовки. */
+export function orderSections(o: Order): OrderSection[] {
   const c = o.contacts;
   const utm = Object.entries(o.utm).map(([k, v]) => `${k}=${v}`).join(', ');
   return [
-    `🧩 Заявка из конструктора № ${o.number}`,
-    o.garment.name,
-    `Нанесение: ${o.method.toUpperCase()} · ${o.sides.join(', ')}`,
-    ...o.lines.map((l) => `${l.color}: ${l.sizes.map(([k, n]) => `${k}×${n}`).join(', ')} — ${l.qty} шт × ${rub(l.perItem)} = ${rub(l.total)}`),
-    `Всего: ${o.qty} шт, сумма по расчёту конструктора: ${rub(o.total)}`,
-    o.promo ? PROMO_TEXT.order : '',
-    `Клиент: ${c.name}, ${c.phone}, ${c.email}`,
-    c.telegram ? `Telegram: ${c.telegram}` : '',
-    c.delivery === 'delivery' ? `Доставка: ${c.city}${c.address ? `, ${c.address}` : ''}` : 'Получение: самовывоз из студии',
-    c.comment ? `Комментарий: ${c.comment}` : '',
-    o.rejectedFiles.length ? `⚠️ Не приняты файлы клиента (формат не распознан): ${o.rejectedFiles.join(', ')}. Запросите их у клиента.` : '',
-    utm ? `UTM: ${utm}` : '',
-    o.source ? `Источник входа в конструктор: ${o.source}` : '',
-    o.clientId ? `ClientID Метрики: ${o.clientId}` : '',
-    o.page ? `Страница: ${o.page}` : '',
-    o.roistat ? `Визит Roistat: ${o.roistat}` : '',
-  ].filter(Boolean).join('\n');
+    { title: '', lines: [`🧩 Заявка из конструктора № ${o.number}`, o.garment.name] },
+    {
+      title: '',
+      lines: o.rejectedFiles.length
+        ? [`⚠️ Не приняты файлы клиента (формат не распознан): ${o.rejectedFiles.join(', ')}. Запросите их у клиента.`]
+        : [],
+    },
+    { title: `Нанесение ${o.method.toUpperCase()}`, lines: o.sides },
+    {
+      title: 'Количество и сумма',
+      lines: [
+        ...o.lines.map((l) => `${l.color}: ${l.sizes.map(([k, n]) => `${k}×${n}`).join(', ')} — ${l.qty} шт × ${rub(l.perItem)} = ${rub(l.total)}`),
+        `Всего: ${o.qty} шт, ${rub(o.total)} по расчёту конструктора`,
+        o.promo ? PROMO_TEXT.order : '',
+      ],
+    },
+    {
+      title: 'Клиент',
+      lines: [
+        c.name, `${c.phone}, ${c.email}`,
+        c.telegram ? `Telegram: ${c.telegram}` : '',
+        c.delivery === 'delivery' ? `Доставка: ${c.city}${c.address ? `, ${c.address}` : ''}` : 'Получение: самовывоз из студии',
+        c.comment ? `Комментарий: ${c.comment}` : '',
+      ],
+    },
+    {
+      title: 'Служебное',
+      lines: [
+        o.source ? `Источник входа в конструктор: ${o.source}` : '',
+        o.page ? `Страница: ${o.page}` : '',
+        utm ? `UTM: ${utm}` : '',
+        o.clientId ? `ClientID Метрики: ${o.clientId}` : '',
+        o.roistat ? `Визит Roistat: ${o.roistat}` : '',
+      ],
+    },
+  ].map((x) => ({ ...x, lines: x.lines.filter(Boolean) })).filter((x) => x.lines.length);
 }
+
+/** Текст заявки одной строкой с переносами — для Telegram и лога сервера. */
+export const orderText = (o: Order): string =>
+  orderSections(o).map((x) => [x.title, ...x.lines].filter(Boolean).join('\n')).join('\n\n');

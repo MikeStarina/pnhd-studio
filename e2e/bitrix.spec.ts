@@ -45,6 +45,66 @@ test('изделие из конструктора, оформленное в к
   expect(calls.filter((c) => c.method === 'crm.timeline.comment.add').length).toBeGreaterThan(0);
 });
 
+test('файлы заявки идут в сделку тремя комментариями: файлы клиента, одна картинка макетов, PDF печати; без JSON и PNG печати', async ({ page }) => {
+  const log = process.env.BITRIX_STUB_LOG;
+  test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+
+  await page.route(/mc\.yandex\.ru/, (r) => r.abort());
+  await openConstructor(page);
+  await uploadImage(page, 'red.png', solidPng(900, 900, [230, 20, 20]));
+  await page.getByRole('button', { name: 'Рукав Л' }).click();
+  await uploadImage(page, 'blue.png', solidPng(900, 450, [20, 20, 230]));
+  const n = await orderAndSubmit(page, { M: 1 });
+
+  const calls = (await readFile(log!, 'utf8')).trim().split('\n')
+    .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
+  const deal = calls.filter((c) => c.method === 'crm.deal.add').map((c) => c.body.fields).find((f) => f.UF_CRM_1700558521016 === n)!;
+  expect(String(deal.COMMENTS)).toContain('<b>Клиент</b>');
+  expect(String(deal.COMMENTS)).toContain('<b>Служебное</b>');
+
+  const comments = calls
+    .filter((c) => c.method === 'crm.timeline.comment.add')
+    .map((c) => ({ text: String(c.body.fields.COMMENT), files: (c.body.fields.FILES as string[][] | undefined) ?? [] }))
+    .filter((c) => c.files.some(([name]) => name.startsWith(`${n}_`)));
+  expect(comments.map((c) => c.text.split('\n')[0])).toEqual(['Файлы клиента', 'Макет на изделии', 'Файлы печати PDF в размер']);
+  // Картинки из конструктора и файл, приложенный на оформлении (fillCheckout прикладывает maket.png).
+  expect(comments[0].files.map(([name]) => name)).toEqual([`${n}_0_red.png`, `${n}_1_blue.png`, `${n}_file_0_maket.png`]);
+  expect(comments[1].files.map(([name]) => name)).toEqual([`${n}_maket.jpg`]);
+  expect(Buffer.from(comments[1].files[0][1], 'base64').subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
+  expect(comments[2].files.map(([name]) => name)).toEqual([
+    `${n}_print_front.pdf`, `${n}_print_sleeve_left.pdf`, `${n}_order_${n}.pdf`,
+  ]);
+});
+
+test('крупные файлы клиента уходят в сделку несколькими комментариями до 30 МБ, а не одним запросом', async ({ page }) => {
+  const log = process.env.BITRIX_STUB_LOG;
+  test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+
+  await page.route(/mc\.yandex\.ru/, (r) => r.abort());
+  await openConstructor(page);
+  await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
+  await addToCart(page, { M: 1 });
+  await fillCheckout(page, undefined, false);
+  const pdf = (mb: number) => Buffer.concat([Buffer.from('%PDF-1.6\n'), Buffer.alloc(mb * 1024 * 1024, 0x20)]);
+  await page.locator('input[type=file][multiple]').setInputFiles([
+    { name: 'a.pdf', mimeType: 'application/pdf', buffer: pdf(20) },
+    { name: 'b.pdf', mimeType: 'application/pdf', buffer: pdf(20) },
+  ]);
+  const number = await acceptedNumber(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  const n = await number();
+
+  const comments = (await readFile(log!, 'utf8')).trim().split('\n')
+    .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } })
+    .filter((c) => c.method === 'crm.timeline.comment.add')
+    .map((c) => ({ text: String(c.body.fields.COMMENT), files: ((c.body.fields.FILES as string[][] | undefined) ?? []).map(([name]) => name) }))
+    .filter((c) => c.files.some((name) => name.startsWith(`${n}_`)) && c.text.startsWith('Файлы клиента'));
+  expect(comments).toEqual([
+    { text: 'Файлы клиента (1 из 2)', files: [`${n}_0_logo.png`, `${n}_file_0_a.pdf`] },
+    { text: 'Файлы клиента (2 из 2)', files: [`${n}_file_1_b.pdf`] },
+  ]);
+});
+
 test('файлы для печати, приложенные на оформлении, приходят в сделку; файл с чужим содержимым — нет', async ({ page }) => {
   const log = process.env.BITRIX_STUB_LOG;
   test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
@@ -75,9 +135,9 @@ test('файлы для печати, приложенные на оформле
   const deal = calls.filter((c) => c.method === 'crm.deal.add').map((c) => c.body.fields).find((f) => f.UF_CRM_1700558521016 === n)!;
   expect(String(deal.COMMENTS)).toContain('Не приняты файлы клиента (формат не распознан): вирус.ai');
   const clientFiles = calls
-    .filter((c) => c.method === 'crm.timeline.comment.add' && c.body.fields.COMMENT === 'Файл для печати от клиента')
-    .map((c) => (c.body.fields.FILES as string[][])[0][0])
-    .filter((name) => name.startsWith(n));
+    .filter((c) => c.method === 'crm.timeline.comment.add' && c.body.fields.COMMENT === 'Файлы клиента')
+    .flatMap((c) => (c.body.fields.FILES as string[][]).map(([name]) => name))
+    .filter((name) => name.startsWith(`${n}_file_`));
   expect(clientFiles).toEqual([`${n}_file_0_Логотип.ai`, `${n}_file_1_макет.pdf`, `${n}_file_2_фото.psd`]);
 });
 
@@ -95,11 +155,11 @@ test('DTF с надписью: в сделку приходит PDF файла �
 
   const calls = (await readFile(log!, 'utf8')).trim().split('\n')
     .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
-  const vector = calls.find((c) => c.method === 'crm.timeline.comment.add'
-    && String(c.body.fields.COMMENT).startsWith('Файл печати DTF, текст в кривых (PDF): перед')
-    && (c.body.fields.FILES as string[][])[0][0] === `${n}_print_front_vector.pdf`);
-  expect(vector).toBeTruthy();
-  const pdf = Buffer.from((vector!.body.fields.FILES as string[][])[0][1], 'base64');
+  const printComment = calls.find((c) => c.method === 'crm.timeline.comment.add'
+    && (c.body.fields.FILES as string[][] | undefined)?.some(([name]) => name === `${n}_print_front_vector.pdf`));
+  expect(String(printComment!.body.fields.COMMENT)).toBe(`Файлы печати PDF в размер\n${n}_print_front_vector.pdf — DTF, текст в кривых`);
+  const vector = (printComment!.body.fields.FILES as string[][]).find(([name]) => name === `${n}_print_front_vector.pdf`)!;
+  const pdf = Buffer.from(vector[1], 'base64');
   await writeFile('data/e2e-vector.pdf', pdf);
   const raw = pdf.toString('latin1');
   expect(raw.startsWith('%PDF-')).toBe(true);

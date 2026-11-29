@@ -229,8 +229,8 @@ function CountUp({ value }: { value: number }) {
 export function OrderFooter({ price, hasDesign, blocked = false, onAddToCart, adding = false, addLabel = 'В\u00a0корзину', stepLabel }: {
   price: Price | null;
   hasDesign: boolean;
-  /** Принт выходит за зону печати: кнопка ведёт к проблемному слою. */
-  blocked?: boolean;
+  /** Принт выходит за зону печати (zone) или больше самого крупного листа (size): кнопка ведёт к проблеме. */
+  blocked?: false | 'zone' | 'size';
   /** Главная кнопка кладёт изделие в корзину; заявку оформляют уже в корзине. */
   onAddToCart: () => void;
   /** Холст снимает превью для корзины. */
@@ -240,7 +240,7 @@ export function OrderFooter({ price, hasDesign, blocked = false, onAddToCart, ad
   stepLabel?: string;
 }) {
   const one = price?.lines.length === 1 ? price.lines[0] : null;
-  const label = stepLabel ?? (!hasDesign ? 'Добавить принт' : blocked ? 'Принт вне зоны' : !price?.qty ? 'Выбрать размеры'
+  const label = stepLabel ?? (!hasDesign ? 'Добавить принт' : blocked === 'zone' ? 'Принт вне зоны' : blocked === 'size' ? 'Принт слишком большой' : !price?.qty ? 'Выбрать размеры'
     : adding ? 'Сохраняем…' : addLabel);
   return (
     <footer className={`${s.footer} ${o.footer}`}>

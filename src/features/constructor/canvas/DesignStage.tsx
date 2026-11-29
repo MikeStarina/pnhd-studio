@@ -1,14 +1,14 @@
 'use client';
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { Group, Image as KImage, Layer, Line, Path, Rect, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import { appearNode } from './appear';
 import { FRAME, SHAPES } from '../config/garment-shapes';
 import { MAX_USER_ZOOM } from './zoom';
 import { printAreaFor } from '../config/print-areas';
-import { priceListFor } from '../config/pricing';
 import { layerSizeCm } from '../model/bounds';
-import { formatFor } from '../model/pricing';
+import { printedLayers, sidePrintSize } from '../model/overflow';
+import { fitsPrintLimit, MAX_PRINT_CM } from '../model/pricing';
 import { fontReady } from '../model/fonts';
 import { selectGarment, selectVariant, useConstructor } from '../model/store';
 import { isSleeve, type DesignLayer, type PlaceSpot, type Side } from '../model/types';
@@ -17,7 +17,7 @@ import { placeRect } from '../model/placement';
 import { DESIGN_NODE, LayerNode } from './LayerNode';
 import { commitGroup, DESIGN_GROUP, GROUP_ID, runs } from './group';
 import { SelectionControls } from './SelectionControls';
-import { startPinch, type Pt } from './gestures';
+import { startPinch, type Pt, type PrintExtent } from './gestures';
 import c from './controls.module.css';
 import { SILHOUETTES, SILHOUETTE_VIEWBOX } from './silhouettes';
 import { isLight, prefetchTints, zoneTone, useTintedMockup } from './tint';
@@ -76,6 +76,10 @@ const FOCUS_MS = 520;
 
 /** Порог прилипания к центру зоны, в пикселях экрана. */
 const SNAP_PX = 6;
+/** Жест двумя пальцами, который приближает изделие, а не меняет принт. */
+const CANVAS_PINCH = 'canvas';
+/** Запас вокруг выбранного принта, px: середина между пальцами в нём — жест меняет принт. */
+const PINCH_PAD = 24;
 /** Фирменный лайм; на светлой ткани он не виден, поэтому рамка и направляющие там чёрные. */
 const LIME = '#b4fb53';
 const INK = '#000000';
@@ -114,6 +118,12 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   const [zoomInner, setZoomInner] = useState(1);
   const zoom = zoomProp ?? zoomInner;
   const setZoom = onZoom ?? setZoomInner;
+  // Для жеста двумя пальцами: обработчики висят на окне с первого рендера.
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const setZoomRef = useRef(setZoom);
+  setZoomRef.current = setZoom;
+  const zoomFloor = useRef(1);
   const [guides, setGuides] = useState({ v: false, h: false });
   // Поворот при смене стороны: снимок прежней стороны (canvas) и куда поворачиваемся.
   const [turn, setTurn] = useState<{ id: number; snap: HTMLCanvasElement; from: Side; to: Side } | null>(null);
@@ -139,7 +149,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   const garment = useConstructor(selectGarment);
   const garmentId = garment?.id;
   const variant = useConstructor(selectVariant);
-  const { method, side, layers, selectedLayerId, selectLayer, updateLayer, removeLayer, duplicateLayer } = useConstructor();
+  const { side, layers, selectedLayerId, selectLayer, updateLayer, removeLayer, duplicateLayer, fontTick } = useConstructor();
   const { selectedGroup, selectGroup, updateLayers, removeGroup, duplicateGroup } = useConstructor();
   // Было ли принт-группа уже выбрана до этого нажатия: второе нажатие по её слою выбирает сам слой.
   const groupWasSelected = useRef(false);
@@ -360,7 +370,6 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   // Скрытые слои на холст не попадают: ни в рисунок, ни в выбор, ни в снимки.
   const sideLayers = layers.filter((l) => l.side === side && !l.hidden);
 
-  // Подпись под выделенным принтом: «26 × 5 см · A4».
   const selectedLayer = sideLayers.find((l) => l.id === selectedLayerId);
   // Группы готовых принтов на этой стороне: в группе должно остаться хотя бы два слоя.
   const groupSize = new Map<string, number>();
@@ -369,20 +378,47 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   const activeGroup = selectedGroup && (groupSize.get(selectedGroup) ?? 0) > 1 ? selectedGroup : null;
   const groupMembers = activeGroup ? sideLayers.filter((l) => l.group === activeGroup) : [];
   const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString('ru-RU');
-  let caption: string | undefined;
-  if (garment && (selectedLayer || groupMembers.length)) {
-    const sz = layerSizeCm(garment, selectedLayer ?? groupMembers);
-    if (sz) {
-      const { format, oversize } = formatFor(sz.wCm, sz.hCm, priceListFor(method));
-      caption = `${fmt(sz.wCm)} × ${fmt(sz.hCm)} см · ${oversize ? `больше ${format.name}` : format.name}`;
-    }
-  }
+  // Принт стороны вместе больше самого крупного листа печати: подпись и рамка — цветом ошибки, над холстом — причина.
+  // fontTick: габарит текста зависит от загруженного шрифта.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sideSize = useMemo(() => (garment ? sidePrintSize(garment, layers, side) : null), [garment, layers, side, fontTick]);
+  const tooBig = !!sideSize && !fitsPrintLimit(sideSize.wCm, sideSize.hCm);
+  // Подпись под рамкой — только размер выбранного принта: «26 × 5 см».
+  const selectedSize = garment && (selectedLayer || groupMembers.length) ? layerSizeCm(garment, selectedLayer ?? groupMembers) : null;
+  const caption = selectedSize ? `${fmt(selectedSize.wCm)}\u00a0×\u00a0${fmt(selectedSize.hCm)}\u00a0см` : undefined;
+  // Цвет ошибки — из токена; читается один раз (тема страницы не меняется).
+  const [errorColor] = useState(() => (typeof window === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue('--color-error').trim()));
+
+  /**
+   * Габарит принта стороны по узлам на холсте (во время жеста модель ещё не обновлена) — так же, как sidePrintSize:
+   * вместе с частью за краем зоны, без обводки и пустых мест под фото.
+   */
+  const printExtent: PrintExtent = () => {
+    const g = printRef.current;
+    if (!g || !area || !pa) return { wCm: 0, hCm: 0 };
+    const rects = printedLayers(layers, side).flatMap((l) => {
+      const n = g.findOne(`#${l.id}`);
+      return n ? [n.getClientRect({ relativeTo: g, skipShadow: true, skipStroke: true })] : [];
+    });
+    if (!rects.length) return { wCm: 0, hCm: 0 };
+    const cmPerPx = pa.widthCm / area.w;
+    return {
+      wCm: (Math.max(...rects.map((r) => r.x + r.width)) - Math.min(...rects.map((r) => r.x))) * cmPerPx,
+      hCm: (Math.max(...rects.map((r) => r.y + r.height)) - Math.min(...rects.map((r) => r.y))) * cmPerPx,
+    };
+  };
+  const printExtentRef = useRef(printExtent);
+  printExtentRef.current = printExtent;
 
   pinchCtx.current = { area: area ? { w: area.w, h: area.h } : null, layer: selectedLayer, group: activeGroup, members: groupMembers };
 
   // Размер зоны печати в см для плашки: до 10 см — с десятыми, дальше — целые.
   const zoneFmt = (n: number) => (n < 10 ? fmt(n) : String(Math.round(n)));
-  const zoneText = pa && area ? `${zoneFmt(pa.widthCm)} × ${zoneFmt(pa.widthCm * (area.h / area.w))} см` : undefined;
+  // Зона больше листа печати — плашка говорит о пределе принта, а не о размере зоны.
+  const zoneH = pa && area ? pa.widthCm * (area.h / area.w) : 0;
+  const zoneText = !pa || !area ? undefined
+    : fitsPrintLimit(pa.widthCm, zoneH, 0) ? `${zoneFmt(pa.widthCm)} × ${zoneFmt(zoneH)} см`
+      : `Принт до ${MAX_PRINT_CM.short}\u00a0×\u00a0${MAX_PRINT_CM.long}\u00a0см`;
   const isEmptyZone = sideLayers.length === 0;
   // Рамка зоны еле заметна, пока слой не выбран; у пустой зоны её нет — только заливка.
   const frameStrong = !!selectedLayer;
@@ -423,7 +459,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   const span = (vis: number, full: number): [number, number] => [Math.min(0, vis - full), Math.max(0, vis - full)];
   /** userZoom и userPan — приближение и сдвиг, заданные клиентом; снимок для заявки считается без них. */
   const calcView = (withFocus: boolean, userZoom = zoom, userPan = pan) => {
-    const v = { k: 1, x: ox, y: oy, bx: ox, by: oy, minX: ox, maxX: ox, minY: oy, maxY: oy };
+    const v = { k: 1, x: ox, y: oy, bx: ox, by: oy, minX: ox, maxX: ox, minY: oy, maxY: oy, base: 1 };
     if (!area || !(isSleeve(side) || userZoom > 1 || withFocus)) return v;
     const fit = Math.min(MAX_ZOOM, (SLEEVE_FILL * size.h) / area.h, (SLEEVE_FILL * size.w) / area.w);
     const fa = withFocus ? focusAnchor(focusKey) : null;
@@ -435,7 +471,8 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
       fa && fa.w > 0 ? (FOCUS_FILL * box.w) / (fa.w * area.w) : Infinity,
     );
     const base = Math.max(1, isSleeve(side) ? fit : 1, withFocus ? focusFit : 1);
-    const k = Math.min(MAX_TOTAL_ZOOM, base * userZoom);
+    // Приближение клиента может быть и меньше 1 — отдалить авто-приближение рукава или фокуса, но не мельче изделия целиком.
+    const k = Math.max(1, Math.min(MAX_TOTAL_ZOOM, base * userZoom));
     const [minX, maxX] = span(box.w, size.w * k);
     const bx = clampR(box.w / 2 - (area.x + area.w / 2) * k, minX, maxX);
     let [minY, maxY] = span(box.h, size.h * k);
@@ -451,9 +488,11 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
       minY = Math.min(by, lo);
       maxY = Math.max(by, hi);
     }
-    return { k, x: clampR(bx + userPan.x, minX, maxX), y: clampR(by + userPan.y, minY, maxY), bx, by, minX, maxX, minY, maxY };
+    return { k, x: clampR(bx + userPan.x, minX, maxX), y: clampR(by + userPan.y, minY, maxY), bx, by, minX, maxX, minY, maxY, base };
   };
   const cv = calcView(focusOn);
+  // Насколько щипок может отдалить вид: до изделия целиком (k = 1).
+  zoomFloor.current = 1 / cv.base;
   const view = { k: cv.k, x: cv.x, y: cv.y };
   panLimits.current = { bx: cv.bx, by: cv.by, minX: cv.minX, maxX: cv.maxX, minY: cv.minY, maxY: cv.maxY, k: cv.k };
   baseView.current = { x: cv.bx, y: cv.by };
@@ -543,8 +582,8 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  // Два пальца при выбранном слое: масштаб и поворот слоя (в любом месте холста). Без выбранного слоя — ничего, как раньше.
-  // Пишем в узел, а в стор — одним шагом истории, когда пальцев стало меньше двух (как у ручек).
+  // Два пальца: середина между ними на выбранном принте — масштаб и поворот принта (пишем в узел, а в стор — одним шагом
+  // истории, когда пальцев стало меньше двух, как у ручек); в другом месте или без выбранного принта — приближение изделия.
   useEffect(() => {
     const el = vpRef.current;
     if (!el) return;
@@ -556,6 +595,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
     const finish = () => {
       const g = pinch.current;
       pinch.current = null;
+      if (g?.id === CANVAS_PINCH) return;
       const { area: a, layer, group, members } = pinchCtx.current;
       const node = g ? nodeOf(g.id) : null;
       if (g && node && a && group && g.id === `${GROUP_ID}${group}`) {
@@ -581,20 +621,34 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
     const down = (e: PointerEvent) => {
       if (e.pointerType !== 'touch') return;
       touches.current.set(e.pointerId, local(e));
+      if (touches.current.size !== 2 || pinch.current) return;
       const { layer, group } = pinchCtx.current;
-      if (touches.current.size !== 2 || pinch.current || (!layer && !group)) return;
-      const targetId = group ? `${GROUP_ID}${group}` : layer!.id;
-      const node = nodeOf(targetId);
-      if (!node || !node.isVisible()) return;
       const ids = [...touches.current.keys()] as [number, number];
+      const [a, b] = [touches.current.get(ids[0])!, touches.current.get(ids[1])!];
+      const targetId = group ? `${GROUP_ID}${group}` : layer?.id;
+      const node = targetId ? nodeOf(targetId) : null;
+      const r = node?.isVisible() ? node.getClientRect({ skipShadow: true, skipStroke: true }) : null;
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const onPrint = !!r && mid.x > r.x - PINCH_PAD && mid.x < r.x + r.width + PINCH_PAD && mid.y > r.y - PINCH_PAD && mid.y < r.y + r.height + PINCH_PAD;
       pinchBusy.current = true;
+      // Отпускание последнего пальца после жеста — не «снять выделение» (pinchBusy к этому моменту уже сброшен).
+      panned.current = true;
       // Первый палец мог начать перетаскивание слоя — гасим его (draggable(false) останавливает drag).
       for (const l of stageRef.current?.find(`.${DESIGN_NODE}, .${DESIGN_GROUP}`) ?? []) {
         if (!dragState.current.has(l)) dragState.current.set(l, l.draggable());
         l.draggable(false);
       }
       guideOff();
-      pinch.current = { ids, id: targetId, update: startPinch(node, touches.current.get(ids[0])!, touches.current.get(ids[1])!, MIN_NODE_PX) };
+      if (onPrint) {
+        pinch.current = { ids, id: targetId!, update: startPinch(node!, a, b, MIN_NODE_PX, () => printExtentRef.current()) };
+        return;
+      }
+      const d0 = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+      const z0 = zoomRef.current;
+      pinch.current = {
+        ids, id: CANVAS_PINCH,
+        update: (p, q) => setZoomRef.current(Math.min(MAX_USER_ZOOM, Math.max(zoomFloor.current, (z0 * Math.hypot(q.x - p.x, q.y - p.y)) / d0))),
+      };
     };
     const guideOff = () => setGuides((p) => (p.v || p.h ? { v: false, h: false } : p));
     const move = (e: PointerEvent) => {
@@ -920,7 +974,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
             resizeEnabled={false}
             rotateEnabled={false}
             padding={0}
-            borderStroke={accent}
+            borderStroke={tooBig && errorColor ? errorColor : accent}
             borderStrokeWidth={1.5}
           />
         </Layer>
@@ -947,6 +1001,14 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
           corner="bottom"
         />
       )}
+      {/* Живая область есть всегда: скринридер объявляет текст, когда он в ней появляется. */}
+      <div role="status">
+        {tooBig && sideSize && !turn && (
+          <p className={c.limitNote}>
+            Принт должен помещаться в&nbsp;{MAX_PRINT_CM.short}&nbsp;×&nbsp;{MAX_PRINT_CM.long}&nbsp;см. Сейчас {fmt(sideSize.wCm)}&nbsp;×&nbsp;{fmt(sideSize.hCm)}&nbsp;см&nbsp;— сдвинь элементы ближе или&nbsp;уменьши.
+          </p>
+        )}
+      </div>
       {area && !turn && !fade?.swap && (
         <SelectionControls
           stage={stageRef.current}
@@ -956,6 +1018,8 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
           minPx={MIN_NODE_PX}
           accent={accent}
           caption={caption}
+          captionWarn={tooBig}
+          extent={printExtent}
           onCommit={(p) => selectedLayerId && updateLayer(selectedLayerId, p)}
           onRemove={() => (selectedLayerId ? removeLayer(selectedLayerId) : activeGroup && removeGroup(activeGroup))}
           onDuplicate={() => (selectedLayerId ? duplicateLayer(selectedLayerId) : activeGroup && duplicateGroup(activeGroup))}

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState, type PointerE
 import type Konva from 'konva';
 import type { DesignLayer } from '../model/types';
 import c from './controls.module.css';
-import { centerOf, keepCenter, localRect, minScale, snapRotation, type Pt } from './gestures';
+import { centerOf, fitScale, keepCenter, localRect, minScale, snapRotation, type Pt, type PrintExtent } from './gestures';
 import { DESIGN_NODE } from './LayerNode';
 import { GROUP_ID } from './group';
 
@@ -22,8 +22,8 @@ const BTN = 32;
 const STEM = COARSE ? 44 : 48;
 /** Угловые кнопки вынесены наружу на столько по каждой оси — не закрывают принт и не налезают друг на друга. */
 const OUT = BTN / 2 + 2;
-/** Половина размера подписи «см · формат» для проверки наложения, px (оценка с запасом). */
-const LABEL_HALF = { w: 62, h: 11 };
+/** Половина размера подписи «15,2 × 48,6 см» для проверки наложения, px (оценка с запасом). */
+const LABEL_HALF = { w: 50, h: 11 };
 
 interface Props {
   stage: Konva.Stage | null;
@@ -38,6 +38,10 @@ interface Props {
   accent: string;
   /** Подпись под рамкой: размер принта и формат. */
   caption?: string;
+  /** Принт стороны больше самого крупного листа печати: подпись — цветом ошибки. */
+  captionWarn?: boolean;
+  /** Габарит всего принта стороны по холсту: ручка не растягивает принт больше самого крупного листа печати. */
+  extent?: PrintExtent;
   onCommit: (patch: Partial<DesignLayer>) => void;
   onRemove: () => void;
   onDuplicate: () => void;
@@ -56,7 +60,8 @@ type Gesture =
 
 const deg = (rad: number) => (rad * 180) / Math.PI;
 
-function geometry(node: Konva.Node, size: { w: number; h: number }): Geo {
+/** withCrop — показана ли кнопка кадрирования: подпись обходит только те кнопки, что есть. */
+function geometry(node: Konva.Node, size: { w: number; h: number }, withCrop: boolean): Geo {
   const t = node.getAbsoluteTransform();
   // Прямоугольник узла в его осях: у группы готового принта начало не в нуле.
   const { x: x0, y: y0, width: w, height: h } = localRect(node);
@@ -78,28 +83,37 @@ function geometry(node: Konva.Node, size: { w: number; h: number }): Geo {
   const rotate = clamp(turn(top, 0, -STEM));
   const remove = clamp(turn(t.point({ x: x0 + w, y: y0 }), OUT, -OUT));
   const duplicate = clamp(turn(t.point({ x: x0, y: y0 }), -OUT, -OUT));
-  // Подпись не должна закрывать соседний принт: если снизу она на него ложится, ставим её над кнопками сверху.
-  const lx = Math.min(size.w - 40, Math.max(40, box.x + box.width / 2));
+  const crop = clamp(turn(t.point({ x: x0, y: y0 + h }), -OUT, OUT));
+  // Подпись не закрывает соседний принт и не уходит под кнопки слоя: у края холста кнопки прижимаются к нему,
+  // и подпись «под принтом» оказалась бы под ними.
+  const cx = box.x + box.width / 2;
   const above = Math.min(box.y, rotate.y - BTN / 2, remove.y - BTN / 2, duplicate.y - BTN / 2) - 12;
   const others = (node.getStage()?.find(`.${DESIGN_NODE}`) ?? []).filter((n) => n !== node && n.isVisible() && !(node.getType() === 'Group' && (node as Konva.Container).isAncestorOf(n)))
     .map((n) => n.getClientRect({ skipShadow: true, skipStroke: true }));
-  const hits = (y: number) => others.some((r) =>
-    r.x < lx + LABEL_HALF.w && r.x + r.width > lx - LABEL_HALF.w && r.y < y + LABEL_HALF.h && r.y + r.height > y - LABEL_HALF.h);
-  const ly = hits(below) && above >= 14 && !hits(above) ? above : Math.min(size.h - 14, below);
+  const hits = (p: Pt) => others.some((r) =>
+    r.x < p.x + LABEL_HALF.w && r.x + r.width > p.x - LABEL_HALF.w && r.y < p.y + LABEL_HALF.h && r.y + r.height > p.y - LABEL_HALF.h);
+  const buttons = withCrop ? [rotate, resize, remove, duplicate, crop] : [rotate, resize, remove, duplicate];
+  const free = (p: Pt) => p.y >= 14 && p.y <= size.h - 14 && p.x >= LABEL_HALF.w && p.x <= size.w - LABEL_HALF.w
+    && !buttons.some((b) => Math.abs(b.x - p.x) < LABEL_HALF.w + BTN / 2 && Math.abs(b.y - p.y) < LABEL_HALF.h + BTN / 2);
+  const lx = Math.min(size.w - LABEL_HALF.w, Math.max(LABEL_HALF.w, cx));
+  const low = Math.min(size.h - 14, below);
+  const shift = LABEL_HALF.w + BTN;
+  const spots: Pt[] = [{ x: lx, y: below }, { x: lx, y: above }, { x: lx, y: low }, { x: lx - shift, y: low }, { x: lx + shift, y: low }, { x: lx, y: Math.max(14, above) }];
+  const label = spots.find((p) => free(p) && !hits(p)) ?? spots.find(free) ?? { x: lx, y: low };
   return {
     top,
-    label: { x: lx, y: ly },
+    label,
     rotate,
     resize,
     remove,
     duplicate,
-    crop: clamp(turn(t.point({ x: x0, y: y0 + h }), -OUT, OUT)),
+    crop,
   };
 }
 
 const same = (a: Geo | null, b: Geo | null) => JSON.stringify(a) === JSON.stringify(b);
 
-export function SelectionControls({ stage, layer, area, size, minPx, accent, caption, onCommit, onRemove, onDuplicate, onCrop, group, onCommitGroup }: Props) {
+export function SelectionControls({ stage, layer, area, size, minPx, accent, caption, captionWarn, extent, onCommit, onRemove, onDuplicate, onCrop, group, onCommitGroup }: Props) {
   const targetId = group ? `${GROUP_ID}${group}` : layer?.id;
   const [geo, setGeo] = useState<Geo | null>(null);
   const [, bump] = useReducer((n: number) => n + 1, 0);
@@ -112,7 +126,7 @@ export function SelectionControls({ stage, layer, area, size, minPx, accent, cap
   useLayoutEffect(() => {
     // Узел ищем заново: новый слой мог появиться на холсте уже после рендера этого компонента.
     const n = targetId && stage ? stage.findOne(`#${targetId}`) : undefined;
-    const next = n && n.isVisible() ? geometry(n, size) : null;
+    const next = n && n.isVisible() ? geometry(n, size, !!onCrop) : null;
     if (!same(next, geo)) setGeo(next);
     // Слой выбран, а узла ещё нет — проверим снова чуть позже.
     if (targetId && !n) {
@@ -156,7 +170,7 @@ export function SelectionControls({ stage, layer, area, size, minPx, accent, cap
     } else {
       const k = Math.hypot(p.x - g.center.x, p.y - g.center.y) / g.dist0;
       // Не меньше minPx на экране по обеим сторонам.
-      const s = Math.max(k, minScale(node, minPx));
+      const s = fitScale(node, Math.max(k, minScale(node, minPx)), g.center, extent);
       node.scale({ x: s, y: s });
     }
     keepCenter(node, g.center);
@@ -188,7 +202,7 @@ export function SelectionControls({ stage, layer, area, size, minPx, accent, cap
       <svg className={c.stem} width={size.w} height={size.h} aria-hidden>
         <line x1={geo.top.x} y1={geo.top.y} x2={geo.rotate.x} y2={geo.rotate.y} stroke={accent} />
       </svg>
-      {caption && <div className={c.caption} style={at(geo.label)}>{caption}</div>}
+      {caption && <div className={captionWarn ? `${c.caption} ${c.captionWarn}` : c.caption} style={at(geo.label)}>{caption}</div>}
       <button type="button" className={c.btn} style={at(geo.rotate)} aria-label="Повернуть" title="Повернуть" {...handlers('rotate')}>
         <svg viewBox="0 0 24 24" aria-hidden><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
       </button>

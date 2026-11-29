@@ -12,8 +12,18 @@
 }
 .caption {
   position: absolute; transform: translate(-50%, -50%); padding: 3px 8px; border-radius: 999px; white-space: nowrap;
-  background: #111; color: var(--lime); font-size: 11px; font-weight: 700; pointer-events: none; box-shadow: 0 1px 4px rgb(0 0 0 / .3);
+  background: #111; color: var(--lime); font-size: 11px; font-weight: 700; pointer-events: none; box-shadow: var(--shadow-chip);
 }
+.captionWarn { background: var(--color-error); color: var(--color-white); }
+/* Причина, по которой принт не уйдёт в печать (больше листа 40 × 45 см): над холстом, не под кнопками слоя. */
+.limitNote {
+  position: absolute; top: 8px; left: 50%; z-index: 3; transform: translateX(-50%); width: max-content; max-width: calc(100% - 16px);
+  margin: 0; padding: 6px 12px; border-radius: var(--radius-control); background: var(--color-error); color: var(--color-white);
+  font-size: var(--text-caption, 12px); font-weight: 600; line-height: 1.35; text-align: center; text-wrap: balance; pointer-events: none;
+  box-shadow: var(--shadow-chip); animation: fade var(--t-fast) var(--ease-out) backwards;
+}
+/* Компьютер: сверху холста — кнопка «Фото вживую», строку ставим вниз. */
+@media (min-width: 901px) { .limitNote { top: auto; bottom: 8px; } }
 .btn:active, .btnAccent:active { cursor: grabbing; }
 .btnAccent { background: var(--lime); cursor: nwse-resize; }
 .btnAccent:active { cursor: nwse-resize; }
@@ -83,5 +93,5 @@
 .emptyIcon { transition: scale var(--t-base) var(--ease-out); }
 .emptyZone:hover .emptyIcon { scale: 1.1; }
 @media (prefers-reduced-motion: reduce) {
-  .btn, .btnAccent, .btnDanger, .stem, .caption, .emptyRoot, .zoneBadge { animation: none; }
+  .btn, .btnAccent, .btnDanger, .stem, .caption, .emptyRoot, .zoneBadge, .limitNote { animation: none; }
 }

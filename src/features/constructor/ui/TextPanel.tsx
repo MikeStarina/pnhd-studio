@@ -101,7 +101,7 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
   return (
     <>
       {/* Телефон: переключатель групп. Чипы всегда в разметке, на десктопе их прячет CSS. */}
-      <div className={d.tabs} role="tablist" aria-label="Настройки текста">
+      <div className={d.tabs} role="tablist" aria-label="Настройки текста" data-keep>
         {GROUPS.map(([g, title]) => (
           <button
             key={g} type="button" role="tab" aria-selected={group === g}

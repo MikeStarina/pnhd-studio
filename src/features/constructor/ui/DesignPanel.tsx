@@ -144,8 +144,8 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
       {fileError && <p className={s.err}>{fileError}</p>}
 
       {group && (
-        <div className={d.body} key={group}>
-          <div className={d.editHead}>
+        <div className={d.body} key={group} data-body>
+          <div className={d.editHead} data-keep>
             <span className={d.chip}>
               <span className={d.chipIcon}><Icon name="brush" size={18} /></span>
               Готовый принт
@@ -205,9 +205,9 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
       )}
 
       {selected && (
-        <div className={d.body} key={selected.id}>
+        <div className={d.body} key={selected.id} data-body>
           {/* Режим редактирования: шапка закреплена, «Готово» всегда под рукой и возвращает обычный вид панели. */}
-          <div className={d.editHead}>
+          <div className={d.editHead} data-keep>
             <span className={d.chip}>
               <span className={d.chipIcon}><Icon name={selected.kind === 'text' ? 'text' : 'image'} size={18} /></span>
               {kindLabel}

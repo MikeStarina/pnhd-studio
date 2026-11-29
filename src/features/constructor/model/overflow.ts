@@ -1,7 +1,8 @@
 import { sidesFor } from '../config/print-areas';
-import { layerZoneRect } from './bounds';
+import { layerSizeCm, layerZoneRect } from './bounds';
+import { fitsPrintLimit } from './pricing';
 import { cornersInOutline } from './outline';
-import type { DesignLayer, Garment } from './types';
+import type { DesignLayer, Garment, Side } from './types';
 
 /** Допуск на выход за край зоны — доля её размера: микро-сдвиги и округление не считаются нарушением. */
 export const OVERFLOW_TOLERANCE = 0.005;
@@ -32,5 +33,25 @@ export function overflowingLayers(state: { garments: Garment[]; garmentId: strin
   const garment = state.garments.find((g) => g.id === state.garmentId);
   if (!garment) return [];
   const sides = sidesFor(garment);
-  return state.layers.filter((l) => !l.hidden && !(l.kind === 'image' && l.placeholder) && sides.includes(l.side) && layerOverflows(garment, l));
+  return sides.flatMap((side) => printedLayers(state.layers, side)).filter((l) => layerOverflows(garment, l));
+}
+
+/** Слои, которые уходят в печать: видимые, без пустых мест под фото из готового принта. */
+export const printedLayers = (layers: DesignLayer[], side: Side) =>
+  layers.filter((l) => l.side === side && !l.hidden && !(l.kind === 'image' && l.placeholder));
+
+/**
+ * Габарит всего принта стороны, см, вместе с частью за краем зоны: тем же габаритом ручка масштаба ограничивает принт на холсте.
+ * Зависит от загруженных шрифтов (`fontTick`), если речь о тексте.
+ */
+export const sidePrintSize = (garment: Garment, layers: DesignLayer[], side: Side) => layerSizeCm(garment, printedLayers(layers, side));
+
+/** Стороны модели, где принт вместе больше самого крупного листа печати. */
+export function oversizedSides(state: { garments: Garment[]; garmentId: string | null; layers: DesignLayer[] }): Side[] {
+  const garment = state.garments.find((g) => g.id === state.garmentId);
+  if (!garment) return [];
+  return sidesFor(garment).filter((side) => {
+    const b = sidePrintSize(garment, state.layers, side);
+    return b && !fitsPrintLimit(b.wCm, b.hCm);
+  });
 }

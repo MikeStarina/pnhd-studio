@@ -36,6 +36,11 @@ ENV ORDER_STORE_DIR=/app/data/orders
 ARG GIT_SHA=
 ENV GIT_SHA=$GIT_SHA
 
+# Шрифт с кириллицей: подписи на картинке макетов для сделки (orders/_lib/mockup-sheet.ts). В slim-образе шрифтов нет.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core \
+  && rm -rf /var/lib/apt/lists/*
+
 # Папка создаётся с владельцем nextjs: пустой именованный том при первом запуске берёт её права.
 RUN groupadd --system --gid 1001 nodejs \
   && useradd --system --uid 1001 --gid nodejs nextjs \

@@ -309,13 +309,29 @@
   .center {
     height: 46dvh; gap: 6px; padding: 6px 8px 4px;
     transition: height var(--t-base) var(--ease-out);
+    /* Свои слои холста (плашки, подписи) не поднимаются над листом, который тянут вверх поверх холста. */
+    isolation: isolate;
   }
+  /* Лист едет пружиной (useSheet): высота холста меняется сразу, иначе новое место листа измерилось бы посреди перехода. */
+  .app[data-sheet-moving] .center { transition: none; }
   /* Редактирование слоя: высота холста та же (иначе холст меняет размер под пальцем, пока тащишь принт) —
      вместо этого изделие приближается к принту (DesignStage, focus). */
   /* Размеры: принт уже готов, изделие — для сверки; степперам нужно место. */
   .app[data-tab='order'] .center { height: 38dvh; }
   /* Развёрнутый лист: холст ниже, панели больше места. */
   .app[data-sheet='full'] .center { height: 28dvh; }
+  /* Свёрнутый лист (редактирование принта): от панели остаются шапка с «Готово» и группы настроек текста,
+     холст занимает всё остальное. */
+  .app[data-sheet='min'] { grid-template-rows: minmax(0, 1fr) auto auto auto; }
+  .app[data-sheet='min'] .center { height: auto; min-height: 0; }
+  /* Верхний отступ равен --pad: шапка редактора уходит вверх на него отрицательным полем и не обрезается. */
+  .app[data-sheet='min'] [data-section='design'] { overflow: hidden; padding-top: var(--pad); padding-bottom: 8px; }
+  .app[data-sheet='min'] [data-section='design'] > :not([data-body]),
+  .app[data-sheet='min'] [data-section='design'] [data-body] > :not([data-keep]) { display: none; }
+  /* Спрятанный лист: остаётся только ручка с подписью «Настройки принта» над итогом. */
+  .app[data-sheet='hidden'] { grid-template-rows: minmax(0, 1fr) auto 0 auto; }
+  .app[data-sheet='hidden'] .center { height: auto; min-height: 0; }
+  .app[data-sheet='hidden'] :is(.left, .section) { display: none; }
   /* Набор текста: только изделие над клавиатурой, без панели цвета. */
   .center { overflow: hidden; }
   .app[data-kb] .center { height: calc(var(--vvh, 100dvh) * .45); transition: none; }
@@ -326,14 +342,27 @@
   /* Область нажатия стороны — 44 px при плашке 32 px */
   .tab::after, .tabActive::after { content: ''; position: absolute; inset: -6px 0; }
 
-  /* Ручка листа */
+  /* Ручка листа: вся полоса во всю ширину тянется пальцем (useSheet); лист и ручка сдвигаются вместе — --sheet-dy. */
   .grip {
-    grid-area: grip; display: block; position: relative; height: 22px; padding: 0; border: 0; cursor: pointer;
-    background: #fff; border-top: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0; touch-action: none; z-index: 2;
+    grid-area: grip; display: block; position: relative; height: 28px; padding: 0; border: 0; cursor: grab;
+    background: #fff; border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-sheet);
+    touch-action: none; user-select: none; -webkit-user-select: none; z-index: 2;
   }
-  .grip::before { content: ''; position: absolute; left: 50%; top: 8px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--line); }
-  /* область нажатия шире видимой полоски: вниз, на отступ панели */
-  .grip::after { content: ''; position: absolute; inset: -6px 25% -16px; }
+  .grip::before {
+    content: ''; position: absolute; left: 50%; top: 10px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px;
+    background: var(--muted);
+  }
+  .gripLabel { display: none; }
+  .app[data-sheet='hidden'] .grip { height: auto; padding: 20px 12px 8px; }
+  .app[data-sheet='hidden'] .gripLabel {
+    display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--ink); font-size: var(--fs-sm); font-weight: 700;
+  }
+  .grip, .left, .section { translate: 0 var(--sheet-dy, 0px); }
+  /* Лист, поднятый пальцем выше своего места, ложится поверх холста; опущенный — уходит под итог. */
+  .left, .section { position: relative; z-index: 2; }
+  /* Шапку редактора тянут как ручку: вертикальный свайп по ней — жест листа, а не прокрутка панели
+     (иначе браузер забирает его под прокрутку и обрывает жест). */
+  .section[data-section='design'] [data-keep] { touch-action: none; }
 
   .panel { border: 0; border-radius: 0; }
   .right { display: contents; }

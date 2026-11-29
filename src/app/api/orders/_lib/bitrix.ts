@@ -1,5 +1,6 @@
 import { orderSource } from './ledger';
-import { orderText, type Order } from './parse';
+import { mockupSheet } from './mockup-sheet';
+import { orderSections, type Order, type OrderFile } from './parse';
 
 /** COMMENTS сделки — HTML: текст клиента экранируем, переносы строк ставим сами. */
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -24,7 +25,9 @@ const CRM = {
 
 /**
  * Заявка в Битрикс24 через входящий вебхук (права: CRM).
- * Создаётся контакт и сделка; файлы прикладываются комментариями в ленту сделки — по одному на файл,
+ * Создаётся контакт и сделка; файлы прикладываются в ленту сделки тремя комментариями: файлы клиента,
+ * одна картинка со всеми макетами на изделии, PDF печати с PDF заказа. JSON макета и PNG печати менеджерам
+ * не нужны и в сделку не идут. Если Битрикс не принял комментарий целиком, его файлы уходят по одному,
  * чтобы один большой файл не уронил остальные.
  *
  * @param webhook  адрес вебхука вида https://<портал>.bitrix24.ru/rest/<id>/<ключ>/
@@ -78,7 +81,9 @@ export async function sendToBitrix(o: Order, webhook: string): Promise<string[]>
       OPENED: 'Y',
       OPPORTUNITY: o.total,
       CURRENCY_ID: 'RUB',
-      COMMENTS: escapeHtml(orderText(o)).replace(/\n/g, '<br>'),
+      COMMENTS: orderSections(o)
+        .map((x) => [x.title && `<b>${escapeHtml(x.title)}</b>`, ...x.lines.map(escapeHtml)].filter(Boolean).join('<br>'))
+        .join('<br><br>'),
       [CRM.orderNumber]: o.number,
       [CRM.project.field]: CRM.project.studio,
       [CRM.page.field]: orderSource(o.page) === 'cart' ? CRM.page.cart : CRM.page.constructor,
@@ -93,16 +98,26 @@ export async function sendToBitrix(o: Order, webhook: string): Promise<string[]>
     params: { REGISTER_SONET_EVENT: 'Y' },
   });
 
+  const comment = async (text: string, files: OrderFile[]) => {
+    const encoded = await Promise.all(files.map(async (f) => [f.name, Buffer.from(await f.file.arrayBuffer()).toString('base64')]));
+    await call('crm.timeline.comment.add', { fields: { ENTITY_ID: dealId, ENTITY_TYPE: 'deal', COMMENT: text, FILES: encoded } });
+  };
   const failed: string[] = [];
-  for (const f of o.files) {
-    try {
-      const base64 = Buffer.from(await f.file.arrayBuffer()).toString('base64');
-      await call('crm.timeline.comment.add', {
-        fields: { ENTITY_ID: dealId, ENTITY_TYPE: 'deal', COMMENT: f.title, FILES: [[f.name, base64]] },
-      });
-    } catch (e) {
-      console.error('[order]', o.number, e);
-      failed.push(f.name);
+  for (const g of await fileGroups(o)) {
+    const batches = bySize(g.files);
+    for (const [i, batch] of batches.entries()) {
+      const title = batches.length > 1 ? `${g.title} (${i + 1} из ${batches.length})` : g.title;
+      try {
+        await comment([title, ...g.notes].join('\n'), batch);
+      } catch (e) {
+        console.error('[order]', o.number, title, e);
+        for (const f of g.fallback ?? batch) {
+          await comment(`${g.title}: ${f.name}`, [f]).catch((err) => {
+            console.error('[order]', o.number, err);
+            failed.push(f.name);
+          });
+        }
+      }
     }
   }
   if (failed.length) {
@@ -114,4 +129,53 @@ export async function sendToBitrix(o: Order, webhook: string): Promise<string[]>
     }).catch(() => undefined);
   }
   return failed;
+}
+
+/**
+ * Предел файлов в одном комментарии. Запрос несёт файлы в base64 и целиком собирается в памяти сервера:
+ * без предела 10 файлов клиента по 50 МБ дали бы запрос больше гигабайта.
+ */
+const BATCH_BYTES = 30 * 1024 * 1024;
+
+/** Файлы пачками до BATCH_BYTES по порядку; файл крупнее предела идёт отдельной пачкой. */
+const bySize = (files: OrderFile[]) => files.reduce<OrderFile[][]>((batches, f) => {
+  const last = batches.at(-1);
+  const size = last?.reduce((n, x) => n + x.file.size, 0) ?? 0;
+  return last && size + f.file.size <= BATCH_BYTES ? [...batches.slice(0, -1), [...last, f]] : [...batches, [f]];
+}, []);
+
+const SIDE_ORDER = ['front', 'back', 'pocket', 'sleeve_left', 'sleeve_right'];
+
+const byKind = (o: Order, ...kinds: OrderFile['kind'][]) => o.files.filter((f) => kinds.includes(f.kind));
+
+/**
+ * Комментарии с файлами: подзаголовок, пояснения и файлы; fallback — что слать по одному, если Битрикс
+ * не принял комментарий (без него — файлы самого комментария). Картинка макетов собирается здесь;
+ * не собралась — превью идут как есть.
+ */
+async function fileGroups(o: Order): Promise<Array<{ title: string; notes: string[]; files: OrderFile[]; fallback?: OrderFile[] }>> {
+  const previews = byKind(o, 'preview');
+  const sheet = previews.length
+    ? await mockupSheet(o.number, o.garment.name, previews).catch((e) => {
+      console.error('[order]', o.number, 'mockup sheet:', e);
+      return null;
+    })
+    : null;
+  const print = [
+    ...byKind(o, 'print_pdf').sort((a, b) => SIDE_ORDER.indexOf(a.side ?? '') - SIDE_ORDER.indexOf(b.side ?? '')),
+    ...byKind(o, 'order_pdf'),
+  ];
+  return [
+    { title: 'Файлы клиента', notes: [], files: byKind(o, 'client') },
+    sheet
+      ? { title: 'Макет на изделии', notes: [], files: [{ title: 'Макет на изделии', name: sheet.name, file: sheet, kind: 'preview' }], fallback: previews }
+      : { title: 'Макет на изделии', notes: [], files: previews },
+    {
+      title: 'Файлы печати PDF в размер',
+      notes: print.filter((f) => f.title.startsWith('Файл печати DTF')).map((f) => `${f.name} — DTF, текст в кривых`),
+      files: print,
+    },
+    // Заявки, сохранённые до разметки файлов по видам: каждый файл — своим комментарием, как раньше.
+    ...byKind(o, 'other').map((f) => ({ title: f.title, notes: [], files: [f] })),
+  ];
 }

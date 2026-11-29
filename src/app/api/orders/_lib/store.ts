@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, rm, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ORDER_NUMBER } from './number';
-import type { Order, OrderFile } from './parse';
+import type { FileKind, Order, OrderFile } from './parse';
 
 /**
  * Хранилище заявок на диске: заявка сначала сохраняется, потом отправляется в канал.
@@ -18,7 +18,11 @@ const DIR = path.resolve(process.env.ORDER_STORE_DIR || 'data/orders');
 /** Сколько хранить записи о доставленных заявках и заявки, принятые без каналов. */
 const KEEP_DELIVERED_DAYS = 30;
 
-export interface StoredFile { title: string; name: string; type: string }
+export interface StoredFile {
+  title: string; name: string; type: string;
+  /** Нет у заявок, сохранённых до этого поля. */
+  kind?: FileKind; color?: string; side?: OrderFile['side'];
+}
 
 export interface StoredOrder {
   number: string;
@@ -61,7 +65,7 @@ export async function saveOrder(o: Order): Promise<void> {
   const { files, ...order } = o;
   await writeMeta({
     number: o.number, fingerprint: o.fingerprint, status: 'pending', receivedAt: new Date().toISOString(), attempts: 0,
-    total: o.total, order, files: files.map((f) => ({ title: f.title, name: f.name, type: f.file.type })),
+    total: o.total, order, files: files.map((f) => ({ title: f.title, name: f.name, type: f.file.type, kind: f.kind, color: f.color, side: f.side })),
   });
 }
 
@@ -105,7 +109,8 @@ export async function loadOrder(m: StoredOrder): Promise<Order | null> {
   for (const f of m.files) {
     try {
       const buf = await readFile(path.join(dirOf(m.number), 'files', f.name));
-      files.push({ title: f.title, name: f.name, file: new File([buf], f.name, { type: f.type }) });
+      const { type, ...rest } = f;
+      files.push({ ...rest, kind: f.kind ?? 'other', file: new File([buf], f.name, { type }) });
     } catch {
       // Файл пропал с диска — заявка уйдёт без него, менеджер запросит макет у клиента.
     }

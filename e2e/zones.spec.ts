@@ -11,16 +11,16 @@ const layerBox = (page: Page) =>
     return { cx: r.x + r.width / 2, top: r.y, w: r.width, h: r.height };
   });
 
-/** Размер принта из подписи под рамкой: «9 × 9 см · A6». */
-const caption = (page: Page) => page.getByText(/^\d+(,\d)?\s×\s\d+(,\d)?\sсм\s·\s/).first();
+/** Размер принта из подписи под рамкой: «9 × 9 см». */
+const caption = (page: Page) => page.getByText(/^\d+(,\d)?\s×\s\d+(,\d)?\sсм$/).first();
 
-test('зона футболки — прямоугольник по центру до нижнего шва', async ({ page }) => {
+test('зона переда и спины больше листа печати — плашка зоны называет предел принта', async ({ page }) => {
   test.skip(test.info().project.name.startsWith('mobile'), 'проверка раскладки — десктоп');
   await openConstructor(page);
-  // REGULAR: от горловины до нижнего шва на мокапе, с запасом от боковых швов.
-  await expect(page.getByText('38 × 80 см', { exact: true })).toBeVisible();
+  // REGULAR: зона до нижнего шва (38 × 80 см) больше листа 40 × 45 — плашка говорит о пределе, а не о зоне.
+  await expect(page.getByText(/^Принт до 40\s×\s45\sсм$/)).toBeVisible();
   await page.getByRole('button', { name: 'Спина', exact: true }).click();
-  await expect(page.getByText('38 × 82 см', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Принт до 40\s×\s45\sсм$/)).toBeVisible();
 });
 
 test('новая картинка встаёт на грудь и не считается вышедшей за зону', async ({ page }) => {
@@ -41,7 +41,7 @@ test('«На сердце» и «По центру груди» ставят п�
 
   await page.getByRole('button', { name: 'На сердце' }).click();
   // Принт на сердце — не шире 9 см, с тем же отступом сверху, правее центра на 10 см от оси.
-  await expect(page.getByText(/^9\s×\s9\sсм\s·\s/)).toBeVisible();
+  await expect(page.getByText(/^9\s×\s9\sсм$/)).toBeVisible();
   const heart = await layerBox(page);
   expect(Math.abs(heart.top - chest.top)).toBeLessThan(1.5);
   expect((heart.cx - chest.cx) / heart.w).toBeGreaterThan(1.05);

@@ -9,6 +9,17 @@ export type SideBounds = Partial<Record<Side, { wCm: number; hCm: number } | nul
 /** Запас на округление: принт 20,3 см считается влезающим в формат 20 см. */
 const FIT_TOLERANCE_CM = 0.5;
 
+/** Самый крупный принт, который печатает производство (лист A3+), см: принт можно повернуть. */
+export const MAX_PRINT_CM = { short: 40, long: 45 };
+
+/**
+ * Влезает ли принт стороны в самый крупный лист печати. Запас на округление — тот же, что у форматов; жесты на холсте
+ * передают 0: замер по холсту и по слоям расходится на доли миллиметра, и запас их покрывает.
+ */
+export function fitsPrintLimit(wCm: number, hCm: number, tolerance = FIT_TOLERANCE_CM): boolean {
+  return Math.min(wCm, hCm) - tolerance <= MAX_PRINT_CM.short && Math.max(wCm, hCm) - tolerance <= MAX_PRINT_CM.long;
+}
+
 /**
  * Самый маленький формат, в который помещается принт (можно повернуть).
  * Если не помещается ни в один — самый крупный с пометкой oversize: цену подтверждает менеджер.

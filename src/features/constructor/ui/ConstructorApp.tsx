@@ -11,9 +11,9 @@ import { isLight } from '../canvas/tint';
 import { designBounds } from '../model/bounds';
 import { clearDraft, hasContent, loadDraft, restoreImages, saveDraft, type Draft, type DraftState, type SaveResult } from '../model/draft';
 import { ensureFont, onFontLoaded } from '../model/fonts';
-import { calcPrice, priceVariants } from '../model/pricing';
+import { calcPrice, MAX_PRINT_CM, priceVariants } from '../model/pricing';
 import { validateFile, ACCEPT_ATTR, convertHeic, isHeic, MIN_DPI } from '../model/quality';
-import { overflowingLayers } from '../model/overflow';
+import { overflowingLayers, oversizedSides } from '../model/overflow';
 import { sideHasLayers, visibleLayers } from '../model/visibility';
 import { canRedo, canUndo, selectGarment, selectVariant, useConstructor, variantQty } from '../model/store';
 import { PHOTO_SHAPE } from '../config/photo-shapes';
@@ -29,6 +29,7 @@ import type { CartDesign } from '../cart/types';
 import { captureDesign } from '../export/captureDesign';
 import { MAX_USER_ZOOM, ZOOM_STEP } from '../canvas/zoom';
 import { GarmentPicker } from './GarmentPicker';
+import { useSheet } from './useSheet';
 import { Icon } from './icons';
 import { CropEditor } from './CropEditor';
 import { DesignPanel } from './DesignPanel';
@@ -68,8 +69,6 @@ const SumRow = ({ title, meta, onClick }: { title: string; meta: string; onClick
 
 /** Шаги на телефоне: изделие → принт → размеры; четвёртый шаг — корзина — открывает кнопка в итоге. */
 type Tab = 'garment' | 'design' | 'order';
-/** Сдвиг пальца (px), с которого жест по ручке листа — это свайп, а не нажатие. */
-const GRIP_SWIPE = 24;
 /** Сколько ждать после ухода фокуса из поля, пока экранная клавиатура закроется (мс). */
 const KEYBOARD_CLOSE_MS = 400;
 
@@ -108,9 +107,6 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
   const photosBtn = useRef<HTMLButtonElement>(null);
   /** Слой-картинка, который сейчас кадрируют. */
   const [cropId, setCropId] = useState<string | null>(null);
-  // Лист с настройками на телефоне: обычная высота или развёрнутый (холст при этом ниже).
-  const [sheetFull, setSheetFull] = useState(false);
-  const gripY = useRef<number | null>(null);
   const undoable = useConstructor(canUndo);
   const redoable = useConstructor(canRedo);
   const sides = sidesFor(garment);
@@ -141,8 +137,6 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
   useEffect(() => {
     if (st.selectedLayerId || st.selectedGroup) setTab('design');
   }, [st.selectedLayerId, st.selectedGroup]);
-  // Развёрнутый лист — только пока нужен: при смене шага возвращаем обычную высоту.
-  useEffect(() => setSheetFull(false), [tab]);
 
   // Телефон: каждая вкладка прокручивается сама — при смене вкладки или слоя показываем её с начала.
   const appRef = useRef<HTMLDivElement>(null);
@@ -441,6 +435,21 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
 
   const addText = () => { st.addText(isLight(hex) ? '#111111' : '#ffffff'); track('text_add'); };
   const selected = st.layers.find((l) => l.id === st.selectedLayerId);
+  const editing = !!selected || !!st.selectedGroup;
+  // Лист настроек на телефоне (см. useSheet); ручка — точка отсчёта, где лист виден.
+  const gripRef = useRef<HTMLButtonElement>(null);
+  const { sheet, go: goSheet, handle: sheetHandle, head: sheetHead } = useSheet(appRef, gripRef, editing);
+  // Развёрнутый лист — только пока нужен: при смене шага возвращаем обычную высоту;
+  // свёрнутый — только для редактирования: принт отпустили — лист возвращается.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (sheet !== 'normal') goSheet('normal'); }, [tab]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!editing && (sheet === 'min' || sheet === 'hidden')) goSheet('normal'); }, [editing]);
+  /** Шапку редактора тоже можно тянуть, как ручку, — кроме кнопок и полей в ней. */
+  const fromHead = (e: React.PointerEvent) => {
+    const t = e.target as HTMLElement;
+    return !!t.closest('[data-keep]') && !t.closest('button, input, textarea, select, a, [role="tab"]');
+  };
   const cropTarget = st.layers.find((l) => l.id === cropId);
   const cropLayer = cropTarget?.kind === 'image' ? cropTarget : undefined;
   const cropShape = cropLayer?.mask?.kind === 'shape' ? PHOTO_SHAPE[cropLayer.mask.shape] : undefined;
@@ -475,7 +484,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
   }, [st.garmentId, st.variantId]);
   // fontTick: габарит текста зависит от загруженного шрифта.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const blocked = useMemo(() => overflowingLayers({ garments: st.garments, garmentId: st.garmentId, layers: st.layers }).length > 0, [st.garments, st.garmentId, st.layers, st.fontTick]);
+  const blocked = useMemo(() => {
+    const s = { garments: st.garments, garmentId: st.garmentId, layers: st.layers };
+    return overflowingLayers(s).length ? 'zone' as const : oversizedSides(s).length ? 'size' as const : false;
+  }, [st.garments, st.garmentId, st.layers, st.fontTick]);
   const guideActive: GuideStep = hasDesign ? 3 : picked ? 2 : 1;
   const leftRef = useRef<HTMLElement>(null);
   const designRef = useRef<HTMLElement>(null);
@@ -514,6 +526,14 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
       setHint('Часть принта за\u00a0границей зоны печати. Сдвинь или\u00a0уменьши\u00a0— или\u00a0нажми «Вписать в\u00a0зону».');
       return false;
     }
+    // Принт стороны больше самого крупного листа печати: ведём на эту сторону.
+    const big = oversizedSides({ garments: st.garments, garmentId: st.garmentId, layers: st.layers });
+    if (big.length) {
+      st.setSide(big[0]);
+      st.selectLayer(shown.find((l) => l.side === big[0])?.id ?? null);
+      setHint(`Принт должен помещаться в\u00a0${MAX_PRINT_CM.short}\u00a0×\u00a0${MAX_PRINT_CM.long}\u00a0см\u00a0— сдвинь элементы ближе или\u00a0уменьши.`);
+      return false;
+    }
     if (!price?.qty) { setTab('order'); finishTo('order'); return false; }
     return true;
   };
@@ -550,7 +570,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
   return (
     <div
       ref={appRef} className={s.app} data-tab={tab} data-editing={selected || st.selectedGroup ? '' : undefined} data-kb={kb ? '' : undefined}
-      data-sheet={sheetFull ? 'full' : undefined}
+      data-sheet={sheet === 'normal' ? undefined : sheet}
     >
       <StepGuide active={guideActive} done={(n) => (n === 1 ? picked || hasDesign : n === 2 && hasDesign)} onStep={showStep} />
 
@@ -642,22 +662,26 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
 
       {/* Ручка листа — только на телефоне: нажатие или свайп меняет высоту панели */}
       <button
-        type="button" className={s.grip} data-still="" aria-label={sheetFull ? 'Свернуть панель' : 'Развернуть панель'}
-        aria-expanded={sheetFull}
-        onPointerDown={(e) => { gripY.current = e.clientY; e.currentTarget.setPointerCapture?.(e.pointerId); }}
-        onPointerUp={(e) => {
-          const dy = gripY.current === null ? 0 : e.clientY - gripY.current;
-          gripY.current = null;
-          setSheetFull((v) => (dy <= -GRIP_SWIPE ? true : dy >= GRIP_SWIPE ? false : !v));
-        }}
-        onPointerCancel={() => { gripY.current = null; }}
+        ref={gripRef} type="button" className={s.grip} data-still="" aria-label={sheet === 'hidden' ? 'Настройки принта: развернуть' : sheet === 'full' ? 'Свернуть панель' : 'Развернуть панель'}
+        aria-expanded={sheet === 'normal' || sheet === 'full'}
+        {...sheetHandle}
         // Клавиатура и программный click: без жеста — просто переключить.
-        onClick={(e) => { if (e.detail === 0) setSheetFull((v) => !v); }}
-      />
+        onClick={(e) => { if (e.detail === 0) goSheet(sheet === 'normal' ? 'full' : 'normal'); }}
+      >
+        <span className={s.gripLabel}><Icon name="chevronUp" size={18} />Настройки принта</span>
+      </button>
 
       <aside className={`${s.panel} ${s.right}`} data-editing={selected || st.selectedGroup ? '' : undefined}>
         {/* Дизайн: содержимое зависит от выбранного слоя */}
-        <section ref={designRef} className={s.section} data-section="design">
+        <section
+          ref={designRef} className={s.section} data-section="design"
+          // Свёрнутый лист: нажатие на группу настроек текста разворачивает его обратно.
+          onClickCapture={(e) => { if (sheet === 'min' && (e.target as HTMLElement).closest('[role="tab"]')) goSheet('normal'); }}
+          onPointerDown={(e) => { if (fromHead(e)) sheetHead.onPointerDown(e); }}
+          onPointerMove={sheetHead.onPointerMove}
+          onPointerUp={sheetHead.onPointerUp}
+          onPointerCancel={sheetHead.onPointerCancel}
+        >
           {backRow}
           <DesignPanel
             stage={stageRef} fileError={fileError} onUpload={pickFile} onAddText={addText}
