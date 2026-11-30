@@ -70,7 +70,7 @@ const SiteFooter: React.FC<{ year: number }> = ({ year }) => {
         <div className={styles.inner}>
           <div className={styles.bar}>
             <Link href="/" className={styles.smallLogo} aria-label="Пинхэд Студия — на главную">
-              <img src="/brand/logo-ru-light.svg" alt="" width={1276} height={184} />
+              <img src="/brand/logo-ru-light.svg" alt="" width={1276} height={184} loading="lazy" />
             </Link>
             <nav className={styles.inlineNav} aria-label="Навигация в подвале">
               {navLinks}
@@ -127,7 +127,7 @@ const SiteFooter: React.FC<{ year: number }> = ({ year }) => {
         </div>
 
         <Link href="/" className={styles.logo} data-reveal aria-label="Пинхэд Студия — на главную">
-          <img src="/brand/logo-ru-light.svg" alt="" width={1276} height={184} />
+          <img src="/brand/logo-ru-light.svg" alt="" width={1276} height={184} loading="lazy" />
         </Link>
 
         {legalRow}

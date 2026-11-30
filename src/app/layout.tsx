@@ -77,7 +77,7 @@ export default function RootLayout({
             <SiteFooter year={new Date().getFullYear()} />
           </ChromeGate>
           {/* Roistat и коллтрекинг UIS ставят свои cookie: после отказа в уведомлении о cookie их не загружаем, как и Метрику */}
-          <Script id='roistat'>
+          <Script id="roistat" strategy="lazyOnload">
             {`var analyticsOff = false;
           try { analyticsOff = localStorage.getItem("${ANALYTICS_OFF_KEY}") === "1"; } catch (e) {}
           if (!analyticsOff) (function(w, d, s, h, id) {
@@ -111,12 +111,13 @@ export default function RootLayout({
           window.dataLayer = window.dataLayer || [];
           `}
           </Script>
-          <noscript>
-            <div>
-              <img src={`https://mc.yandex.ru/watch/${METRIKA_ID}`} style={{ position: 'absolute', left: '-9999px' }} alt="" />
-            </div>
-          </noscript>
-          <Script id="uiscom" strategy="afterInteractive">
+          {/* Картинка счётчика — строкой: img внутри noscript React предзагружает в head даже при включённом JS */}
+          <noscript
+            dangerouslySetInnerHTML={{
+              __html: `<div><img src="https://mc.yandex.ru/watch/${METRIKA_ID}" style="position:absolute;left:-9999px" alt="" /></div>`,
+            }}
+          />
+          <Script id="uiscom" strategy="lazyOnload">
             {`var analyticsOff = false;
           try { analyticsOff = localStorage.getItem("${ANALYTICS_OFF_KEY}") === "1"; } catch (e) {}
           if (!analyticsOff) {
