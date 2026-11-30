@@ -19,3 +19,14 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Текст под шагами в «Как собрать изделие»: шаги растут вниз, без отступа текст налезает на их подписи */
+.afterSteps {
+  margin-top: 56px;
+}
+
+@media (max-width: 599px) {
+  .afterSteps {
+    margin-top: 40px;
+  }
+}

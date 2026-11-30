@@ -4,9 +4,10 @@ import { Suspense } from 'react';
 import { ConstructorWithCart } from './ConstructorWithCart';
 import styles from './page.module.css';
 import { ogImageHref } from '@/components/site/links';
+import ConstructorText from './ConstructorText';
 
 export const metadata: Metadata = {
-  title: 'Конструктор одежды с принтом онлайн — Пинхэд Студия',
+  title: 'Конструктор одежды с принтом онлайн в СПб | Пинхэд Студия',
   description:
     'Нанеси свой принт онлайн: выбери футболку, худи, свитшот или шоппер, загрузи картинку или добавь текст, сразу увидишь цену и положи в корзину.',
   metadataBase: new URL('https://studio.pnhd.ru'),
@@ -26,6 +27,7 @@ export default function ConstructorPage() {
       <Suspense>
         <ConstructorWithCart />
       </Suspense>
+      <ConstructorText />
     </div>
   );
 }
