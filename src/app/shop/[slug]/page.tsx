@@ -124,8 +124,10 @@ const ProductPage: React.FC<TProps> = async ({ params }) => {
     image: Array.from(new Set(images.filter(Boolean))),
     sku: item.oneCCode || item._id,
     brand: { '@type': 'Brand', name: SITE_INFO.name },
+    ...(item.color && { color: colorName(item.color) }),
     offers: {
       '@type': 'Offer',
+      itemCondition: 'https://schema.org/NewCondition',
       price: item.price,
       priceCurrency: 'RUB',
       availability: inStock(item) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
