@@ -10,6 +10,8 @@ import SectionHead from '@/components/home/section-head/section-head';
 import MoreLink from '@/components/home/more-link/more-link';
 import PostCard from '@/components/pages-components/blog/post-card/post-card';
 import PostMeta from '@/components/pages-components/blog/post-meta/post-meta';
+import MarkupScript from '@/components/shared-components/markup-script/markup-script';
+import { parseContentDate } from '@/app/utils/sitemap-entries';
 import { constructorHref } from '@/components/site/links';
 import styles from './page.module.css';
 
@@ -46,8 +48,26 @@ const PostPage = async ({ params }: { params: { post: string } }) => {
 
   const others = posts.filter((item) => item.post_id !== post.post_id).sort((a, b) => b.post_id - a.post_id).slice(0, 2);
 
+  const url = `${SITE_INFO.domain}/blog/${post.slug}`;
+  const published = parseContentDate(post.createdAt);
+  const organization = { '@id': `${SITE_INFO.domain}/#organization` };
+  // Даты в API без часового пояса: берём только календарную дату
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: post.title,
+    ...(post.subtitle && { description: post.subtitle }),
+    ...(published && { datePublished: new Date(published.getTime() - published.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }),
+    image: resolveMediaUrl(post.cover),
+    url,
+    mainEntityOfPage: url,
+    author: post.author ? { '@type': 'Person', name: post.author } : organization,
+    publisher: organization,
+  };
+
   return (
     <div data-layout="wide" data-inner-page>
+      <MarkupScript jsonLd={jsonLd} />
       <Section tone="white" labelledBy="post-title">
         <div className={styles.crumbs}>
           <Breadcrumbs
