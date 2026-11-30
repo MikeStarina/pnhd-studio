@@ -236,3 +236,12 @@
     padding: 24px 20px;
   }
 }
+
+.lead {
+  max-width: 36em;
+  margin: 0;
+  font-size: var(--text-m);
+  line-height: 1.5;
+  color: var(--color-ink-64);
+  text-wrap: pretty;
+}

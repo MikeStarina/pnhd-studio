@@ -45,7 +45,7 @@
 
 .tab:focus-visible,
 .fabric:focus-visible,
-.pick:focus-visible,
+.dot:focus-visible,
 .more:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
@@ -237,7 +237,7 @@
   text-align: left;
 }
 
-/* Вся строка — одна кнопка выбора формата для клавиатуры; мышью строка выбирается целиком */
+/* Подпись формата — обычный текст ячейки */
 .pick {
   display: inline-flex;
   align-items: baseline;
@@ -252,21 +252,36 @@
   cursor: pointer;
 }
 
-.pick::before {
-  content: '';
+.panels > [hidden] {
+  display: none;
+}
+
+/* Кнопка выбора формата для клавиатуры — точка слева от подписи; мышью строка выбирается целиком */
+.dot {
+  order: -1;
   align-self: center;
+  box-sizing: border-box;
   width: 8px;
   height: 8px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
   background: currentColor;
+  color: inherit;
   opacity: 0;
   transform: scale(0.5);
+  cursor: pointer;
   transition:
     opacity var(--duration) var(--ease),
     transform var(--duration) var(--ease);
 }
 
-.row[data-active] .pick::before {
+.row[data-active] .dot {
+  opacity: 1;
+  transform: none;
+}
+
+.dot:focus-visible {
   opacity: 1;
   transform: none;
 }
