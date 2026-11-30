@@ -1,0 +1,21 @@
+# Пинхэд Студия
+
+> Студия печати на одежде в Санкт-Петербурге со своим производством: печать принтов, логотипов и надписей на футболках, худи, свитшотах, лонгсливах, шопперах и кепках, шелкография, вышивка, пошив. Заказ от 1 штуки, своё изделие или вещь клиента.
+
+Адрес: Санкт-Петербург, ул. Чапыгина, д. 1. Ежедневно, 10:00–20:00. Почта: studio@pnhd.ru.
+
+## Способы печати
+- [DTG](https://studio.pnhd.ru/methods/pryamaya-dtg-pechat): прямая печать по ткани, от 1 шт.
+- [DTF](https://studio.pnhd.ru/methods/dtf-pechat): печать на плёнку с переносом на ткань, от 1 шт.
+- [Термотрансфер](https://studio.pnhd.ru/methods/termotransfernaya-pechat): от 1 шт.
+- [Шелкография](https://studio.pnhd.ru/methods/shelkografiya): тиражи от 50 шт.
+- [Вышивка](https://studio.pnhd.ru/methods/vishivka): от 20 шт.
+- [Все методы и сравнение](https://studio.pnhd.ru/methods)
+
+## Заказ
+- [Каталог изделий](https://studio.pnhd.ru/shop)
+- [Онлайн-конструктор принта](https://studio.pnhd.ru/constructor)
+- [Как заказать](https://studio.pnhd.ru/howto)
+- [Размерная сетка](https://studio.pnhd.ru/size_chart)
+- [Контакты](https://studio.pnhd.ru/contacts)
+- [Договор оферты](https://studio.pnhd.ru/oferta)

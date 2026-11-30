@@ -3,12 +3,11 @@
 import React, { Component, ReactNode, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { siteContacts } from '../contacts';
+import { studioMapsHref } from '../links';
 import styles from './studio-map.module.css';
 
 // Карта (~700 КБ скриптов Яндекса) тянется только когда блок подходит к экрану; пока её нет или она не загрузилась, видна подложка с адресом
 const YandexMap = dynamic(() => import('./yandex-map'), { ssr: false });
-
-const mapLink = `https://yandex.ru/maps/?text=${encodeURIComponent(siteContacts.address)}`;
 
 /** Сбой карты (например, не загрузился чанк) не ломает страницу: остаётся подложка с адресом. */
 class MapBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -53,7 +52,7 @@ const StudioMap: React.FC = () => {
           <YandexMap />
         </MapBoundary>
       )}
-      <a href={mapLink} className={styles.link} target="_blank" rel="noopener noreferrer">
+      <a href={studioMapsHref} className={styles.link} target="_blank" rel="noopener noreferrer">
         Открыть в&nbsp;Картах
       </a>
     </div>
