@@ -84,7 +84,7 @@ const Page: React.FC<{ params: { slug: string } }> = ({ params }) => {
       </Section>
 
       {method.name === 'DTF' && <DtfCalculator />}
-      <PriceEstimate source="methods" />
+      <PriceEstimate source="methods" methodSlug={method.slug} />
       <Delivery />
       <SeoText html={methodSeoHtml(method)} />
 

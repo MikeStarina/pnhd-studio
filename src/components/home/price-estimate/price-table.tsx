@@ -6,7 +6,7 @@ import { Icon } from '@/features/constructor/ui/icons';
 import BrandMark from '../../site/brand-mark/brand-mark';
 import PriceStage, { type Fabric } from './price-stage';
 import CountUp from './count-up';
-import { priceMethods } from './prices';
+import { priceMethods, type PriceMethod } from './prices';
 import styles from './price-table.module.css';
 
 const rub = (value: number) => `${value.toLocaleString('ru-RU')} ₽`;
@@ -20,8 +20,9 @@ const fabrics: { id: Fabric; name: string }[] = [
 /** Формат, который показан на футболке, пока ничего не выбрано */
 const DEFAULT_FORMAT = 'А4';
 
-const PriceTable: React.FC = () => {
-  const [methodId, setMethodId] = useState(priceMethods[0].id);
+/** initialSlug — slug метода, на вкладке которого открыть блок; без него или с чужим slug — первая вкладка */
+const PriceTable: React.FC<{ initialSlug?: string }> = ({ initialSlug }) => {
+  const [methodId, setMethodId] = useState((priceMethods.find((item) => item.slug === initialSlug) ?? priceMethods[0]).id);
   const [fabric, setFabric] = useState<Fabric>('white');
   const [picked, setPicked] = useState(DEFAULT_FORMAT);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -31,8 +32,8 @@ const PriceTable: React.FC = () => {
     method.formats.find((format) => format.name === DEFAULT_FORMAT) ??
     method.formats[0];
   // У DTG две цены — на белой и на цветной ткани; у остальных методов цвет ткани на цену не влияет
-  const column = method.columns.length > 1 && fabric === 'colored' ? 1 : 0;
-  const priceOf = (prices: number[]) => prices[Math.min(column, prices.length - 1)];
+  const priceOf = (item: PriceMethod, prices: number[]) =>
+    prices[Math.min(item.columns.length > 1 && fabric === 'colored' ? 1 : 0, prices.length - 1)];
 
   const onTabKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
@@ -54,7 +55,7 @@ const PriceTable: React.FC = () => {
               role="tab"
               className={styles.tab}
               aria-selected={item.id === methodId}
-              aria-controls="price-tab-panel"
+              aria-controls={`price-tab-panel-${item.id}`}
               tabIndex={item.id === methodId ? 0 : -1}
               onClick={() => setMethodId(item.id)}
             >
@@ -95,66 +96,79 @@ const PriceTable: React.FC = () => {
               </span>
             </span>
             <span className={styles.figPrice}>
-              <CountUp value={priceOf(active.prices)} format={rub} />
+              <CountUp value={priceOf(method, active.prices)} format={rub} />
             </span>
           </figcaption>
         </figure>
 
-        <div key={method.id} id="price-tab-panel" className={styles.panel} role="tabpanel" aria-labelledby={`price-tab-${method.id}`}>
-          <table className={styles.table} onMouseLeave={() => setHovered(null)}>
-            <caption className={styles.caption}>Цены {method.name}: за&nbsp;один принт по&nbsp;формату</caption>
-            <thead>
-              <tr>
-                <th scope="col" className={styles.th}>Формат</th>
-                <th scope="col" className={`${styles.th} ${styles.price}`}>
-                  {method.columns.length > 1 ? `На\u00a0${fabric === 'white' ? 'белой' : 'цветной'} ткани` : 'Цена'}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {method.formats.map((format) => (
-                <tr
-                  key={format.name}
-                  className={styles.row}
-                  data-active={format.name === active.name || undefined}
-                  onMouseEnter={() => setHovered(format.name)}
-                  onClick={() => setPicked(format.name)}
-                >
-                  <th scope="row" className={styles.format}>
-                    <button
-                      type="button"
-                      className={styles.pick}
-                      aria-pressed={format.name === active.name}
-                      onFocus={() => setHovered(format.name)}
-                      onBlur={() => setHovered(null)}
+        <div className={styles.panels}>
+          {priceMethods.map((item) => (
+            <div
+              key={item.id}
+              id={`price-tab-panel-${item.id}`}
+              className={styles.panel}
+              role="tabpanel"
+              aria-labelledby={`price-tab-${item.id}`}
+              hidden={item.id !== method.id}
+            >
+              <table className={styles.table} onMouseLeave={() => setHovered(null)}>
+                <caption className={styles.caption}>Цены {item.name}: за&nbsp;один принт по&nbsp;формату</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" className={styles.th}>Формат</th>
+                    <th scope="col" className={`${styles.th} ${styles.price}`}>
+                      {item.columns.length > 1 ? `На\u00a0${fabric === 'white' ? 'белой' : 'цветной'} ткани` : 'Цена'}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {item.formats.map((format) => (
+                    <tr
+                      key={format.name}
+                      className={styles.row}
+                      data-active={(item.id === method.id && format.name === active.name) || undefined}
+                      onMouseEnter={() => setHovered(format.name)}
+                      onClick={() => setPicked(format.name)}
                     >
-                      {format.name}
-                      <span className={styles.size}>
-                        {format.name === 'Мини' ? 'до ' : ''}
-                        {cm(format.w)}×{cm(format.h)}&nbsp;см
-                      </span>
-                    </button>
-                  </th>
-                  <td className={styles.price}>{rub(priceOf(format.prices))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      <th scope="row" className={styles.format}>
+                        <span className={styles.pick}>
+                          {format.name}
+                          <span className={styles.size}>
+                            {format.name === 'Мини' ? 'до ' : ''}
+                            {cm(format.w)}×{cm(format.h)}&nbsp;см
+                          </span>
+                          <button
+                            type="button"
+                            className={styles.dot}
+                            aria-label={`Показать формат ${format.name} на футболке`}
+                            aria-pressed={item.id === method.id && format.name === active.name}
+                            onFocus={() => setHovered(format.name)}
+                            onBlur={() => setHovered(null)}
+                          />
+                        </span>
+                      </th>
+                      <td className={styles.price}>{rub(priceOf(item, format.prices))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
 
-          <div className={styles.foot}>
-            <p className={styles.note}>
-              Цена&nbsp;— за&nbsp;один принт на&nbsp;одной стороне вещи.{' '}
-              {method.note ?? 'Скидки на\u00a0тираж от\u00a010\u00a0штук\u00a0— у\u00a0менеджера'}
-            </p>
-            <div className={styles.links}>
-              <Link href={`/methods/${method.slug}`} className={styles.more}>
-                О&nbsp;методе&nbsp;<Icon name="arrowRight" size="1.25em" stroke={2} />
-              </Link>
-              <Link href="/constructor" className={`${styles.more} ${styles.build}`}>
-                Собрать в&nbsp;конструкторе&nbsp;<Icon name="arrowRight" size="1.25em" stroke={2} />
-              </Link>
+              <div className={styles.foot}>
+                <p className={styles.note}>
+                  Цена&nbsp;— за&nbsp;один принт на&nbsp;одной стороне вещи.{' '}
+                  {item.note ?? 'Скидки на\u00a0тираж от\u00a010\u00a0штук\u00a0— у\u00a0менеджера'}
+                </p>
+                <div className={styles.links}>
+                  <Link href={`/methods/${item.slug}`} className={styles.more}>
+                    О&nbsp;методе&nbsp;<Icon name="arrowRight" size="1.25em" stroke={2} />
+                  </Link>
+                  <Link href="/constructor" className={`${styles.more} ${styles.build}`}>
+                    Собрать в&nbsp;конструкторе&nbsp;<Icon name="arrowRight" size="1.25em" stroke={2} />
+                  </Link>
+                </div>
+              </div>
             </div>
-          </div>
+          ))}
         </div>
       </div>
     </div>

@@ -92,7 +92,7 @@ const Page: React.FC<{ params: Params }> = ({ params }) => {
         />
       </Section>
 
-      <PriceEstimate source="methods" />
+      <PriceEstimate source="methods" methodSlug={method.slug} />
       <Delivery />
       <SeoText html={seoBody(option)} />
 
