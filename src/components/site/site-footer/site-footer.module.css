@@ -386,3 +386,19 @@ a.contactS:hover {
     transform: translateY(calc(-1 * var(--footer-lift)));
   }
 }
+
+/* Телефон: строки ссылок подвала — не ниже --tap-target (--footer-row на телефоне равен ему), вид текста прежний */
+@media (max-width: 599px) {
+  .phoneS,
+  .contactS,
+  .legalLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-target);
+  }
+
+  .navList,
+  .contactList {
+    row-gap: 0;
+  }
+}

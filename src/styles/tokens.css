@@ -84,6 +84,8 @@
   --card-inset: 16px;
   --border-control: 1.5px;
   --control-height: 40px;
+  /* Минимальная область касания на телефоне (рекомендация Google/Apple ≥ 44 px): внешний вид не меняет, растёт только зона нажатия */
+  --tap-target: 44px;
   /* Главная кнопка формы во всю ширину: «Передать менеджеру» в «Цене», «Оформить заказ» в корзине и оформлении */
   --submit-height: 56px;
   /* Круглая кнопка-стрелка на плитках (каталог): крупнее обычного контрола, иконка 24 px */
@@ -341,6 +343,7 @@
 @media (max-width: 599px) {
   :root {
     --footer-compact-pad: 32px;
+    --footer-row: var(--tap-target);
     --footer-compact-gap: 24px;
     --cart-thumb: 112px;
     --page-gutter: 16px;
