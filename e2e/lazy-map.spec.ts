@@ -15,7 +15,7 @@ test('карта Яндекса грузится только когда бло�
   await page.waitForLoadState('networkidle');
   expect(requested).toEqual([]);
 
-  const link = page.locator('a[href^="https://yandex.ru/maps/?text="]').first();
+  const link = page.getByRole('link', { name: 'Открыть в Картах' }).first();
   await expect(link).toBeAttached();
   await link.scrollIntoViewIfNeeded();
   await expect.poll(() => requested.length).toBeGreaterThan(0);
