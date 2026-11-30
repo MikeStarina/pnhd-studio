@@ -39,10 +39,10 @@ const Hero: React.FC = () => {
           <aside className={styles.about}>
             <img src="/home/scribble-asterisk.svg" alt="" className={styles.aboutScribble} />
             <Link href="/#about" className={styles.aboutPill}>
-              Печатаем с&nbsp;2015&nbsp;года
+              Производство с&nbsp;2015&nbsp;года
             </Link>
             <p className={styles.aboutText}>
-              Пинхэд Студия&nbsp;— печать на&nbsp;одежде с&nbsp;2015&nbsp;года. Своя вещь или&nbsp;наша, от&nbsp;1&nbsp;штуки&nbsp;—
+              Пинхэд Студия&nbsp;— печать на&nbsp;одежде на&nbsp;своём производстве, которое работает с&nbsp;2015&nbsp;года. Своя вещь или&nbsp;наша, от&nbsp;1&nbsp;штуки&nbsp;—
               изделие готово от&nbsp;15&nbsp;минут.
             </p>
           </aside>
