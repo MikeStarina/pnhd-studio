@@ -30,3 +30,13 @@ test('на карточке товара название и цена на пе�
     expect(box.y + box.height).toBeLessThanOrEqual(limit);
   }
 });
+
+test('круглые кнопки соцсетей в подвале нажимаются в зоне 44 px', async ({ page }) => {
+  await page.goto('/contacts');
+  const social = page.locator('footer a[href*="vk.com"]').first();
+  await social.scrollIntoViewIfNeeded();
+  const box = (await social.boundingBox())!;
+  // точка на 1 px левее круга 40 px: попадает только благодаря расширенной зоне
+  const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('a')?.getAttribute('href') ?? null, [box.x - 1, box.y + box.height / 2]);
+  expect(hit).toContain('vk.com');
+});
