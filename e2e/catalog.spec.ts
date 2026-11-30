@@ -6,13 +6,18 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('каталог: карточки есть в HTML, размер меняет адрес и число моделей, «Сбросить» возвращает всё', async ({ page, request }) => {
+  // Число моделей зависит от живого каталога: ожидания берём из HTML сервера, а не из чисел в тесте
   const html = await (await request.get('/shop')).text();
   expect(html.match(/<h1/g)).toHaveLength(1);
-  expect(html.match(/<article/g)).toHaveLength(31);
+  const all = html.match(/<article/g)?.length ?? 0;
+  const xs = (await (await request.get('/shop?size=XS')).text()).match(/<article/g)?.length ?? 0;
+  expect(all).toBeGreaterThan(0);
+  expect(xs).toBeGreaterThan(0);
+  expect(xs).toBeLessThan(all);
 
   await page.goto('/shop');
   const cards = page.locator('#catalog-results article');
-  await expect(cards).toHaveCount(31);
+  await expect(cards).toHaveCount(all);
 
   const trigger = page.getByRole('button', { name: /Фильтры/ });
   await trigger.click();
@@ -21,12 +26,12 @@ test('каталог: карточки есть в HTML, размер меняе
 
   await panel.getByRole('button', { name: 'XS', exact: true }).click();
   await expect(page).toHaveURL(/\/shop\?size=XS$/);
-  await expect(cards).toHaveCount(7);
-  await expect(panel.getByRole('button', { name: 'Показать 7 моделей' })).toBeVisible();
+  await expect(cards).toHaveCount(xs);
+  await expect(panel.getByRole('button', { name: new RegExp(`^Показать ${xs} модел`) })).toBeVisible();
 
   await panel.getByRole('button', { name: 'Сбросить' }).click();
   await expect(page).toHaveURL(/\/shop$/);
-  await expect(cards).toHaveCount(31);
+  await expect(cards).toHaveCount(all);
 
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
