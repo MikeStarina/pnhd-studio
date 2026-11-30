@@ -1,6 +1,5 @@
 User-agent: *
 Disallow: *?*=
-Disallow: /undefined
 Disallow: /tproduct/
 Disallow: /thanks
 Disallow: /checkout
@@ -8,33 +7,6 @@ Disallow: /cart
 Disallow: /profile
 Disallow: /auth
 Disallow: /*/constructor
-Disallow: *&&&
-
-User-agent: Googlebot
-Disallow: *?*=
-Disallow: /undefined
-Disallow: /tproduct/
-Disallow: /thanks
-Disallow: /checkout
-Disallow: /cart
-Disallow: /profile
-Disallow: /auth
-Disallow: /*/constructor
-Disallow: *&&&
-Disallow: /*?id=
-Disallow: /*&id=
-
-User-agent: Yandex
-Disallow: *?*=
-Disallow: /undefined
-Disallow: /tproduct/
-Disallow: /thanks
-Disallow: /checkout
-Disallow: /cart
-Disallow: /profile
-Disallow: /auth
-Disallow: /*/constructor
-Disallow: *&&&
 
 Clean-param: etext&type&category&s&fbclid&color&region&region_name&block&callibri&source&tfc_storepartuid_366302325&tfc_storepartuid_366340433&tfc_div&matchtype&gtm_debug&_ym_debug&a&hhtmFrom&rs_stat&mibextid&page&yandex-source&utm_medium&keyword&device&placement&adv&cm_id&id&itemCartId&yprqee
 
