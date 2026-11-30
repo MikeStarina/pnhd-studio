@@ -8,6 +8,7 @@ import { IProduct } from '@/app/utils/types';
 import { toCategoryArray } from '@/app/utils/product-categories';
 import { absoluteMediaUrl, productGallerySources, productMainPhotoUrl } from '@/app/utils/product-photos';
 import { SITE_INFO } from '@/app/constants';
+import { cutAtWord, plainText } from '@/app/utils/meta-text';
 import MarkupScript from '@/components/shared-components/markup-script/markup-script';
 import Breadcrumbs from '@/components/shared-components/breadcrumbs/Breadcrumbs';
 import {
@@ -37,6 +38,18 @@ import { typograph } from '@/components/site/typograph';
 
 type TProps = { params: { slug: string } };
 
+const META_MAX = 155;
+const META_TAIL = 'Печать своего принта от 1 шт.';
+
+/** Описание товара для поисковика: без повтора названия и переносов, до ~155 знаков; короткое — с припиской про печать */
+const productMetaDescription = (item: IProduct): string => {
+  const text = plainText(item.description ?? '');
+  if (!text) return `${item.name}. ${META_TAIL}`;
+  if (text.length > META_MAX) return cutAtWord(text, META_MAX);
+  const sentence = /[.!?…]$/.test(text) ? text : `${text}.`;
+  return `${sentence} ${META_TAIL}`.length <= META_MAX + 15 ? `${sentence} ${META_TAIL}` : sentence;
+};
+
 const SIMILAR_COUNT = 4;
 
 export const generateStaticParams = async () => {
@@ -50,16 +63,17 @@ export async function generateMetadata({ params }: TProps): Promise<Metadata> {
   const categories = await getCategoriesData().catch(() => []);
   const categoryLabels = toCategoryArray(item.category).map((id) => categories.find((c) => c._id === id)?.label ?? id);
   const url = `${SITE_INFO.domain}/shop/${params.slug}`;
+  const description = productMetaDescription(item);
 
   return {
     title: `${item.name} | Пинхэд Студия`,
-    description: `${item.name} - ${item.description}`,
+    description,
     keywords: [...categoryLabels, item.type, item.color],
     openGraph: {
       images: productMainPhotoUrl(item),
       type: 'website',
       url,
-      description: item.description,
+      description,
       siteName: SITE_INFO.name,
       title: item.name,
     },

@@ -2,6 +2,7 @@ import React from 'react';
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getPosts } from '@/app/utils/constants';
+import { descriptionOrBody, sentenceCase } from '@/app/utils/meta-text';
 import { resolveMediaUrl } from '@/app/utils/product-photos';
 import { SITE_INFO } from '@/app/constants';
 import Breadcrumbs from '@/components/shared-components/breadcrumbs/Breadcrumbs';
@@ -17,9 +18,12 @@ export async function generateMetadata({ params }: { params: { post: string } })
   const { posts } = await getPosts();
   const post = posts.find((item) => item.slug === params.post);
 
+  const title = post && sentenceCase(post.title);
+  const description = post && descriptionOrBody(post.subtitle, post.blog.__html);
+
   return {
-    title: post ? `${post.title} | Пинхэд Студия` : 'Блог | Пинхэд Студия',
-    description: post?.subtitle,
+    title: title ? `${title} | Пинхэд Студия` : 'Блог | Пинхэд Студия',
+    description,
     metadataBase: new URL(SITE_INFO.domain),
     alternates: { canonical: `/blog/${params.post}` },
     openGraph: post

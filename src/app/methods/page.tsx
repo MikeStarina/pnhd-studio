@@ -27,15 +27,17 @@ const Page: React.FC = () => (
       <div className={styles.crumbs}>
         <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: 'Методы нанесения', href: '/methods' }]} />
       </div>
-      {/* В h1 — ключ для поиска (строка сверху), слоган крупно и подзаголовок, как на старом /methods */}
+      {/* В h1 — только ключ для поиска; слоган и подзаголовок — отдельные абзацы рядом, как на старом /methods */}
       <MethodsList
         methods={methods}
         heading={
-          <h1 id="methods-title" className={styles.title}>
-            <span className={styles.eyebrow}>Методы печати на&nbsp;одежде</span>
-            <span className={styles.big}>Воплощай смелые идеи</span>
-            <span className={styles.sub}>с&nbsp;любым методом нанесения</span>
-          </h1>
+          <div className={styles.title}>
+            <h1 id="methods-title" className={styles.eyebrow}>
+              Методы печати на&nbsp;одежде
+            </h1>
+            <p className={styles.big}>Воплощай смелые идеи</p>
+            <p className={styles.sub}>с&nbsp;любым методом нанесения</p>
+          </div>
         }
       />
     </Section>

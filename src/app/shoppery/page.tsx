@@ -5,8 +5,8 @@ import CatalogPage from '@/components/catalog/catalog-page/catalog-page';
 import type {SearchParams} from '@/components/catalog/filters';
 
 export const metadata: Metadata = {
-    title: 'Печать на шопперах и сумках в СПб - нанесение принтов на экоткани в Санкт-Петербурге',
-    description: 'Закажите печать на шопперах и сумках в СПб! Создайте стильный промо-мерч с вашим логотипом или ярким принтом✅Печать от 1 шт.✅Срочное нанесение от 15 минут✅Доставка по всей России.',
+    title: 'Печать на шопперах и сумках в СПб — Пинхэд Студия',
+    description: 'Печать на шопперах и сумках в СПб: промо-мерч с вашим логотипом или принтом. Печать от 1 шт, срочное нанесение от 15 минут, доставка по всей России.',
     metadataBase: new URL('https://studio.pnhd.ru'),
     alternates: {
         canonical: '/shoppery',
