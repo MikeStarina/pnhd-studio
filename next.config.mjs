@@ -35,6 +35,29 @@ const nextConfig = {
                 permanent: true, // 308 redirect
             },
             {source: '/shop/:slug/constructor', destination: '/constructor?product=:slug', permanent: true}, // старый 3D-конструктор удалён
+            // Товары, снятые с каталога после 26.11.2026: адреса остались в поиске — ведём на ту же модель или тот же
+            // тип изделия ближайшего цвета, печатные модели без аналога — в каталог.
+            ...Object.entries({
+                'longsliv-classic-belyj-man': 'longsliv-classic-belyj-woman',
+                'longsliv-regular-92-8-fuksiya': 'longsliv-classic-chernyj-woman',
+                'svitshot-classic-bordovyj-man': 'svitshot-classic-chernyj-man',
+                'forever_sexy_futbolka': '',
+                'futbolka-pinterest': '',
+                'futbolka-oversize-chernaya-man': 'futbolka-classic-chernaya-man',
+                'futbolka-kids-belaya': 'futbolka-kids-chernaya',
+                'shopper-classic-belyj': 'shopper-classic-seryj',
+                'shopper-classic-neokrashennyj': 'shopper-classic-seryj',
+                'hudi-classic-pesochnyj-man': 'hudi-classic-belyj-man',
+                'hudi-regular-70-30-molochnyj': 'hudi-classic-belyj-man',
+                'hudi-regular-80-20-bezhevyj': 'hudi-classic-belyj-man',
+                'hudi-regular-70-30-seryj': 'hudi-classic-chernyj-man',
+                'hudi-oversize-chernyj-man': 'hudi-classic-chernyj-man',
+                'hudi-freefit-70-30-seryj': 'hudi-freefit-black',
+            }).map(([from, to]) => ({
+                source: `/shop/${from}`,
+                destination: to ? `/shop/${to}` : '/shop',
+                permanent: true,
+            })),
             {source: '/auth/account', destination: '/profile', permanent: true},
             {source: '/auth/account/:path*', destination: '/profile', permanent: true},
             {source: '/admin', destination: '/profile', permanent: true},
