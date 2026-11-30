@@ -44,3 +44,13 @@ for (const path of ['/', '/contacts']) {
     expect(link?.[1]).toBe(orgCard);
   });
 }
+
+test('у организации телефон из карточки Яндекс Карт и годы основания', async ({ request }) => {
+  const html = await (await request.get('/')).text();
+  const org = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)]
+    .map((match) => JSON.parse(match[1]))
+    .find((block) => block['@id'] === 'https://studio.pnhd.ru/#organization');
+  expect(org.telephone).toBe('+78123198169');
+  expect(org.foundingDate).toBe('2021');
+  expect(org.parentOrganization).toMatchObject({ name: 'Пинхэд', url: 'https://pnhd.ru', foundingDate: '2015' });
+});

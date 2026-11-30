@@ -19,7 +19,10 @@ export const organizationNode = {
   "url": `${SITE_INFO.domain}/`,
   "logo": `${SITE_INFO.domain}/brand/logo-ru.svg`,
   "image": `${SITE_INFO.domain}/opengraph-image.jpg`,
-  "telephone": CONTACTS.phone.raw,
+  "telephone": siteContacts.listedPhone,
+  "foundingDate": "2021",
+  // Студия (розница) открыта в 2021; производство Пинхэд работает с 2015
+  "parentOrganization": { "@type": "Organization", "name": "Пинхэд", "alternateName": "Pinhead", "url": "https://pnhd.ru", "foundingDate": "2015" },
   "email": siteContacts.email,
   "address": {
     "@type": "PostalAddress",

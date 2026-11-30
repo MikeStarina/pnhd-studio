@@ -5,6 +5,8 @@ const MAX_HREF = 'https://max.ru/u/f9LHodD0cOLPoya-nl--At_duzt7fmJjN6-3xbnFVdcyt
 export const siteContacts = {
   phone: '+7 (812) 904-61-56',
   phoneHref: 'tel:+78129046156',
+  /** Номер из карточки Яндекс Карт — для разметки организации; на страницах номер подменяет коллтрекинг UIS */
+  listedPhone: '+78123198169',
   email: 'studio@pnhd.ru',
   hours: 'Ежедневно, 10:00–20:00',
   /** Город рядом с номером в меню. Нужен для локального SEO */

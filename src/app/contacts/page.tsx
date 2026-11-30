@@ -38,7 +38,7 @@ const jsonLd = {
   description,
   contactPoint: {
     '@type': 'ContactPoint',
-    telephone: CONTACTS.phone.raw,
+    telephone: siteContacts.listedPhone,
     contactType: 'customer service',
     email: siteContacts.email,
     availableLanguage: ['Russian'],
