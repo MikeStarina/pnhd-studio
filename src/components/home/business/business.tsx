@@ -17,7 +17,7 @@ const Business: React.FC = () => (
       titleId="business-title"
       title={
         <>
-          С&nbsp;кем мы
+          С&nbsp;кем мы{' '}
           <br />
           уже работали
         </>

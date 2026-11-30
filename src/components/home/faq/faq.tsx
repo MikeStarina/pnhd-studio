@@ -20,7 +20,7 @@ const Faq: React.FC<{
           titleId="faq-title"
           title={
             <>
-              Частые
+              Частые{' '}
               <br />
               вопросы
             </>
