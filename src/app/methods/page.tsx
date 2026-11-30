@@ -7,7 +7,9 @@ import MethodsList from '@/components/pages-components/methods-page/methods-list
 import { methods } from '@/components/pages-components/methods-page/methods-list/data';
 import MethodsConsult from '@/components/pages-components/methods-page/methods-consult/methods-consult';
 import styles from './page.module.css';
-import { ogImageHref } from '@/components/site/links';
+import SectionHead from '@/components/home/section-head/section-head';
+import LandingHubText, { HubLink } from '@/components/site/landing/landing-hub-text';
+import { constructorHref, ogImageHref } from '@/components/site/links';
 
 export const metadata: Metadata = {
   title: 'Методы печати на одежде в Санкт-Петербурге в Пинхэд Студии',
@@ -40,6 +42,35 @@ const Page: React.FC = () => (
           </div>
         }
       />
+    </Section>
+    <Section tone="white" id="choose" labelledBy="choose-title">
+      <SectionHead
+        titleId="choose-title"
+        title="Как выбрать метод печати"
+        lead="Всё решают тираж, ткань и&nbsp;сам рисунок. Если сомневаешься, напиши менеджеру&nbsp;— подскажем"
+      />
+      <LandingHubText>
+        <p>
+          В&nbsp;Пинхэд Студии в&nbsp;Санкт-Петербурге пять способов нанести принт на&nbsp;одежду. Они отличаются тиражом, материалами
+          и&nbsp;тем, как выглядит результат, поэтому один метод подходит не&nbsp;всем.
+        </p>
+        <p>
+          <HubLink href="/methods/pryamaya-dtg-pechat">DTG</HubLink>&nbsp;— фото и&nbsp;сложные рисунки поштучно, от&nbsp;1&nbsp;шт.{' '}
+          <HubLink href="/methods/dtf-pechat">DTF</HubLink>&nbsp;— яркий полноцвет на&nbsp;любой ткани, тоже от&nbsp;1&nbsp;шт.{' '}
+          <HubLink href="/methods/termotransfernaya-pechat">Флекс, или термотрансфер</HubLink>&nbsp;— срочные надписи и&nbsp;спецэффекты: золото, медь,
+          кислотные цвета, от&nbsp;1&nbsp;шт.
+        </p>
+        <p>
+          <HubLink href="/methods/shelkografiya">Шелкография</HubLink>&nbsp;— одежда для&nbsp;команд и&nbsp;большие тиражи от&nbsp;50&nbsp;шт.: цвета по&nbsp;Пантону,
+          долговечно и&nbsp;недорого на&nbsp;большом количестве. <HubLink href="/methods/vishivka">Вышивка</HubLink>&nbsp;— логотипы на&nbsp;худи, поло
+          и&nbsp;кепках, от&nbsp;20&nbsp;шт.
+        </p>
+        <p>
+          Печать работает на&nbsp;твоей вещи так&nbsp;же, как на&nbsp;нашей, и&nbsp;цена не&nbsp;меняется. Что именно печатаем, смотри на&nbsp;странице{' '}
+          <HubLink href="/prints">принтов</HubLink>, а&nbsp;на&nbsp;чём&nbsp;— в&nbsp;разделе <HubLink href="/textile">текстиля</HubLink>. Хочешь собрать изделие
+          самостоятельно&nbsp;— открой <HubLink href={constructorHref}>конструктор</HubLink>: в&nbsp;нём доступны DTG и&nbsp;DTF.
+        </p>
+      </LandingHubText>
     </Section>
     <MethodsConsult />
   </div>

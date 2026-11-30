@@ -172,3 +172,46 @@
     font-size: var(--display-s-compact);
   }
 }
+
+/* Вводный текст хаба («Текстиль», «Принты», «Методы»): абзацы колонкой читаемой ширины, ссылки на дочерние страницы в тексте */
+.hubText {
+  display: grid;
+  gap: 16px;
+  max-width: 72ch;
+  margin: 0 0 40px;
+}
+
+.hubText p {
+  margin: 0;
+  font-size: var(--text-l);
+  line-height: 1.5;
+}
+
+.hubLink {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-line-dark);
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color var(--duration) var(--ease);
+}
+
+@media (hover: hover) {
+  .hubLink:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+.hubLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 599px) {
+  .hubText {
+    margin-bottom: 32px;
+  }
+
+  .hubText p {
+    font-size: var(--text-m);
+  }
+}
