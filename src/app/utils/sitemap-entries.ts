@@ -24,22 +24,15 @@ function absoluteUrl(path: string): string {
   return `${SITE_INFO.domain}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
-function entry(
-  path: string,
-  priority: number,
-  changeFrequency: NonNullable<SitemapEntry["changeFrequency"]>,
-  lastModified?: Date
-): SitemapEntry {
-  return {
-    url: absoluteUrl(path),
-    priority,
-    changeFrequency,
-    ...(lastModified ? { lastModified } : {}),
-  };
+// lastmod — только настоящая дата изменения (товары, статьи); priority и changefreq поисковики не учитывают.
+function entry(path: string, lastModified?: Date): SitemapEntry {
+  return { url: absoluteUrl(path), ...(lastModified ? { lastModified } : {}) };
 }
 
 /** Parses blog dates like "27.07.2024" or ISO strings. */
-export function parseContentDate(value?: string | Date | null): Date | undefined {
+export function parseContentDate(
+  value?: string | Date | null,
+): Date | undefined {
   if (!value) return undefined;
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? undefined : value;
@@ -50,7 +43,7 @@ export function parseContentDate(value?: string | Date | null): Date | undefined
     const date = new Date(
       Number(dotted[3]),
       Number(dotted[2]) - 1,
-      Number(dotted[1])
+      Number(dotted[1]),
     );
     return Number.isNaN(date.getTime()) ? undefined : date;
   }
@@ -63,7 +56,7 @@ function maxDate(dates: Array<Date | undefined>): Date | undefined {
   const valid = dates.filter((d): d is Date => Boolean(d));
   if (valid.length === 0) return undefined;
   return valid.reduce((latest, current) =>
-    current.getTime() > latest.getTime() ? current : latest
+    current.getTime() > latest.getTime() ? current : latest,
   );
 }
 
@@ -81,86 +74,65 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   const productList: IProduct[] = Array.isArray(products) ? products : [];
 
   const entries: MetadataRoute.Sitemap = [
-    entry("/", 1.0, "daily"),
-    entry(
-      "/shop",
-      0.9,
-      "weekly",
-      maxDate(productList.map(productUpdatedAt))
-    ),
-    entry("/methods", 0.9, "weekly"),
-    entry("/constructor", 0.9, "monthly"),
+    entry("/"),
+    entry("/shop", maxDate(productList.map(productUpdatedAt))),
+    entry("/methods"),
+    entry("/constructor"),
   ];
 
   for (const category of CATEGORY_PAGES) {
     const categoryProducts = productList.filter(
-      (p) => p.type === category.productType
+      (p) => p.type === category.productType,
     );
     entries.push(
-      entry(
-        category.path,
-        0.8,
-        "weekly",
-        maxDate(categoryProducts.map(productUpdatedAt))
-      )
+      entry(category.path, maxDate(categoryProducts.map(productUpdatedAt))),
     );
   }
 
   for (const method of methodsData) {
     if (!method.slug) continue;
-    entries.push(entry(`/methods/${method.slug}`, 0.8, "monthly"));
+    entries.push(entry(`/methods/${method.slug}`));
   }
 
   for (const option of ssOptions) {
     if (!option.slug || !option.type) continue;
-    entries.push(
-      entry(`/methods/${option.slug}/${option.type}`, 0.7, "monthly")
-    );
+    entries.push(entry(`/methods/${option.slug}/${option.type}`));
   }
 
   for (const product of productList) {
     if (!product.slug) continue;
-    entries.push(
-      entry(`/shop/${product.slug}`, 0.7, "daily", productUpdatedAt(product))
-    );
+    entries.push(entry(`/shop/${product.slug}`, productUpdatedAt(product)));
   }
 
   const postDates = posts.map((post) => parseContentDate(post.createdAt));
-  entries.push(entry("/blog", 0.7, "weekly", maxDate(postDates)));
+  entries.push(entry("/blog", maxDate(postDates)));
 
   for (const post of posts) {
     if (!post.slug || post.isActive === false) continue;
-    entries.push(
-      entry(
-        `/blog/${post.slug}`,
-        0.6,
-        "monthly",
-        parseContentDate(post.createdAt)
-      )
-    );
+    entries.push(entry(`/blog/${post.slug}`, parseContentDate(post.createdAt)));
   }
 
-  entries.push(entry("/textile", 0.6, "monthly"));
+  entries.push(entry("/textile"));
   for (const textile of textileOptions) {
     if (!textile.slug) continue;
-    entries.push(entry(`/textile/${textile.slug}`, 0.6, "monthly"));
+    entries.push(entry(`/textile/${textile.slug}`));
   }
 
-  entries.push(entry("/prints", 0.6, "monthly"));
+  entries.push(entry("/prints"));
   for (const print of printsOptions) {
     if (!print.slug) continue;
-    entries.push(entry(`/prints/${print.slug}`, 0.6, "monthly"));
+    entries.push(entry(`/prints/${print.slug}`));
   }
 
   entries.push(
-    ...(CASES_PUBLISHED ? [entry("/cases", 0.6, "monthly")] : []),
-    entry("/contacts", 0.5, "yearly"),
-    entry("/loyalty", 0.5, "yearly"),
-    entry("/howto", 0.5, "yearly"),
-    entry("/size_chart", 0.5, "yearly"),
-    entry("/privacy", 0.5, "yearly"),
-    entry("/consent", 0.5, "yearly"),
-    entry("/oferta", 0.5, "yearly")
+    ...(CASES_PUBLISHED ? [entry("/cases")] : []),
+    entry("/contacts"),
+    entry("/loyalty"),
+    entry("/howto"),
+    entry("/size_chart"),
+    entry("/privacy"),
+    entry("/consent"),
+    entry("/oferta"),
   );
 
   const seen = new Set<string>();
