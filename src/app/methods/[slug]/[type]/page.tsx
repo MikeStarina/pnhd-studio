@@ -129,7 +129,7 @@ const Page: React.FC<{ params: Params }> = ({ params }) => {
             address: { '@type': 'PostalAddress', addressLocality: 'Санкт-Петербург', streetAddress: 'ул. Чапыгина, д. 1' },
           },
           areaServed: 'Санкт-Петербург',
-          offers: serviceOffers(),
+          offers: serviceOffers(option.slug),
         }}
       />
     </div>
