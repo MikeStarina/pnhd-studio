@@ -11,8 +11,8 @@ import { ogImageHref } from '@/components/site/links';
 
 
 export const metadata: Metadata = {
-  title: 'Печать на одежде в Санкт-Петербурге на заказ от 1 штуки цена в Пинхэд Студии',
-  description: 'Печать на одежде на заказ от 1 штуки в Санкт-Петербурге по выгодной цене в Пинхэд Студии. Сколько стоит печать на одежде смотрите онлайн на нашем сайте.',
+  title: 'Каталог одежды для печати в Санкт-Петербурге — Пинхэд Студия',
+  description: 'Футболки, худи, свитшоты, лонгсливы и шопперы для печати своего принта от 1 штуки. Выбери изделие, цвет и размер — напечатаем в Санкт-Петербурге.',
   keywords: 'печать на футболках, санкт-петербург, недорого, на заказ, цена, от 1 шт, срочный, заказать, хороший, сделать, стоимость, доставка, быстрый, качественный, черный, оверсайз, белый, онлайн, спортивный, свой дизайн, конструктор, создать макет, нанесение, собственный, толстовка, худи, студия, услуги, каталог, а3, а4, одежда, свитшот',
   metadataBase: new URL('https://studio.pnhd.ru'),
   alternates: {
@@ -30,13 +30,13 @@ const ShopPage: React.FC<{ searchParams: SearchParams }> = async ({ searchParams
   const jsonLdCatalog = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
-    "name": "Каталог",
-    "description": "Каталог одежды и сумок для печати в Санкт-Петербурге. Печать, на футболках,толстовках, шопперах на заказ от 1 штуки по выгодной цене вПинхэд Студии",
+    "name": "Каталог одежды для печати",
+    "description": "Каталог одежды и сумок для печати в Санкт-Петербурге. Печать на футболках, толстовках, шопперах на заказ от 1 штуки в Пинхэд Студии",
     "url": "https://studio.pnhd.ru/shop",
     "mainEntity": {
       "@type": "ItemList",
-      "numberOfItems": shopData.slice(0, 20).length ?? 0,
-      "itemListElement": shopData.slice(0, 20).map((item, index) => {
+      "numberOfItems": shopData.length,
+      "itemListElement": shopData.map((item, index) => {
         return {
           "@type": "ListItem",
           "position": index + 1,
@@ -53,7 +53,7 @@ const ShopPage: React.FC<{ searchParams: SearchParams }> = async ({ searchParams
 
   return (
     <CatalogPage
-      title="Каталог"
+      title="Каталог одежды для печати"
       breadcrumbs={[{ label: 'Главная', href: '/' }, { label: 'Каталог', href: '/shop' }]}
       jsonLd={[jsonLdCatalog, CatalogPageNavigationJsonLD]}
       searchParams={searchParams}
