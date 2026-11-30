@@ -117,7 +117,7 @@ const Page: React.FC<{ params: { slug: string } }> = ({ params }) => {
           description: method.brief_subtitle,
           provider: {
             '@type': 'LocalBusiness',
-            name: 'PNHD>STUDIO',
+            name: SITE_INFO.name,
             address: { '@type': 'PostalAddress', addressLocality: 'Санкт-Петербург', streetAddress: 'ул. Чапыгина, д. 1' },
           },
           areaServed: 'Санкт-Петербург',

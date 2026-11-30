@@ -42,7 +42,7 @@ export const generateMetadata = ({ params }: { params: Params }): Metadata => {
       url: path,
       title: option && seoHeading(option),
       description: option?.meta.metaDescription,
-      siteName: 'ПИНХЭД СТУДИЯ',
+      siteName: SITE_INFO.name,
       images: ogImageHref,
     },
   };
@@ -125,7 +125,7 @@ const Page: React.FC<{ params: Params }> = ({ params }) => {
           description: option.mainText.trim(),
           provider: {
             '@type': 'LocalBusiness',
-            name: 'PNHD>STUDIO',
+            name: SITE_INFO.name,
             address: { '@type': 'PostalAddress', addressLocality: 'Санкт-Петербург', streetAddress: 'ул. Чапыгина, д. 1' },
           },
           areaServed: 'Санкт-Петербург',

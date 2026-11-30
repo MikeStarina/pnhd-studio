@@ -41,7 +41,7 @@ export const generateMetadata = ({ params }: { params: { slug: string } }): Meta
       url: `/textile/${params.slug}`,
       title: textile && seoHeading(textile),
       description: textile?.meta.metaDescription,
-      siteName: 'ПИНХЭД СТУДИЯ',
+      siteName: SITE_INFO.name,
       images: ogImageHref,
     },
   };

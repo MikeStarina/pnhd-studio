@@ -11,13 +11,13 @@ import { constructorHref, ogImageHref } from '@/components/site/links';
 import styles from './page.module.css';
 
 export const metadata: Metadata = {
-  title: 'Пошив и печать на одежде — статьи от PNHD>STUDIO для бизнеса и клиентов',
+  title: 'Пошив и печать на одежде — статьи от Пинхэд Студии для бизнеса и клиентов',
   description:
-    'PNHD>STUDIO — это блог о создании мерча. Отвечаем на важные вопросы о пошиве одежды и нанесении принтов: как выбрать ткань, технологию печати, рассчитать бюджет. Помогаем заказчикам принимать взвешенные решения.',
+    'Пинхэд Студия — это блог о создании мерча. Отвечаем на важные вопросы о пошиве одежды и нанесении принтов: как выбрать ткань, технологию печати, рассчитать бюджет. Помогаем заказчикам принимать взвешенные решения.',
   keywords: ['Печать на текстиле', 'Мерч'],
   metadataBase: new URL(SITE_INFO.domain),
   alternates: { canonical: '/blog' },
-  openGraph: { type: 'website', title: 'PNHD STUDIO | Блог', images: ogImageHref },
+  openGraph: { type: 'website', siteName: SITE_INFO.name, title: 'Блог — Пинхэд Студия', images: ogImageHref },
 };
 
 const Blog = async () => {

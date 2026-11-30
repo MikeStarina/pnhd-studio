@@ -12,11 +12,11 @@ import { typograph } from '@/components/site/typograph';
 import styles from './page.module.css';
 
 export const metadata: Metadata = {
-  title: 'Печать принтов, логотипов и надписей на одежде — Pinhead Studio',
-  description: 'Что печатаем на одежде в Pinhead Studio в Санкт-Петербурге: принты, логотипы, надписи, рисунки и срочная печать на футболках.',
+  title: 'Печать принтов, логотипов и надписей на одежде — Пинхэд Студия',
+  description: 'Что печатаем на одежде в Пинхэд Студии в Санкт-Петербурге: принты, логотипы, надписи, рисунки и срочная печать на футболках.',
   metadataBase: new URL(SITE_INFO.domain),
   alternates: { canonical: '/prints' },
-  openGraph: { type: 'website', title: 'Печать на одежде — Pinhead Studio', images: ogImageHref },
+  openGraph: { type: 'website', siteName: SITE_INFO.name, title: 'Печать на одежде — Пинхэд Студия', images: ogImageHref },
 };
 
 /** «Принты»: обзор посадочных страниц — по карточке на каждую. */

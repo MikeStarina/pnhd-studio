@@ -30,6 +30,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     // Без него относительные картинки для соцсетей на страницах без своего metadataBase получают адрес localhost.
     metadataBase: new URL(SITE_INFO.domain),
+    // Страница со своим openGraph заменяет этот целиком, поэтому siteName прописан и в страницах.
+    openGraph: { type: "website", siteName: SITE_INFO.name },
     verification: {
       yandex: "35381404e7bfd3a4",
       //google: "M4lIu49eO2o_XQZ5jyQ3zNkORxQftkEpEvf0E04pRFU",

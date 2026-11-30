@@ -46,13 +46,13 @@ export const generateStaticParams = async () => {
 
 export async function generateMetadata({ params }: TProps): Promise<Metadata> {
   const [item] = await fetchProducts({ slug: params.slug });
-  if (!item) return { title: 'Товар не найден | PINHEAD STUDIO', robots: { index: false } };
+  if (!item) return { title: 'Товар не найден | Пинхэд Студия', robots: { index: false } };
   const categories = await getCategoriesData().catch(() => []);
   const categoryLabels = toCategoryArray(item.category).map((id) => categories.find((c) => c._id === id)?.label ?? id);
   const url = `${SITE_INFO.domain}/shop/${params.slug}`;
 
   return {
-    title: `${item.name} | PINHEAD STUDIO`,
+    title: `${item.name} | Пинхэд Студия`,
     description: `${item.name} - ${item.description}`,
     keywords: [...categoryLabels, item.type, item.color],
     openGraph: {
@@ -60,7 +60,7 @@ export async function generateMetadata({ params }: TProps): Promise<Metadata> {
       type: 'website',
       url,
       description: item.description,
-      siteName: 'PINHEAD STUDIO',
+      siteName: SITE_INFO.name,
       title: item.name,
     },
     alternates: { canonical: url },
@@ -109,7 +109,7 @@ const ProductPage: React.FC<TProps> = async ({ params }) => {
     description: item.description,
     image: Array.from(new Set(images.filter(Boolean))),
     sku: item.oneCCode || item._id,
-    brand: { '@type': 'Brand', name: 'PINHEAD STUDIO' },
+    brand: { '@type': 'Brand', name: SITE_INFO.name },
     offers: {
       '@type': 'Offer',
       price: item.price,

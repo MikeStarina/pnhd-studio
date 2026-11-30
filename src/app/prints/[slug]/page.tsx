@@ -32,7 +32,7 @@ export const generateMetadata = ({ params }: { params: { slug: string } }): Meta
       url: `/prints/${params.slug}`,
       title: option?.meta.metaTitle,
       description: option?.meta.metaDescription,
-      siteName: 'ПИНХЭД СТУДИЯ',
+      siteName: SITE_INFO.name,
       images: ogImageHref,
     },
   };

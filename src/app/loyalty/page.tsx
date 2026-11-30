@@ -1,3 +1,4 @@
+import { SITE_INFO } from '@/app/constants';
 import React from 'react';
 import Link from 'next/link';
 import { Metadata } from 'next';
@@ -12,17 +13,17 @@ import styles from './page.module.css';
 const BOT_HREF = 'https://telegram.me/pnhd_bonus_bot';
 
 export const metadata: Metadata = {
-  title: 'Программа лояльности Pinhead Studio — бонусы за заказы',
+  title: 'Программа лояльности Пинхэд Студии — бонусы за заказы',
   description:
     'Программа лояльности Пинхэд Студии: накапливай бонусы за каждый заказ и оплачивай до 50% стоимости. 500 бонусов после регистрации. Кешбэк до 10%.',
-  keywords: 'программа лояльности, бонусы, кешбэк, печать на одежде, скидки, Pinhead Studio',
+  keywords: 'программа лояльности, бонусы, кешбэк, печать на одежде, скидки, Пинхэд Студия, Pinhead Studio',
   metadataBase: new URL('https://studio.pnhd.ru'),
   alternates: {
     canonical: '/loyalty',
   },
   openGraph: {
-    type: 'website',
-    title: 'Программа лояльности Pinhead Studio',
+    type: 'website', siteName: SITE_INFO.name,
+    title: 'Программа лояльности Пинхэд Студии',
     images: ogImageHref,
   },
 };

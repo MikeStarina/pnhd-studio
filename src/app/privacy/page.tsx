@@ -8,10 +8,10 @@ import { privacySections } from '@/components/pages-components/legal/privacy-tex
 export const metadata: Metadata = {
   title: 'Политика конфиденциальности | Studio PNHD',
   description:
-    'Политика конфиденциальности Pinhead Studio: какие данные собирает сайт studio.pnhd.ru, зачем, кому передаёт, сколько хранит и как отозвать согласие.',
+    'Политика конфиденциальности Пинхэд Студии: какие данные собирает сайт studio.pnhd.ru, зачем, кому передаёт, сколько хранит и как отозвать согласие.',
   metadataBase: new URL(SITE_INFO.domain),
   alternates: { canonical: '/privacy' },
-  openGraph: { type: 'website', title: 'Политика конфиденциальности — Pinhead Studio', images: ogImageHref },
+  openGraph: { type: 'website', siteName: SITE_INFO.name, title: 'Политика конфиденциальности — Пинхэд Студия', images: ogImageHref },
 };
 
 const Page: React.FC = () => (

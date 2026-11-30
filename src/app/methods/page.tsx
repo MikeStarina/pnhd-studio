@@ -10,14 +10,14 @@ import styles from './page.module.css';
 import { ogImageHref } from '@/components/site/links';
 
 export const metadata: Metadata = {
-  title: 'Методы печати на одежде в Санкт-Петербурге в Pinhead Studio',
+  title: 'Методы печати на одежде в Санкт-Петербурге в Пинхэд Студии',
   description:
-    'Методы нанесения принтов на одежду в Pinhead Studio. Печатаем любым способом: DTG, шелкография, термоперенос, вышивка.',
+    'Методы нанесения принтов на одежду в Пинхэд Студии. Печатаем любым способом: DTG, шелкография, термоперенос, вышивка.',
   keywords:
     'методы печати на одежде, нанесение принта, dtg, dtf, шелкография, термотрансфер, вышивка, печать на футболках, санкт-петербург, от 1 шт',
   metadataBase: new URL(SITE_INFO.domain),
   alternates: { canonical: '/methods' },
-  openGraph: { type: 'website', title: 'Методы печати на одежде — Pinhead Studio', images: ogImageHref },
+  openGraph: { type: 'website', siteName: SITE_INFO.name, title: 'Методы печати на одежде — Пинхэд Студия', images: ogImageHref },
 };
 
 /** Методы нанесения: бенто методов (цена от и тираж, ведут на страницы методов), под ним — форма консультации */

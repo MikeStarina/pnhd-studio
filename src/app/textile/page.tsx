@@ -11,11 +11,11 @@ import { typograph } from '@/components/site/typograph';
 import styles from './page.module.css';
 
 export const metadata: Metadata = {
-  title: 'Печать на футболках, худи, толстовках и свитшотах — Pinhead Studio',
-  description: 'Печать на одежде в Pinhead Studio в Санкт-Петербурге: футболки, толстовки, худи и свитшоты со своим дизайном от 1 штуки.',
+  title: 'Печать на футболках, худи, толстовках и свитшотах — Пинхэд Студия',
+  description: 'Печать на одежде в Пинхэд Студии в Санкт-Петербурге: футболки, толстовки, худи и свитшоты со своим дизайном от 1 штуки.',
   metadataBase: new URL(SITE_INFO.domain),
   alternates: { canonical: '/textile' },
-  openGraph: { type: 'website', title: 'Печать на одежде — Pinhead Studio', images: ogImageHref },
+  openGraph: { type: 'website', siteName: SITE_INFO.name, title: 'Печать на одежде — Пинхэд Студия', images: ogImageHref },
 };
 
 /** «Текстиль»: обзор посадочных по изделиям — по карточке на каждое */

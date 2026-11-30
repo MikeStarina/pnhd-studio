@@ -15,14 +15,14 @@ import { businessSiteHref, constructorHref, ogImageHref } from '@/components/sit
 import styles from './page.module.css';
 
 const description =
-  'Контакты студии печати на одежде Pinhead Studio в Санкт-Петербурге: телефон, почта, Telegram и MAX, адрес у метро «Петроградская», часы работы и реквизиты.';
+  'Контакты Пинхэд Студии, печать на одежде в Санкт-Петербурге: телефон, почта, Telegram и MAX, адрес у метро «Петроградская», часы работы и реквизиты.';
 
 export const metadata: Metadata = {
-  title: 'Контакты студии печати на одежде Pinhead Studio в Петербурге',
+  title: 'Контакты Пинхэд Студии — печать на одежде в Петербурге',
   description,
   metadataBase: new URL(SITE_INFO.domain),
   alternates: { canonical: '/contacts' },
-  openGraph: { type: 'website', title: 'Контакты — Pinhead Studio', images: ogImageHref },
+  openGraph: { type: 'website', siteName: SITE_INFO.name, title: 'Контакты — Пинхэд Студия', images: ogImageHref },
 };
 
 const requisites = [
@@ -34,7 +34,8 @@ const requisites = [
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
-  name: 'ПИНХЭД СТУДИЯ',
+  name: SITE_INFO.name,
+  alternateName: SITE_INFO.alternate_names,
   legalName: siteContacts.company,
   taxID: siteContacts.inn,
   url: `${SITE_INFO.domain}/`,

@@ -12,13 +12,13 @@ import { contactsHref, ogImageHref } from '@/components/site/links';
 import styles from './page.module.css';
 
 export const metadata: Metadata = {
-  title: 'Таблица размеров футболок — Pinhead Studio',
+  title: 'Таблица размеров футболок — Пинхэд Студия',
   description:
     'Замеры футболок Oversize, Freefit, Super Oversize, Basic Standart, Promo и Gildan Hammer в сантиметрах: длина и ширина по груди для каждого размера.',
   keywords: 'таблица размеров, размеры футболок, oversize, freefit, печать на футболках',
   metadataBase: new URL(SITE_INFO.domain),
   alternates: { canonical: '/size_chart' },
-  openGraph: { type: 'website', title: 'Таблица размеров — Pinhead Studio', images: ogImageHref },
+  openGraph: { type: 'website', siteName: SITE_INFO.name, title: 'Таблица размеров — Пинхэд Студия', images: ogImageHref },
 };
 
 const garments: Garment[] = (['tshirt', 'hoodie'] as const).filter((garment) => sizeCharts.some((chart) => chart.garment === garment));

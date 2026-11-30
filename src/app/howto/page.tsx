@@ -13,13 +13,13 @@ import cover from '../../../public/photos_screen_image_two.png';
 import styles from './page.module.css';
 
 export const metadata: Metadata = {
-  title: 'Как заказать вещь с принтом в конструкторе — Pinhead Studio',
+  title: 'Как заказать вещь с принтом в конструкторе — Пинхэд Студия',
   description:
-    'Инструкция к конструктору Pinhead Studio: выбери футболку, худи или шоппер, загрузи картинку или добавь текст, проверь зону печати, выбери размеры и положи в корзину.',
+    'Инструкция к конструктору Пинхэд Студии: выбери футболку, худи или шоппер, загрузи картинку или добавь текст, проверь зону печати, выбери размеры и положи в корзину.',
   keywords: 'конструктор принтов, печать на футболке, как заказать принт, инструкция',
   metadataBase: new URL(SITE_INFO.domain),
   alternates: { canonical: '/howto' },
-  openGraph: { type: 'website', title: 'Как заказать вещь с принтом — Pinhead Studio', images: ogImageHref },
+  openGraph: { type: 'website', siteName: SITE_INFO.name, title: 'Как заказать вещь с принтом — Пинхэд Студия', images: ogImageHref },
 };
 
 // Шаги и подсказки описывают конструктор /constructor как он есть: при правке конструктора сверять тексты

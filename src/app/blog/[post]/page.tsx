@@ -18,12 +18,12 @@ export async function generateMetadata({ params }: { params: { post: string } })
   const post = posts.find((item) => item.slug === params.post);
 
   return {
-    title: post ? `${post.title} | PINHEAD STUDIO` : 'Блог | PINHEAD STUDIO',
+    title: post ? `${post.title} | Пинхэд Студия` : 'Блог | Пинхэд Студия',
     description: post?.subtitle,
     metadataBase: new URL(SITE_INFO.domain),
     alternates: { canonical: `/blog/${params.post}` },
     openGraph: post
-      ? { type: 'article', title: post.title, description: post.subtitle, images: resolveMediaUrl(post.cover) }
+      ? { type: 'article', siteName: SITE_INFO.name, title: post.title, description: post.subtitle, images: resolveMediaUrl(post.cover) }
       : undefined,
   };
 }

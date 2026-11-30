@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: 'Согласие на обработку персональных данных пользователя сайта studio.pnhd.ru: цели, перечень данных, срок и порядок отзыва.',
   metadataBase: new URL(SITE_INFO.domain),
   alternates: { canonical: '/consent' },
-  openGraph: { type: 'website', title: 'Согласие на обработку данных — Pinhead Studio', images: ogImageHref },
+  openGraph: { type: 'website', siteName: SITE_INFO.name, title: 'Согласие на обработку данных — Пинхэд Студия', images: ogImageHref },
 };
 
 const { company, inn, kpp, address, email } = siteContacts;

@@ -1,3 +1,4 @@
+import { SITE_INFO } from '@/app/constants';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { ConstructorWithCart } from './ConstructorWithCart';
@@ -5,14 +6,14 @@ import styles from './page.module.css';
 import { ogImageHref } from '@/components/site/links';
 
 export const metadata: Metadata = {
-  title: 'Конструктор одежды с принтом онлайн — ПИНХЭД СТУДИЯ',
+  title: 'Конструктор одежды с принтом онлайн — Пинхэд Студия',
   description:
     'Нанеси свой принт онлайн: выбери футболку, худи, свитшот или шоппер, загрузи картинку или добавь текст, сразу увидишь цену и положи в корзину.',
   metadataBase: new URL('https://studio.pnhd.ru'),
   alternates: { canonical: '/constructor' },
   openGraph: {
-    type: 'website',
-    title: 'Конструктор одежды с принтом — ПИНХЭД СТУДИЯ',
+    type: 'website', siteName: SITE_INFO.name,
+    title: 'Конструктор одежды с принтом — Пинхэд Студия',
     images: ogImageHref,
   },
 };

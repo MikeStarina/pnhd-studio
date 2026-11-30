@@ -10,14 +10,14 @@ import { constructorHref, ogImageHref } from '@/components/site/links';
 import styles from './page.module.css';
 
 export const metadata: Metadata = {
-  title: 'Кейсы: корпоративный мерч и печать на одежде для брендов — Pinhead Studio',
+  title: 'Кейсы: корпоративный мерч и печать на одежде для брендов — Пинхэд Студия',
   description:
-    'Проекты Pinhead Studio для бизнеса: одежда с принтом для команд, мероприятий и промо. Задача, изделия и метод печати в каждом кейсе.',
+    'Проекты Пинхэд Студии для бизнеса: одежда с принтом для команд, мероприятий и промо. Задача, изделия и метод печати в каждом кейсе.',
   metadataBase: new URL(SITE_INFO.domain),
   alternates: { canonical: '/cases' },
   // Пока на странице заглушки — не индексировать (см. CASES_PUBLISHED).
   ...(CASES_PUBLISHED ? {} : { robots: { index: false, follow: true } }),
-  openGraph: { type: 'website', title: 'PNHD STUDIO | Кейсы', images: ogImageHref },
+  openGraph: { type: 'website', siteName: SITE_INFO.name, title: 'Кейсы — Пинхэд Студия', images: ogImageHref },
 };
 
 const CasesPage: React.FC = () => (

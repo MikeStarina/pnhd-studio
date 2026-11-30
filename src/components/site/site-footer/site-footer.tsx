@@ -59,7 +59,7 @@ const SiteFooter: React.FC<{ year: number }> = ({ year }) => {
         <span>{siteContacts.company}</span>
         <span>ИНН {siteContacts.inn}</span>
         <span>КПП {siteContacts.kpp}</span>
-        <span>© 2021–{year}</span>
+        <span>© 2021–{year} Pinhead&nbsp;Studio (Пинхэд&nbsp;Студия)</span>
       </p>
     </div>
   );

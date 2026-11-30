@@ -1,6 +1,8 @@
 export const SITE_INFO=  {
     domain: 'https://studio.pnhd.ru',
-    name: 'PINHEAD STUDIO',
+    name: 'Pinhead Studio',
+    // Так бренд пишут клиенты и Яндекс Карты; поисковики связывают эти написания с сайтом через alternateName.
+    alternate_names: ['Пинхэд Студия', 'Пинхед Студия', 'ПИНХЭД СТУДИЯ', 'PNHD Studio', 'Pinhead'],
     legal_name: 'ООО ПИНХЭД СТУДИО',
 }
 export const CONTACTS = {

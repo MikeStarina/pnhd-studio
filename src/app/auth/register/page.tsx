@@ -1,7 +1,7 @@
 import React from "react";
 import RegisterForm from "@/components/shared-components/auth/register-form";
 
-export const metadata = { title: "Регистрация | PINHEAD STUDIO" };
+export const metadata = { title: "Регистрация | Пинхэд Студия" };
 
 const RegisterPage = () => <RegisterForm />;
 
