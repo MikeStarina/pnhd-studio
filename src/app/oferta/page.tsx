@@ -6,7 +6,7 @@ import LegalDocument from '@/components/pages-components/legal/legal-document';
 import { ofertaSections } from '@/components/pages-components/legal/oferta-text';
 
 export const metadata: Metadata = {
-  title: 'Договор оферты: правила согласования изображения и печати | Studio PNHD',
+  title: 'Договор оферты: правила согласования изображения и печати | Пинхэд Студия',
   description:
     'Правила согласования изображения и его печати в Пинхэд Студии: как согласуется макет, сроки, качество печати и ответственность сторон.',
   metadataBase: new URL(SITE_INFO.domain),

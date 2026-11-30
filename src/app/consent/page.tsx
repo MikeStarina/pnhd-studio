@@ -7,7 +7,7 @@ import { siteContacts } from '@/components/site/contacts';
 import LegalDocument, { type LegalSection } from '@/components/pages-components/legal/legal-document';
 
 export const metadata: Metadata = {
-  title: 'Согласие на обработку персональных данных | Studio PNHD',
+  title: 'Согласие на обработку персональных данных | Пинхэд Студия',
   description: 'Согласие на обработку персональных данных пользователя сайта studio.pnhd.ru: цели, перечень данных, срок и порядок отзыва.',
   metadataBase: new URL(SITE_INFO.domain),
   alternates: { canonical: '/consent' },
