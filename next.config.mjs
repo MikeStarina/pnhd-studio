@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     output: 'standalone',
+    poweredByHeader: false,
     // Отдельная папка сборки для параллельных серверов (e2e, второй dev): общая .next ломается при одновременной записи.
     distDir: process.env.NEXT_DIST_DIR || '.next',
     transpilePackages: ['mui-tel-input'],
@@ -11,7 +12,15 @@ const nextConfig = {
         return config;
     },
     async headers() {
+        // Файлы из public не хешируются по содержимому: неделя + фоновое обновление, без immutable.
+        const publicCache = {key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400'};
         return [{
+            source: '/home/:path*',
+            headers: [publicCache],
+        }, {
+            source: '/brand/:path*',
+            headers: [publicCache],
+        }, {
             source: '/:path*',
             headers: [
                 {key: 'X-Content-Type-Options', value: 'nosniff'},
