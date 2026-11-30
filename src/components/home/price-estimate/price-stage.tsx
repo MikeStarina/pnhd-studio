@@ -49,7 +49,7 @@ const PriceStage: React.FC<{ format: PriceFormat; fabric: Fabric }> = ({ format,
     <div className={styles.stage} data-fabric={fabric}>
       <div className={styles.tint} style={{ '--tint': TINT[fabric], '--mock': `url(${MOCKUP})` } as React.CSSProperties} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={MOCKUP} alt="" className={styles.shade} draggable={false} />
+      <img src={MOCKUP} alt="" className={styles.shade} loading="lazy" draggable={false} />
       <div
         className={styles.box}
         style={{ left: pct(box.left), top: pct(box.top), width: pct(box.width), height: pct(box.height) }}
