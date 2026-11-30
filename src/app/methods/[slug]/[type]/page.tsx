@@ -2,6 +2,7 @@ import React from 'react';
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SITE_INFO } from '@/app/constants';
+import { organizationRef } from '@/app/utils/markups';
 import methodsData from '@/app/utils/print-methods-data';
 import { ssOptions } from '@/app/utils/method-options-data';
 import Breadcrumbs from '@/components/shared-components/breadcrumbs/Breadcrumbs';
@@ -123,11 +124,7 @@ const Page: React.FC<{ params: Params }> = ({ params }) => {
           '@type': 'Service',
           name: heading,
           description: option.mainText.trim(),
-          provider: {
-            '@type': 'LocalBusiness',
-            name: SITE_INFO.name,
-            address: { '@type': 'PostalAddress', addressLocality: 'Санкт-Петербург', streetAddress: 'ул. Чапыгина, д. 1' },
-          },
+          provider: organizationRef,
           areaServed: 'Санкт-Петербург',
           offers: serviceOffers(option.slug),
         }}

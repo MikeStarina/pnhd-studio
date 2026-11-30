@@ -1,9 +1,10 @@
 'use client';
 import React from 'react';
+import { siteContacts } from '@/components/site/contacts';
 import { Icon } from '@/features/constructor/ui/icons';
 import styles from './about.module.css';
 
-const [lat, lon] = [59.972621, 30.306432];
+const { lat, lon } = siteContacts.coords;
 const naviHref = `yandexnavi://build_route_on_map?lat_to=${lat}&lon_to=${lon}`;
 // Запасной путь, если Навигатора нет: маршрут на машине в Яндекс Картах (на телефоне откроется приложение Карт, если оно есть)
 const mapsRouteHref = `https://yandex.ru/maps/?rtext=~${lat},${lon}&rtt=auto`;
