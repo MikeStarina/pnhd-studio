@@ -456,3 +456,29 @@
     width: 132px;
   }
 }
+
+/* Планшет и телефон — касание пальцем: зона нажатия не меньше --tap-target, внешний вид прежний */
+@media (max-width: 1279px) {
+  .menuLink,
+  .menuContacts a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-target);
+  }
+
+  .segment,
+  .cart,
+  .call,
+  .burger {
+    position: relative;
+  }
+
+  .segment::after,
+  .cart::after,
+  .call::after,
+  .burger::after {
+    content: '';
+    position: absolute;
+    inset: calc(max(0px, var(--tap-target) - 100%) / -2) 0;
+  }
+}

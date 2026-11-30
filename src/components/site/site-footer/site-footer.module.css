@@ -136,6 +136,7 @@ a.contact:hover,
 }
 
 .social {
+  position: relative;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -147,6 +148,13 @@ a.contact:hover,
   color: var(--color-white);
   text-decoration: none;
   transition: background-color var(--duration) var(--ease), border-color var(--duration) var(--ease), color var(--duration) var(--ease);
+}
+
+/* Зона касания 44 px при круге 40 px: невидимая рамка вокруг, вид не меняется */
+.social::after {
+  content: '';
+  position: absolute;
+  inset: calc((var(--control-height) - var(--tap-target)) / 2);
 }
 
 .social:hover {
@@ -384,5 +392,21 @@ a.contactS:hover {
 @keyframes lift {
   from {
     transform: translateY(calc(-1 * var(--footer-lift)));
+  }
+}
+
+/* Телефон: строки ссылок подвала — не ниже --tap-target (--footer-row на телефоне равен ему), вид текста прежний */
+@media (max-width: 599px) {
+  .phoneS,
+  .contactS,
+  .legalLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-target);
+  }
+
+  .navList,
+  .contactList {
+    row-gap: 0;
   }
 }
