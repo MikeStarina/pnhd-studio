@@ -57,20 +57,28 @@ export const optionFacts = (option: MethodOption): LandingFacts => ({
   cons: factList(option.cons),
 });
 
-/** Предложения для разметки Service: цены из таблицы цен сайта, «400/500» — на белой и цветной ткани */
-export const serviceOffers = (): Record<string, string>[] =>
-  prices.flatMap((group) =>
-    group.prices.flatMap((price) => {
-      const cleaned = price.price.replace(/Р\./g, '').trim();
-      const offer = (value: string, description: string) => ({
-        '@type': 'Offer',
-        price: value,
-        priceCurrency: 'RUB',
-        description,
-        availability: 'https://schema.org/InStock',
-      });
-      if (!cleaned.includes('/')) return [offer(cleaned, `${group.name} ${price.format}`)];
-      const [white, color] = cleaned.split('/').map((value) => value.trim());
-      return [offer(white, `${group.name} ${price.format} на белой ткани`), offer(color, `${group.name} ${price.format} на цветной ткани`)];
-    }),
-  );
+/** Группа таблицы цен для способа печати. У шелкографии своей группы нет — цена считается по тиражу. */
+const priceGroups: Record<string, string> = {
+  'pryamaya-dtg-pechat': 'DTG',
+  'dtf-pechat': 'DTF',
+  'termotransfernaya-pechat': 'ТЕРМОПЕРЕНОС',
+  vishivka: 'ВЫШИВКА',
+};
+
+/** Предложения для разметки Service: цены этого способа из таблицы цен сайта, «400/500» — на белой и цветной ткани */
+export const serviceOffers = (methodSlug: string): Record<string, string>[] | undefined => {
+  const group = prices.find((item) => item.name === priceGroups[methodSlug]);
+  return group?.prices.flatMap((price) => {
+    const cleaned = price.price.replace(/Р\./g, '').trim();
+    const offer = (value: string, description: string) => ({
+      '@type': 'Offer',
+      price: value,
+      priceCurrency: 'RUB',
+      description,
+      availability: 'https://schema.org/InStock',
+    });
+    if (!cleaned.includes('/')) return [offer(cleaned, `${group.name} ${price.format}`)];
+    const [white, color] = cleaned.split('/').map((value) => value.trim());
+    return [offer(white, `${group.name} ${price.format} на белой ткани`), offer(color, `${group.name} ${price.format} на цветной ткани`)];
+  });
+};
