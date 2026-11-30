@@ -1,25 +1,52 @@
-import { SITE_INFO } from '@/app/constants';
+import { CONTACTS, SITE_INFO } from '@/app/constants';
+import { siteContacts } from '@/components/site/contacts';
+import { studioMapsHref } from '@/components/site/links';
+
+export const ORGANIZATION_ID = `${SITE_INFO.domain}/#organization`;
+
+/** Ссылка на единственный узел организации: для provider, publisher и т. п. на остальных страницах */
+export const organizationRef = { '@id': ORGANIZATION_ID };
+
+/** Единственное полное описание студии: выводится на главной и в контактах, остальные страницы ссылаются на него по @id */
+export const organizationNode = {
+  "@type": "LocalBusiness",
+  "@id": ORGANIZATION_ID,
+  "name": SITE_INFO.name,
+  "alternateName": SITE_INFO.alternate_names,
+  "legalName": siteContacts.company,
+  "taxID": siteContacts.inn,
+  "description": "Печать на одежде на заказ от 1 штуки в Санкт-Петербурге по выгодной цене в Пинхэд Студии. Сколько стоит печать на одежде смотрите онлайн на нашем сайте.",
+  "url": `${SITE_INFO.domain}/`,
+  "logo": `${SITE_INFO.domain}/brand/logo-ru.svg`,
+  "image": `${SITE_INFO.domain}/opengraph-image.jpg`,
+  "telephone": CONTACTS.phone.raw,
+  "email": siteContacts.email,
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": CONTACTS.address.street,
+    "addressLocality": CONTACTS.address.locality,
+    "postalCode": CONTACTS.address.postal_code,
+    "addressCountry": "RU"
+  },
+  "geo": {
+    "@type": "GeoCoordinates",
+    "latitude": siteContacts.coords.lat,
+    "longitude": siteContacts.coords.lon
+  },
+  "hasMap": studioMapsHref,
+  "openingHoursSpecification": {
+    "@type": "OpeningHoursSpecification",
+    "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    "opens": "10:00",
+    "closes": "20:00"
+  },
+  "areaServed": "Санкт-Петербург и область",
+  "sameAs": [studioMapsHref, ...siteContacts.socials.map((social) => social.href)]
+}
 
 export const LocalBusinessJsonLD = {
   "@context": "https://schema.org",
-  "@type": "LocalBusiness",
-  "name": SITE_INFO.name,
-  "alternateName": SITE_INFO.alternate_names,
-  "legalName": "ООО «ПИНХЭД СТУДИО»",
-  "description": "Печать на одежде на заказ от 1 штуки в Санкт-Петербурге по выгодной цене в Пинхэд Студии. Сколько стоит печать на одежде смотрите онлайн на нашем сайте.",
-  "url": "https://studio.pnhd.ru/",
-  "telephone": "+78129046156",
-  "email": "studio@pnhd.ru",
-  "address": {
-    "@type": "PostalAddress",
-    "streetAddress": "ул. Чапыгина, д. 1",
-    "addressLocality": "Санкт-Петербург",
-    "postalCode": "197022",
-    "addressCountry": "RU"
-  },
-  "openingHours": ["Mo-Su 10:00-20:00"],
-  "priceRange": "₽",
-  "areaServed": "Санкт-Петербург и область"
+  ...organizationNode
 }
 
 // Название сайта для поисковиков (Google берёт его из WebSite на главной).
@@ -49,10 +76,7 @@ export const ServiceJsonLD = {
   "@context": "https://schema.org",
   "@type": "Service",
   "serviceType": "Печать на одежде",
-  "provider": {
-    "@type": "LocalBusiness",
-    "name": SITE_INFO.name
-  },
+  "provider": organizationRef,
   "description": "Печать на одежде в Санкт-Петербурге на заказ",
   "areaServed": "Санкт-Петербург и область",
   "availableChannel": {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Metadata } from 'next';
 import { SITE_INFO, CONTACTS } from '@/app/constants';
+import { organizationNode } from '@/app/utils/markups';
 import Breadcrumbs from '@/components/shared-components/breadcrumbs/Breadcrumbs';
 import MarkupScript from '@/components/shared-components/markup-script/markup-script';
 import Section from '@/components/home/section/section';
@@ -33,20 +34,8 @@ const requisites = [
 
 const jsonLd = {
   '@context': 'https://schema.org',
-  '@type': 'Organization',
-  name: SITE_INFO.name,
-  alternateName: SITE_INFO.alternate_names,
-  legalName: siteContacts.company,
-  taxID: siteContacts.inn,
-  url: `${SITE_INFO.domain}/`,
+  ...organizationNode,
   description,
-  address: {
-    '@type': 'PostalAddress',
-    streetAddress: CONTACTS.address.street,
-    addressLocality: CONTACTS.address.locality,
-    postalCode: CONTACTS.address.postal_code,
-    addressCountry: 'RU',
-  },
   contactPoint: {
     '@type': 'ContactPoint',
     telephone: CONTACTS.phone.raw,
@@ -54,7 +43,6 @@ const jsonLd = {
     email: siteContacts.email,
     availableLanguage: ['Russian'],
   },
-  sameAs: siteContacts.socials.map((social) => social.href),
 };
 
 /** «Контакты»: телефон, мессенджеры, адрес с картой и дорогой до студии, ниже — реквизиты. */
