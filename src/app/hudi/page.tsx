@@ -5,8 +5,8 @@ import CatalogPage from '@/components/catalog/catalog-page/catalog-page';
 import type {SearchParams} from '@/components/catalog/filters';
 
 export const metadata: Metadata = {
-    title: 'Печать принта на худи в СПб - закажите толстовки с нанесением в Санкт-Петербурге | Пинхэд Студия',
-    description: 'Печать на худи на заказ в СПб. Нанесение принтов, логотипа и дизайна на текстиль от 15 минут. Закажите качественную печать на толстовках и худи от 1 шт по выгодной цене.',
+    title: 'Печать принта на худи и толстовках в СПб — Пинхэд Студия',
+    description: 'Печать на худи на заказ в СПб. Нанесение принтов, логотипа и дизайна на текстиль от 15 минут. Печать на толстовках и худи от 1 шт по выгодной цене.',
     metadataBase: new URL('https://studio.pnhd.ru'),
     alternates: {
         canonical: '/hudi',

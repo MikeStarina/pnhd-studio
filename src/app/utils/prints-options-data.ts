@@ -86,7 +86,7 @@ export const printsOptions: Array<TOptionsData> = [
         cover: silkMain,
         gallery: [silk1, silk2, silk3, silk4, silk5, silk6],
         meta: {
-            metaTitle: 'Печать надписей на одежде в Санкт-Петербурге на заказ в Пинхэд Студии',
+            metaTitle: 'Печать надписей на одежде в СПб на заказ — Пинхэд Студия',
             metaDescription: 'Печать надписей на одежде в Санкт-Петербурге. Заказать нанесение надписей на одежду в Пинхэд Студии.',
             metaKeywords: 'надпись на одежде на заказ, спб, нанесение',
         }

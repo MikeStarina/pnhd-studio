@@ -11,10 +11,10 @@
   text-transform: uppercase;
 }
 
-/* Ключ «Методы печати на одежде» — строкой над слоганом, внутри h1 */
+/* Ключ «Методы печати на одежде» — строкой над слоганом, отдельный h1 */
 .eyebrow {
   display: block;
-  margin-bottom: 16px;
+  margin: 0 0 16px;
   font-family: var(--font-text);
   font-size: var(--text-s);
   font-weight: var(--weight-bold);
@@ -24,13 +24,14 @@
 
 .big {
   display: block;
+  margin: 0;
   font-size: var(--display-l);
   line-height: var(--display-leading);
 }
 
 .sub {
   display: block;
-  margin-top: 16px;
+  margin: 16px 0 0;
   font-size: var(--display-s);
   line-height: var(--display-leading);
 }

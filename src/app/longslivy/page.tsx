@@ -5,7 +5,7 @@ import CatalogPage from '@/components/catalog/catalog-page/catalog-page';
 import type {SearchParams} from '@/components/catalog/filters';
 
 export const metadata: Metadata = {
-    title: 'Печать принта на лонгсливах - нанесение принтов и логотипов на заказ от 1 шт',
+    title: 'Печать принта на лонгсливах в СПб от 1 шт — Пинхэд Студия',
     description: 'Печать принта на лонгсливах на заказ в СПб✅Нанесение любого дизайна на одежду✅ Быстрое изготовление партий от 1 шт.✅Выгодные цены и доставка по всей России',
     metadataBase: new URL('https://studio.pnhd.ru'),
     alternates: {
