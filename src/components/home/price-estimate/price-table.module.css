@@ -310,8 +310,8 @@
 
 .tierSelect {
   appearance: none;
-  height: 28px;
-  padding: 0 28px 0 12px;
+  height: var(--price-pick-height);
+  padding: 0 var(--price-pick-chevron-space) 0 var(--price-pick-pad);
   border: var(--border-control) solid var(--color-ink);
   border-radius: var(--radius-pill);
   background: transparent;
@@ -339,7 +339,7 @@
 
 .tierChevron {
   position: absolute;
-  right: 10px;
+  right: var(--price-pick-chevron-inset);
   color: var(--color-ink);
   pointer-events: none;
   transition: color var(--duration) var(--ease);
@@ -358,7 +358,7 @@
 .meterToggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--price-chip-gap);
   padding: 0;
   border: 0;
   background: none;
@@ -389,14 +389,14 @@
 .meterSteps {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--price-chip-gap);
   margin: 0;
-  padding: 8px 0 0;
+  padding: var(--price-meter-offset) 0 0;
   list-style: none;
 }
 
 .meterStep {
-  padding: 4px 10px;
+  padding: var(--price-chip-pad-y) var(--price-chip-pad-x);
   border-radius: var(--radius-pill);
   background: var(--color-white);
   color: var(--color-ink);

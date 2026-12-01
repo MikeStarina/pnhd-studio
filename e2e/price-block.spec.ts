@@ -19,7 +19,7 @@ test('блок цен показывает цену по методу, ткан�
   await tier.selectOption('120');
   await expect(priceOf('А3+')).toHaveText('720 ₽');
   // Плёнка в метрах — раскрывается на месте, без перехода
-  const meter = table.locator('..').getByText('до 20 м — 2 200 ₽/м');
+  const meter = block.locator('#price-meter').getByText('до 20 м — 2 200 ₽/м');
   await expect(meter).toBeHidden();
   const meterToggle = block.getByRole('button', { name: 'Плёнка в метрах, без переноса' });
   await expect(meterToggle).toHaveAttribute('aria-expanded', 'false');
