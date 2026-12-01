@@ -166,11 +166,16 @@ const originHost = (origin: string) => {
   }
 };
 
+/** Запрос пришёл со страницы этого сайта или без Origin (не из браузера). */
+export const sameOrigin = (req: Request) => {
+  const origin = req.headers.get('origin');
+  return !origin || originHost(origin) === siteHost(req);
+};
+
 /** Разбирает и проверяет multipart-заявку. Бросает BadOrder с кодом ошибки. */
 export async function parseOrder(req: Request): Promise<Order> {
   // Браузер шлёт Origin с каждым POST: заявку с чужого сайта не принимаем.
-  const origin = req.headers.get('origin');
-  if (origin && originHost(origin) !== siteHost(req)) throw new BadOrder('bad_origin', 403);
+  if (!sameOrigin(req)) throw new BadOrder('bad_origin', 403);
   // Размер проверяем до formData(): она читает всё тело в память.
   const length = Number(req.headers.get('content-length'));
   if (!length) throw new BadOrder('length_required', 411);

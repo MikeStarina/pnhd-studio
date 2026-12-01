@@ -8,25 +8,26 @@
  * пришедший X-Forwarded-For отбрасывает и ставит настоящий адрес клиента.
  */
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
-const LIMIT = 20;
 const WINDOW_MS = 10 * 60_000;
-const hits = new Map<string, number[]>();
 
-/** null — можно принимать; иначе через сколько секунд освободится место. */
-export function retryAfter(req: Request): number | null {
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim();
-  if (!ip || LOOPBACK.has(ip)) return null;
-  const now = Date.now();
-  if (hits.size > 10_000) forgetOld(now);
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= LIMIT) {
-    hits.set(ip, recent);
-    return Math.ceil((recent[0] + WINDOW_MS - now) / 1000);
-  }
-  hits.set(ip, [...recent, now]);
-  return null;
+/** Лимит `limit` запросов за 10 минут с адреса. Функция отвечает null — можно принимать; иначе через сколько секунд освободится место. */
+export function rateLimit(limit: number): (req: Request) => number | null {
+  const hits = new Map<string, number[]>();
+  return (req) => {
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim();
+    if (!ip || LOOPBACK.has(ip)) return null;
+    const now = Date.now();
+    if (hits.size > 10_000) {
+      for (const [key, times] of hits) if (times.every((t) => now - t >= WINDOW_MS)) hits.delete(key);
+    }
+    const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
+    if (recent.length >= limit) {
+      hits.set(ip, recent);
+      return Math.ceil((recent[0] + WINDOW_MS - now) / 1000);
+    }
+    hits.set(ip, [...recent, now]);
+    return null;
+  };
 }
 
-function forgetOld(now: number) {
-  for (const [ip, times] of hits) if (times.every((t) => now - t >= WINDOW_MS)) hits.delete(ip);
-}
+export const retryAfter = rateLimit(20);

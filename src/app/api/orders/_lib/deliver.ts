@@ -1,4 +1,5 @@
 import { sendToBitrix } from './bitrix';
+import { dropOldEvents, logEvent } from './events';
 import { dropStaleDrafts } from './mail/drafts';
 import { orderText, type Order } from './parse';
 import { findOrder, listOrders, loadOrder, markAttempt, markDelivered } from './store';
@@ -31,19 +32,26 @@ async function deliver(order: Order): Promise<Delivered> {
   throw new Error('no_channel_accepted');
 }
 
-/** Номера заявок, которые отправляются прямо сейчас: одну заявку не отправляем дважды одновременно. */
-const busy = new Set<string>();
+/**
+ * Номера заявок, которые отправляются прямо сейчас: одну заявку не отправляем дважды одновременно.
+ * На globalThis: приём заявки и фоновый повтор (instrumentation.ts) собраны в разные куски сборки,
+ * и у каждого своя копия этого модуля. Множество в модуле они бы не делили, и повтор слал бы заявку второй раз.
+ */
+const busy = ((globalThis as { __orderBusy?: Set<string> }).__orderBusy ??= new Set<string>());
 
-/** Отправляет заявку и отмечает результат в хранилище. */
-export async function deliverAndMark(order: Order): Promise<Delivered> {
+/** Отправляет заявку и отмечает результат в хранилище. `retry` — отправка из фонового повтора. */
+export async function deliverAndMark(order: Order, retry = false): Promise<Delivered> {
   busy.add(order.number);
+  const started = Date.now();
   try {
     const res = await deliver(order);
     if (res.filesFailed.length) console.error('[order]', order.number, 'files not delivered:', res.filesFailed);
     await markDelivered(order.number, res.channel, res.filesFailed).catch((e) => console.error('[order]', order.number, 'store:', e));
+    await logEvent({ event: 'delivered', number: order.number, channel: res.channel, ms: Date.now() - started, filesFailed: res.filesFailed, retry });
     return res;
   } catch (e) {
     await markAttempt(order.number).catch(() => undefined);
+    await logEvent({ event: 'delivery_failed', number: order.number, error: String(e).slice(0, 300), retry });
     throw e;
   } finally {
     busy.delete(order.number);
@@ -71,7 +79,7 @@ async function retryPending(): Promise<void> {
       const order = await loadOrder(m);
       if (!order || busy.has(m.number)) continue;
       try {
-        const res = await deliverAndMark(order);
+        const res = await deliverAndMark(order, true);
         console.log('[order]', m.number, 'delivered on retry via', res.channel);
       } catch (e) {
         console.error('[order]', m.number, `retry ${m.attempts + 1} failed:`, e);
@@ -82,7 +90,8 @@ async function retryPending(): Promise<void> {
   }
 }
 
-const RETRY_EVERY_MS = 5 * 60_000;
+/** ORDER_RETRY_EVERY_MS — только для тестов: там повтор нужен чаще. */
+const RETRY_EVERY_MS = Number(process.env.ORDER_RETRY_EVERY_MS) || 5 * 60_000;
 const loop = globalThis as { __orderRetryLoop?: ReturnType<typeof setInterval>; __orderRetryTick?: number };
 
 /** Сколько миллисекунд назад был последний проход повторной отправки; null — цикл не запущен. */
@@ -96,6 +105,7 @@ export function ensureRetryLoop(): void {
     loop.__orderRetryTick = Date.now();
     void retryPending().catch((e) => console.error('[order] retry loop:', e));
     void dropStaleDrafts().catch((e) => console.error('[mail] stale drafts:', e));
+    void dropOldEvents().catch((e) => console.error('[order-event] cleanup:', e));
   }, RETRY_EVERY_MS);
   loop.__orderRetryLoop.unref?.();
   void retryPending().catch(() => undefined);

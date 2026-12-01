@@ -2,6 +2,11 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { acceptedNumber, addToCart, fillCheckout, openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
 
+/** Клиент получает номер сразу, а в Битрикс заявка уходит в фоне: журнал заглушки читаем после доставки. */
+const delivered = (n: string) => expect.poll(async () =>
+  (JSON.parse(await readFile(`data/e2e-orders-bitrix/${n}/meta.json`, 'utf8').catch(() => '{}')) as { status?: string }).status,
+{ timeout: 60_000 }).toBe('delivered');
+
 /** Схема полей сделки — от CRM Pinhead. Идёт только с playwright.bitrix.config.ts (там заглушка Битрикса). */
 test('изделие из конструктора, оформленное в корзине, создаёт сделку в воронке «Студия» с полями аналитики', async ({ page, context }) => {
   const log = process.env.BITRIX_STUB_LOG;
@@ -18,6 +23,7 @@ test('изделие из конструктора, оформленное в к
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(1200, 1200, [255, 0, 170]));
   const number = await orderAndSubmit(page, { M: 2 });
+  await delivered(number);
 
   const calls = (await readFile(log!, 'utf8')).trim().split('\n').map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
   const deal = calls.find((c) => c.method === 'crm.deal.add')!.body.fields;
@@ -55,6 +61,7 @@ test('файлы заявки идут в сделку тремя коммент
   await page.getByRole('button', { name: 'Рукав Л' }).click();
   await uploadImage(page, 'blue.png', solidPng(900, 450, [20, 20, 230]));
   const n = await orderAndSubmit(page, { M: 1 });
+  await delivered(n);
 
   const calls = (await readFile(log!, 'utf8')).trim().split('\n')
     .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
@@ -93,6 +100,7 @@ test('крупные файлы клиента уходят в сделку не
   const number = await acceptedNumber(page);
   await page.getByRole('button', { name: 'Оформить заказ' }).click();
   const n = await number();
+  await delivered(n);
 
   const comments = (await readFile(log!, 'utf8')).trim().split('\n')
     .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } })
@@ -129,6 +137,7 @@ test('файлы для печати, приложенные на оформле
   const number = await acceptedNumber(page);
   await page.getByRole('button', { name: 'Оформить заказ' }).click();
   const n = await number();
+  await delivered(n);
 
   const calls = (await readFile(log!, 'utf8')).trim().split('\n')
     .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
@@ -152,6 +161,7 @@ test('DTF с надписью: в сделку приходит PDF файла �
   await page.getByRole('button', { name: 'Добавить текст' }).click();
   await page.getByLabel('Текст', { exact: true }).fill('Пинхэд Studio');
   const n = await orderAndSubmit(page, { L: 1 });
+  await delivered(n);
 
   const calls = (await readFile(log!, 'utf8')).trim().split('\n')
     .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
@@ -189,6 +199,37 @@ test('файл, который Битрикс не принял, остаётс�
   const dir = `data/e2e-orders-bitrix/${n}`;
   await expect.poll(async () => (JSON.parse(await readFile(`${dir}/meta.json`, 'utf8')) as { status: string }).status).toBe('delivered');
   expect(await readdir(`${dir}/files`)).toEqual([`${n}_file_0_слишком-большой.pdf`]);
+});
+
+test('медленный Битрикс: клиент сразу получает номер, а заявка уходит в Битрикс один раз', async ({ page }) => {
+  const log = process.env.BITRIX_STUB_LOG;
+  test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+
+  await page.route(/mc\.yandex\.ru/, (r) => r.abort());
+  await openConstructor(page);
+  await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
+  await addToCart(page, { M: 1 });
+  await fillCheckout(page, undefined, false);
+  const pdf = Buffer.from('%PDF-1.6\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+  await page.locator('input[type=file][multiple]').setInputFiles([{ name: 'медленный.pdf', mimeType: 'application/pdf', buffer: pdf }]);
+  const number = await acceptedNumber(page);
+  const accepted = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/orders' && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  const sentAt = Date.now();
+  await accepted;
+  // Заглушка держит файл 15 с; ответ клиенту не ждёт Битрикс.
+  expect(Date.now() - sentAt).toBeLessThan(10_000);
+  const n = await number();
+
+  const dir = `data/e2e-orders-bitrix/${n}`;
+  await expect.poll(async () => (JSON.parse(await readFile(`${dir}/meta.json`, 'utf8')) as { status: string }).status, { timeout: 60_000 })
+    .toBe('delivered');
+  // Ещё два тика повторной отправки: заявка, которая уже отправлялась, второй раз не уходит.
+  await page.waitForTimeout(7000);
+  const deals = (await readFile(log!, 'utf8')).trim().split('\n')
+    .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } })
+    .filter((c) => c.method === 'crm.deal.add' && c.body.fields.UF_CRM_1700558521016 === n);
+  expect(deals).toHaveLength(1);
 });
 
 test('проверка связи с Битриксом закрыта паролем журнала и показывает, дошёл ли вызов, без ключа вебхука', async ({ request }) => {

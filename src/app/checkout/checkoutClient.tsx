@@ -127,6 +127,41 @@ const failReason = (err: unknown): TFailReason => {
   return ['catalog_changed', 'garment_missing', 'no_sizes'].includes(code) ? 'catalog' : 'network';
 };
 
+/** Бэкенд каталога (api.pnhd.ru) не принял заказ: статус и текст его ответа — для журнала сбоев. */
+class CatalogOrderFailed extends Error {
+  constructor(public status: number | undefined, public detail: string) {
+    super('catalog_order');
+  }
+}
+
+const catalogFailure = (error: unknown) => {
+  const e = (error ?? {}) as { status?: unknown; data?: unknown; error?: unknown };
+  const data = e.data as { message?: unknown } | string | undefined;
+  const detail = typeof data === 'string' ? data : typeof data?.message === 'string' ? data.message : JSON.stringify(e.data ?? e.error ?? e.status ?? '');
+  return new CatalogOrderFailed(typeof e.status === 'number' ? e.status : undefined, String(detail).slice(0, 300));
+};
+
+/**
+ * Сообщает серверу сайта, на каком шаге сорвалось оформление (api/orders/client-error): иначе сбой, который видит
+ * только браузер (ответ api.pnhd.ru, обрыв связи), нигде не остаётся. Без контактов покупателя.
+ */
+const reportFailure = (stage: 'catalog' | 'build' | 'send', err: unknown, number?: string) => {
+  const status = err instanceof CatalogOrderFailed ? err.status : Number(/^order_(\d+)$/.exec(err instanceof Error ? err.message : '')?.[1]) || undefined;
+  void fetch('/api/orders/client-error', {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      stage,
+      code: err instanceof Error ? err.message.slice(0, 100) || err.name : String(err).slice(0, 100),
+      status,
+      // Браузер сам знает, что сети нет: это отличает обрыв связи от сбоя сервера.
+      detail: err instanceof CatalogOrderFailed ? err.detail : navigator.onLine ? undefined : 'offline',
+      number,
+    }),
+  }).catch(() => undefined);
+};
+
 const plural = new Intl.PluralRules('ru');
 const minutesLabel = (n: number) => {
   const form = plural.select(n);
@@ -276,15 +311,20 @@ const CheckoutPage: React.FC = () => {
       order_price: designPrices[i].total, colors: designPrices[i].lines.length,
     });
     designs.forEach((design, i) => { if (!done.designs.has(design.id)) track('order_send', goalParams(i)); });
+    // Шаг и номер — для отчёта о сбое: по ним видно, где сорвалась попытка.
+    let stage: 'catalog' | 'build' | 'send' = 'catalog';
+    let number: string | undefined;
     try {
       if (order.length && !done.catalog) {
         const result = await createOrder(checkoutOrderObjectCreateFunc(cart, readRoistatVisitId() || 'n/a'));
-        if ('error' in result) throw new Error('catalog_order');
+        if ('error' in result) throw catalogFailure(result.error);
         done.catalog = result.data.id;
         saveSent(cart.order, done);
       }
       for (const [i, design] of designs.entries()) {
         if (done.designs.has(design.id)) continue;
+        stage = 'build';
+        number = done.numbers.get(design.id);
         // Файлы для печати — одним набором в заявку первого изделия, чтобы менеджер не получил их дважды.
         const built = await buildDesignOrder(
           design, designContacts(cart, done.catalog, feedback, i > 0 && printFiles.length ? done.designs.get(designs[0].id) : undefined), done.numbers.get(design.id),
@@ -292,13 +332,16 @@ const CheckoutPage: React.FC = () => {
         );
         done.numbers.set(design.id, built.number);
         saveSent(cart.order, done);
-        const number = await sendDesignOrder(built);
-        done.designs.set(design.id, number);
+        stage = 'send';
+        number = built.number;
+        const accepted = await sendDesignOrder(built);
+        done.designs.set(design.id, accepted);
         saveSent(cart.order, done);
-        track('order_success', { ...goalParams(i), currency: 'RUB', order_id: number }, number);
+        track('order_success', { ...goalParams(i), currency: 'RUB', order_id: accepted }, accepted);
       }
     } catch (err) {
       if (designs.length) track('order_error', { message: String(err).slice(0, 100) });
+      reportFailure(stage, err, number);
       sending.current = false;
       setPending(false);
       setReason(failReason(err));

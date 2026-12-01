@@ -75,7 +75,8 @@ export async function saveOrder(o: Order): Promise<void> {
  */
 export async function markDelivered(number: string, channel: string, kept: string[] = []): Promise<void> {
   const m = await findOrder(number);
-  if (!m) return;
+  // Уже отмечена доставленной: вторая отметка удалила бы файлы, которые первая оставила как недоставленные.
+  if (!m || m.status === 'delivered') return;
   const filesDir = path.join(dirOf(number), 'files');
   if (kept.length) {
     for (const name of await readdir(filesDir)) if (!kept.includes(name)) await rm(path.join(filesDir, name), { force: true });
