@@ -359,13 +359,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--accent);
+  font: inherit;
   cursor: pointer;
-  list-style: none;
-}
-
-.meterToggle::-webkit-details-marker {
-  display: none;
 }
 
 .meterToggle:focus-visible {
@@ -374,11 +373,16 @@
 }
 
 .meterChevron {
-  transition: transform var(--duration) var(--ease);
+  transition: transform var(--duration-enter) var(--ease);
 }
 
-.meter[open] .meterChevron {
+.meterToggle[aria-expanded='true'] .meterChevron {
   transform: rotate(180deg);
+}
+
+/* Высоту анимирует Motion на обёртке без отступов: так она сворачивается ровно до нуля */
+.meterPanel {
+  overflow: hidden;
 }
 
 /* Цены метра — белые «таблетки» в строку, скидка за длину — салатовая */
@@ -386,8 +390,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 8px 0 0;
-  padding: 0;
+  margin: 0;
+  padding: 8px 0 0;
   list-style: none;
 }
 
@@ -401,12 +405,6 @@
 
 .meterBulk {
   background: var(--color-lime);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .meter[open] .meterSteps {
-    animation: panel-in var(--duration-slow) var(--ease);
-  }
 }
 .th.price {
   font-size: var(--text-caption);

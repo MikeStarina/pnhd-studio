@@ -2,12 +2,14 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '@/features/constructor/ui/icons';
 import BrandMark from '../../site/brand-mark/brand-mark';
 import PriceStage, { type Fabric } from './price-stage';
 import CountUp from './count-up';
 import { DTF_METER } from '@/features/constructor/config/pricing';
 import { priceMethods, tierLabel, type PriceFormat } from './prices';
+import { motionSeconds } from '@/styles/motion';
 import styles from './price-table.module.css';
 
 const rub = (value: number) => `${value.toLocaleString('ru-RU')} ₽`;
@@ -28,6 +30,7 @@ const PriceTable: React.FC<{ initialSlug?: string }> = ({ initialSlug }) => {
   const [picked, setPicked] = useState(DEFAULT_FORMAT);
   const [hovered, setHovered] = useState<string | null>(null);
   const [tierIndex, setTierIndex] = useState(0);
+  const [meterOpen, setMeterOpen] = useState(false);
   const method = priceMethods.find((item) => item.id === methodId) ?? priceMethods[0];
   // У флекса ступеней меньше: выбранный тираж сжимается до последней ступени метода
   const tierOf = (tiers: number[]) => Math.min(tierIndex, tiers.length - 1);
@@ -185,20 +188,41 @@ const PriceTable: React.FC<{ initialSlug?: string }> = ({ initialSlug }) => {
                   {item.note ?? 'Тираж считается по всему заказу.'}
                 </p>
                 {item.id === 'dtf' && (
-                  <details className={styles.meter}>
-                    <summary className={styles.meterToggle}>
+                  <div className={styles.meter}>
+                    <button
+                      type="button"
+                      className={styles.meterToggle}
+                      aria-expanded={meterOpen}
+                      aria-controls="price-meter"
+                      onClick={() => setMeterOpen((open) => !open)}
+                    >
                       Плёнка в&nbsp;метрах, без переноса
                       <Icon name="chevronDown" size={14} stroke={2} className={styles.meterChevron} />
-                    </summary>
-                    <ul className={styles.meterSteps}>
-                      {DTF_METER.steps.map((step, i) => (
-                        <li key={step.price} className={styles.meterStep}>
-                          {Number.isFinite(step.upTo) ? `до ${step.upTo} м` : `от ${DTF_METER.steps[i - 1].upTo} м`}&nbsp;— {rub(step.price)}/м
-                        </li>
-                      ))}
-                      <li className={`${styles.meterStep} ${styles.meterBulk}`}>от&nbsp;{DTF_METER.bulkFrom}&nbsp;м&nbsp;−10&nbsp;%</li>
-                    </ul>
-                  </details>
+                    </button>
+                    {/* Высота — пружиной без отскока на токене --duration-enter; при reduced motion токен равен нулю. Повторное
+                        нажатие на середине разворачивает движение с текущего места */}
+                    <AnimatePresence initial={false}>
+                      {meterOpen && (
+                        <motion.div
+                          id="price-meter"
+                          className={styles.meterPanel}
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ type: 'spring', visualDuration: motionSeconds('--duration-enter'), bounce: 0 }}
+                        >
+                          <ul className={styles.meterSteps}>
+                            {DTF_METER.steps.map((step, i) => (
+                              <li key={step.price} className={styles.meterStep}>
+                                {Number.isFinite(step.upTo) ? `до ${step.upTo} м` : `от ${DTF_METER.steps[i - 1].upTo} м`}&nbsp;— {rub(step.price)}/м
+                              </li>
+                            ))}
+                            <li className={`${styles.meterStep} ${styles.meterBulk}`}>от&nbsp;{DTF_METER.bulkFrom}&nbsp;м&nbsp;−10&nbsp;%</li>
+                          </ul>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
                 )}
                 <div className={styles.links}>
                   <Link href={`/methods/${item.slug}`} className={styles.more}>

@@ -21,9 +21,14 @@ test('блок цен показывает цену по методу, ткан�
   // Плёнка в метрах — раскрывается на месте, без перехода
   const meter = table.locator('..').getByText('до 20 м — 2 200 ₽/м');
   await expect(meter).toBeHidden();
-  await block.getByText('Плёнка в метрах, без переноса').click();
+  const meterToggle = block.getByRole('button', { name: 'Плёнка в метрах, без переноса' });
+  await expect(meterToggle).toHaveAttribute('aria-expanded', 'false');
+  await meterToggle.click();
+  await expect(meterToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(meter).toBeVisible();
   await expect(block.getByText('от 100 м −10 %')).toBeVisible();
+  await meterToggle.click();
+  await expect(meter).toBeHidden();
 
   // DTG: тираж сохраняется, цена зависит от цвета ткани
   await block.getByRole('tab', { name: 'DTG' }).click();
