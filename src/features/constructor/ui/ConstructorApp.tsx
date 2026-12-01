@@ -766,11 +766,17 @@ function typingIn(app: HTMLElement | null) {
 
 /**
  * Показывает раздел в начале его панели. scrollIntoView прокрутил бы и страницу: шапка сайта и шаги уезжали вверх.
- * У раздела без прокручиваемой панели (вкладка на телефоне сама прокручивается) ничего не делает.
+ * Если панель не прокручивается (на телефоне вкладка прокручивается сама), ничего не делает.
  */
 function scrollInPanel(el: HTMLElement | null) {
-  let box = el?.parentElement;
-  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  const box = el && scrollingParent(el.parentElement);
   if (!el || !box) return;
-  box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top, behavior: 'smooth' });
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top, behavior: reduce ? 'auto' : 'smooth' });
+}
+
+/** Ближайший предок, который действительно прокручивается. Обёртка с display: contents (.right на телефоне) не в счёт: у неё нет высоты. */
+function scrollingParent(el: HTMLElement | null): HTMLElement | null {
+  if (!el) return null;
+  return el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY) ? el : scrollingParent(el.parentElement);
 }
