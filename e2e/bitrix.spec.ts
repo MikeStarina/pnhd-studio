@@ -1,5 +1,5 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { acceptedNumber, addToCart, fillCheckout, openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
 
 /** Клиент получает номер сразу, а в Битрикс заявка уходит в фоне: журнал заглушки читаем после доставки. */
@@ -283,6 +283,8 @@ test('вторая заявка того же клиента берёт его �
     await addToCart(page, { M: 1 });
     await fillCheckout(page);
     await page.getByLabel('Телефон').fill('9005550101');
+    // Своя почта и ники: по общим с другими тестами сайт привязал бы заявку к их контакту.
+    await page.getByLabel('Почта').fill('same-client@example.com');
     await page.getByLabel('Ник в Telegram').fill(nick);
     const number = await acceptedNumber(page);
     await page.getByRole('button', { name: 'Оформить заказ' }).click();
@@ -290,7 +292,7 @@ test('вторая заявка того же клиента берёт его �
     await delivered(n);
     return n;
   };
-  const first = await order('@pinhead_test');
+  const first = await order('@same_client');
   const second = await order('@second_nick');
 
   const calls = (await readFile(log!, 'utf8')).trim().split('\n')
@@ -300,6 +302,9 @@ test('вторая заявка того же клиента берёт его �
   expect(created).toHaveLength(1);
   const contactOf = (n: string) => calls.find((c) => c.method === 'crm.deal.add' && c.body.fields.UF_CRM_1700558521016 === n)!.body.fields.CONTACT_ID;
   expect(contactOf(second)).toBe(contactOf(first));
+  // В сделке сказано, на чём основан выбор контакта: менеджер сразу видит спорные случаи.
+  const secondDeal = calls.find((c) => c.method === 'crm.deal.add' && c.body.fields.UF_CRM_1700558521016 === second)!.body.fields;
+  expect(String(secondDeal.COMMENTS)).toContain('Привязан существующий контакт. Совпали: телефон, почта, имя. Не совпали: Telegram');
 
   // Ник из новой заявки дописывается найденному контакту: по нему менеджер открывает чат, а ChatApp связывает переписку.
   // Почта и то, что в контакте уже есть, второй раз не добавляются.
@@ -311,6 +316,64 @@ test('вторая заявка того же клиента берёт его �
       IM: [{ VALUE: 'second_nick', VALUE_TYPE: 'TELEGRAM' }],
     },
   }]);
+});
+
+/** Контакт, который в Битриксе уже есть: заводим его прямо в заглушке. @returns id контакта */
+const seedContact = async (fields: Record<string, unknown>) => {
+  const res = await fetch('http://localhost:3115/rest/1/test/crm.contact.add.json', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fields }),
+  });
+  return ((await res.json()) as { result: number }).result;
+};
+
+/** Одна заявка с изделием из конструктора; телефон, почта и ник — из аргументов. @returns поля созданной сделки и все вызовы */
+const orderWith = async (page: Page, log: string, phone: string, email: string, nick: string) => {
+  await page.route(/mc\.yandex\.ru/, (r) => r.abort());
+  await openConstructor(page);
+  await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
+  await addToCart(page, { M: 1 });
+  await fillCheckout(page);
+  await page.getByLabel('Телефон').fill(phone);
+  await page.getByLabel('Почта').fill(email);
+  await page.getByLabel('Ник в Telegram').fill(nick);
+  const number = await acceptedNumber(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  const n = await number();
+  await delivered(n);
+  const calls = (await readFile(log, 'utf8')).trim().split('\n')
+    .map((l) => JSON.parse(l) as { method: string; body: { id?: number; fields: Record<string, unknown> } });
+  return { calls, deal: calls.find((c) => c.method === 'crm.deal.add' && c.body.fields.UF_CRM_1700558521016 === n)!.body.fields };
+};
+
+test('общий телефон: совпал только номер, имя и почта другие — создаётся новый контакт, в сделке пометка', async ({ page }) => {
+  const log = process.env.BITRIX_STUB_LOG;
+  test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+  const office = await seedContact({
+    NAME: 'Пётр', LAST_NAME: 'Офисный', PHONE: [{ VALUE: '+79005550202', VALUE_TYPE: 'WORK' }], EMAIL: [{ VALUE: 'petr@office.example', VALUE_TYPE: 'WORK' }],
+  });
+
+  const { deal } = await orderWith(page, log!, '9005550202', 'shared-phone@example.com', '@shared_phone');
+
+  expect(deal.CONTACT_ID).not.toBe(office);
+  expect(deal.CONTACT_ID).toBeGreaterThan(office);
+  expect(String(deal.COMMENTS)).toContain(
+    `Создан новый контакт. Телефон совпал с контактом «Пётр Офисный» (ID ${office}), но имя, почта и Telegram другие — возможно, общий номер`,
+  );
+});
+
+test('клиент сменил номер: совпала почта — сделка привязана к его контакту, новый телефон дописан', async ({ page }) => {
+  const log = process.env.BITRIX_STUB_LOG;
+  test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+  const known = await seedContact({
+    NAME: 'Автотестов Тест', PHONE: [{ VALUE: '+79005550303', VALUE_TYPE: 'WORK' }], EMAIL: [{ VALUE: 'New-Phone@example.com', VALUE_TYPE: 'WORK' }],
+  });
+
+  const { deal, calls } = await orderWith(page, log!, '9005550404', 'new-phone@example.com', '@new_phone');
+
+  expect(deal.CONTACT_ID).toBe(known);
+  expect(String(deal.COMMENTS)).toContain('Привязан существующий контакт. Совпали: почта, имя. Не совпали: телефон, Telegram');
+  const update = calls.find((c) => c.method === 'crm.contact.update' && c.body.id === known)!.body.fields;
+  expect(update.PHONE).toEqual([{ VALUE: '+79005550404', VALUE_TYPE: 'WORK' }]);
 });
 
 test('проверка связи с Битриксом закрыта паролем журнала и показывает, дошёл ли вызов, без ключа вебхука', async ({ request }) => {

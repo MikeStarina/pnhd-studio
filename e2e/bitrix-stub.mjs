@@ -8,26 +8,29 @@ writeFileSync(log, '');
 /** Дольше двух тиков повторной отправки в тестах (ORDER_RETRY_EVERY_MS в playwright.bitrix.config.ts). */
 const SLOW_MS = 15_000;
 const RESULT = { 'crm.deal.add': 11 };
-/** Контакты по телефону: первый получает id 7, следующие — по порядку. Так проверяется, что повторный клиент не создаёт второй контакт. */
-const contacts = new Map();
-/** Поля контактов по id: crm.contact.get отдаёт их, crm.contact.update дописывает почту и мессенджеры. */
+/**
+ * Контакты: первый получает id 7, следующие — по порядку. Поиск (crm.duplicate.findbycomm) идёт по телефону и почте
+ * карточек: так проверяется, что повторный клиент не создаёт второй контакт, а общий номер не склеивает разных людей.
+ */
 const cards = new Map();
+const digits = (v) => String(v ?? '').replace(/\D/g, '').slice(-10);
 const result = (method, fields, payload) => {
   if (method === 'crm.contact.add') {
-    const id = 7 + contacts.size;
-    contacts.set(fields?.PHONE?.[0]?.VALUE ?? `no-phone-${id}`, id);
-    cards.set(id, { ID: id, EMAIL: fields?.EMAIL ?? [], IM: fields?.IM ?? [] });
+    const id = 7 + cards.size;
+    cards.set(id, { ID: id, NAME: fields?.NAME ?? '', LAST_NAME: fields?.LAST_NAME ?? '', PHONE: fields?.PHONE ?? [], EMAIL: fields?.EMAIL ?? [], IM: fields?.IM ?? [] });
     return id;
+  }
+  if (method === 'crm.duplicate.findbycomm') {
+    const wanted = (payload.values ?? []).map((v) => (payload.type === 'PHONE' ? digits(v) : String(v).toLowerCase()));
+    const found = [...cards.values()].filter((card) => (payload.type === 'PHONE' ? card.PHONE : card.EMAIL)
+      .some((x) => wanted.includes(payload.type === 'PHONE' ? digits(x.VALUE) : String(x.VALUE).toLowerCase()))).map((card) => card.ID);
+    return found.length ? { CONTACT: found } : [];
   }
   if (method === 'crm.contact.get') return cards.get(Number(payload.id)) ?? { ID: payload.id };
   if (method === 'crm.contact.update') {
     const card = cards.get(Number(payload.id));
-    if (card) for (const key of ['EMAIL', 'IM']) card[key] = [...card[key], ...(fields?.[key] ?? [])];
+    if (card) for (const key of ['PHONE', 'EMAIL', 'IM']) card[key] = [...card[key], ...(fields?.[key] ?? [])];
     return true;
-  }
-  if (method === 'crm.duplicate.findbycomm') {
-    const found = (payload.values ?? []).map((v) => contacts.get(v)).filter(Boolean);
-    return found.length ? { CONTACT: found } : [];
   }
   return RESULT[method] ?? true;
 };
