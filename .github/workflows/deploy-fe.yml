@@ -8,6 +8,13 @@ on:
       - redesign
   workflow_dispatch:
 
+# Одна выкладка на прод за раз: main и redesign выкладывают на один сервер с одним тегом образа.
+# Одновременные выкладки тянут образ параллельно и падают (containerd), а последней может закончиться
+# более старая. Идущая выкладка не прерывается; из ожидающих GitHub оставляет только самую новую.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
 permissions:
   contents: read
   packages: write
