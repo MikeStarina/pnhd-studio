@@ -570,7 +570,7 @@ const CheckoutPage: React.FC = () => {
                 </div>
               )}
 
-              <button type="submit" className={summary.submit} disabled={busy}>
+              <button type="submit" className={styles.submit} disabled={busy}>
                 {busy ? 'Оформляем…' : 'Оформить заказ'}
               </button>
               <p className={styles.note}>Менеджер подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату</p>

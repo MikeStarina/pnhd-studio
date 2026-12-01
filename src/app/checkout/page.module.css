@@ -248,3 +248,37 @@
     margin-bottom: 24px;
   }
 }
+
+/* «Оформить заказ» — кнопка-действие: чёрная таблетка без стрелки (стрелка у кнопки-перехода значит «перейти») */
+.submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--submit-height);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-white);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform var(--duration-press) var(--ease);
+}
+
+.submit:active:not(:disabled) {
+  transform: scale(var(--press-scale));
+}
+
+.submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.submit:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+}
