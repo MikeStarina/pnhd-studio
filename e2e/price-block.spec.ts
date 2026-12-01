@@ -18,7 +18,12 @@ test('блок цен показывает цену по методу, ткан�
   await expect(priceOf('А4')).toHaveText('500 ₽');
   await tier.selectOption('120');
   await expect(priceOf('А3+')).toHaveText('720 ₽');
-  await expect(block.getByRole('link', { name: /Плёнка в метрах/ })).toHaveAttribute('href', '/methods/dtf-pechat#dtfcalculator');
+  // Плёнка в метрах — раскрывается на месте, без перехода
+  const meter = table.locator('..').getByText('до 20 м — 2 200 ₽/м');
+  await expect(meter).toBeHidden();
+  await block.getByText('Плёнка в метрах, без переноса').click();
+  await expect(meter).toBeVisible();
+  await expect(block.getByText('от 100 м −10 %')).toBeVisible();
 
   // DTG: тираж сохраняется, цена зависит от цвета ткани
   await block.getByRole('tab', { name: 'DTG' }).click();

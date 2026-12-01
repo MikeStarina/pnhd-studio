@@ -6,6 +6,7 @@ import { Icon } from '@/features/constructor/ui/icons';
 import BrandMark from '../../site/brand-mark/brand-mark';
 import PriceStage, { type Fabric } from './price-stage';
 import CountUp from './count-up';
+import { DTF_METER } from '@/features/constructor/config/pricing';
 import { priceMethods, tierLabel, type PriceFormat } from './prices';
 import styles from './price-table.module.css';
 
@@ -182,15 +183,23 @@ const PriceTable: React.FC<{ initialSlug?: string }> = ({ initialSlug }) => {
                 <p className={styles.note}>
                   Цена&nbsp;— за&nbsp;один принт на&nbsp;одной стороне вещи.{' '}
                   {item.note ?? 'Тираж считается по всему заказу.'}
-                  {item.id === 'dtf' && (
-                    <>
-                      {' '}
-                      <Link href="/methods/dtf-pechat#dtfcalculator" className={styles.noteLink}>
-                        Плёнка в&nbsp;метрах&nbsp;— в&nbsp;калькуляторе
-                      </Link>
-                    </>
-                  )}
                 </p>
+                {item.id === 'dtf' && (
+                  <details className={styles.meter}>
+                    <summary className={styles.meterToggle}>
+                      Плёнка в&nbsp;метрах, без переноса
+                      <Icon name="chevronDown" size={14} stroke={2} className={styles.meterChevron} />
+                    </summary>
+                    <ul className={styles.meterSteps}>
+                      {DTF_METER.steps.map((step, i) => (
+                        <li key={step.price} className={styles.meterStep}>
+                          {Number.isFinite(step.upTo) ? `до ${step.upTo} м` : `от ${DTF_METER.steps[i - 1].upTo} м`}&nbsp;— {rub(step.price)}/м
+                        </li>
+                      ))}
+                      <li className={`${styles.meterStep} ${styles.meterBulk}`}>от&nbsp;{DTF_METER.bulkFrom}&nbsp;м&nbsp;−10&nbsp;%</li>
+                    </ul>
+                  </details>
+                )}
                 <div className={styles.links}>
                   <Link href={`/methods/${item.slug}`} className={styles.more}>
                     О&nbsp;методе&nbsp;<Icon name="arrowRight" size="1.25em" stroke={2} />
