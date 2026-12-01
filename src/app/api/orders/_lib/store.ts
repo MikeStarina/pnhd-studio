@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { BitrixProgress } from './bitrix';
@@ -64,7 +65,8 @@ export async function findOrder(number: string): Promise<StoredOrder | null> {
  * из повторной отправки, а проверка повтора не узнала бы её.
  */
 async function writeMeta(m: StoredOrder): Promise<void> {
-  const tmp = `${metaOf(m.number)}.${process.pid}.tmp`;
+  // Своё имя у каждой записи: две записи одной заявки не делят временный файл.
+  const tmp = `${metaOf(m.number)}.${randomUUID()}.tmp`;
   await writeFile(tmp, JSON.stringify(m, null, 2));
   await rename(tmp, metaOf(m.number));
 }

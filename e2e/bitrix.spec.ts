@@ -376,6 +376,46 @@ test('клиент сменил номер: совпала почта — сде
   expect(update.PHONE).toEqual([{ VALUE: '+79005550404', VALUE_TYPE: 'WORK' }]);
 });
 
+test('совпала только почта, имя и телефон другие: сделка привязана, но чужие телефон и ник в контакт не дописаны', async ({ page }) => {
+  const log = process.env.BITRIX_STUB_LOG;
+  test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+  const known = await seedContact({
+    NAME: 'Другой', LAST_NAME: 'Человек', PHONE: [{ VALUE: '+79005550505', VALUE_TYPE: 'WORK' }], EMAIL: [{ VALUE: 'one-sign@example.com', VALUE_TYPE: 'WORK' }],
+  });
+
+  const { deal, calls } = await orderWith(page, log!, '9005550606', 'one-sign@example.com', '@one_sign');
+
+  expect(deal.CONTACT_ID).toBe(known);
+  expect(String(deal.COMMENTS)).toContain(
+    'Привязан существующий контакт. Совпали: почта. Не совпали: телефон, Telegram, имя (в контакте — «Другой Человек»). Данные контакта не менялись: совпал один признак',
+  );
+  expect(calls.filter((c) => c.method === 'crm.contact.update' && c.body.id === known)).toHaveLength(0);
+});
+
+test('карточку одного из найденных контактов Битрикс не отдал: сверка идёт по остальным', async ({ page }) => {
+  const log = process.env.BITRIX_STUB_LOG;
+  test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+  const phone = [{ VALUE: '+79005550707', VALUE_TYPE: 'WORK' }];
+  await seedContact({ NAME: 'Недоступный', PHONE: phone });
+  const known = await seedContact({ NAME: 'Тест', LAST_NAME: 'Автотестов', PHONE: phone });
+
+  const { deal } = await orderWith(page, log!, '9005550707', 'card-denied@example.com', '@card_denied');
+
+  expect(deal.CONTACT_ID).toBe(known);
+});
+
+test('имя из одного слова не считается совпадением с полным именем: при общем телефоне создаётся новый контакт', async ({ page }) => {
+  const log = process.env.BITRIX_STUB_LOG;
+  test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+  // В заявке «Тест Автотестов», в контакте — только «Тест».
+  const namesake = await seedContact({ NAME: 'Тест', PHONE: [{ VALUE: '+79005550808', VALUE_TYPE: 'WORK' }] });
+
+  const { deal } = await orderWith(page, log!, '9005550808', 'one-word@example.com', '@one_word');
+
+  expect(deal.CONTACT_ID).toBeGreaterThan(namesake);
+  expect(String(deal.COMMENTS)).toContain(`Создан новый контакт. Телефон совпал с контактом «Тест» (ID ${namesake})`);
+});
+
 test('проверка связи с Битриксом закрыта паролем журнала и показывает, дошёл ли вызов, без ключа вебхука', async ({ request }) => {
   test.skip(!process.env.BITRIX_STUB_LOG, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
   const auth = (p: string) => ({ authorization: `Basic ${Buffer.from(`report:${p}`).toString('base64')}` });

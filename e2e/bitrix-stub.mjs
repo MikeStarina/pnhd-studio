@@ -50,8 +50,13 @@ createServer((req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({ error: 'ERROR_FILE_TOO_LARGE', error_description: 'file too large' }));
     }
-    res.writeHead(200, { 'content-type': 'application/json' });
     const payload = JSON.parse(body || '{}');
+    // Карточку контакта с именем «Недоступный» Битрикс «не отдаёт» — так проверяется сверка при сбое одной карточки.
+    if (method === 'crm.contact.get' && cards.get(Number(payload.id))?.NAME === 'Недоступный') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ error: 'ACCESS_DENIED', error_description: 'access denied' }));
+    }
+    res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ result: method ? result(method, payload.fields, payload) : 'ok' }));
   });
 }).listen(Number(port));

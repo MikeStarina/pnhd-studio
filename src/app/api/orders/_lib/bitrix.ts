@@ -92,14 +92,17 @@ export async function sendToBitrix(
     }
   }
   if (failed.length && !progress.comments.includes(FAILED_NOTE)) {
-    await call('crm.timeline.comment.add', {
+    // Отметка — только когда предупреждение дошло: не дошло — уйдёт при повторе после перезапуска.
+    const warned = await call('crm.timeline.comment.add', {
       fields: {
         ENTITY_ID: dealId, ENTITY_TYPE: 'deal',
         COMMENT: `⚠️ Не удалось приложить файлы: ${failed.join(', ')}. Запросите макет у клиента. Копии 30 дней лежат на сервере сайта.`,
       },
-    }).catch(() => undefined);
-    progress.comments.push(FAILED_NOTE);
-    await save(progress);
+    }).then(() => true, () => false);
+    if (warned) {
+      progress.comments.push(FAILED_NOTE);
+      await save(progress);
+    }
   }
   return failed;
 }
@@ -138,28 +141,46 @@ function contactFields(c: Order['contacts']): { PHONE: Multi[]; EMAIL: Multi[]; 
   };
 }
 
-/** Какие признаки заявки совпали с контактом. Имя совпало, если слова одного имени целиком входят в другое. */
+/**
+ * Одно ли это имя. Да, если слова совпадают полностью (порядок не важен) или одно имя целиком входит в другое
+ * и общих слов не меньше двух: «Игорь Семенов» и «Семенов Игорь Петрович». Одного общего слова мало — «Игорь»
+ * и «Игорь Семенов» при общем телефоне могут быть разными людьми.
+ */
+function sameName(a: string, b: string): boolean {
+  const ours = nameWords(a);
+  const theirs = nameWords(b);
+  const common = ours.filter((w) => theirs.includes(w)).length;
+  if (!common) return false;
+  if (common === ours.length && common === theirs.length) return true;
+  return common >= 2 && (common === ours.length || common === theirs.length);
+}
+
+/** Какие признаки заявки совпали с контактом. */
 function matchedSigns(c: Order['contacts'], card: Card): Sign[] {
   const wanted = contactFields(c);
   const has = (list: Multi[] | undefined, value: string) => (list ?? []).some((x) => same(x.VALUE, value));
-  const ours = nameWords(c.name);
-  const theirs = nameWords(cardName(card));
   const hit: Record<Sign, boolean> = {
     телефон: (card.PHONE ?? []).some((x) => phoneKey(x.VALUE) === phoneKey(c.phone)),
     почта: has(card.EMAIL, c.email),
     Telegram: wanted.IM.some((im) => has(card.IM, im.VALUE)) || wanted.EMAIL.slice(1).some((e) => has(card.EMAIL, e.VALUE)),
-    имя: ours.length > 0 && theirs.length > 0 && (ours.every((w) => theirs.includes(w)) || theirs.every((w) => ours.includes(w))),
+    имя: sameName(c.name, cardName(card)),
   };
   return SIGNS.filter((sign) => hit[sign]);
 }
 
 interface ContactMatch {
   /** Контакт, к которому привязать сделку; нет — создаётся новый. */
-  id?: number;
-  card?: Card;
-  /** Строка для сделки: на чём основан выбор. Нет — клиент новый, пояснять нечего. */
-  note?: string;
+  linked?: { id: number; card: Card; signs: Sign[] };
+  /** Контакт, у которого совпал только телефон: его не берём, но называем в сделке. */
+  shared?: { id: number; card: Card };
 }
+
+/**
+ * Сколько признаков должно совпасть, чтобы дописать контакту телефон, почту и мессенджер из заявки.
+ * По одному признаку (например, только почта) сделку привязываем, но карточку не меняем: иначе чужие телефон
+ * и ник попали бы в контакт другого человека с той же почтой.
+ */
+const SIGNS_TO_UPDATE = 2;
 
 /**
  * Ищет контакт клиента в Битриксе по телефону, почте и нику в Telegram и сверяет найденные с заявкой.
@@ -179,25 +200,29 @@ async function matchContact(o: Order, call: Call): Promise<ContactMatch> {
     .sort((a, b) => a - b).slice(0, CANDIDATES_MAX);
   const candidates: Array<{ id: number; card: Card; signs: Sign[] }> = [];
   for (const id of ids) {
-    const card = await call<Card>('crm.contact.get', { id });
-    candidates.push({ id, card, signs: matchedSigns(c, card) });
+    // Карточку не удалось прочитать (удалена, нет доступа) — сверяем остальных, а не бросаем поиск.
+    const card = await call<Card>('crm.contact.get', { id }).catch((e) => {
+      console.error('[order]', o.number, 'contact', id, e);
+      return null;
+    });
+    if (card) candidates.push({ id, card, signs: matchedSigns(c, card) });
   }
 
   const [best] = candidates
     .filter((x) => (x.signs.includes('телефон') ? x.signs.length > 1 : x.signs.includes('почта') || x.signs.includes('Telegram')))
     .sort((a, b) => b.signs.length - a.signs.length || a.id - b.id);
-  if (best) {
-    const missed = SIGNS.filter((sign) => !best.signs.includes(sign) && (sign !== 'Telegram' || c.telegram))
-      .map((sign) => (sign === 'имя' ? `имя (в контакте — «${cardName(best.card)}»)` : sign));
-    return {
-      id: best.id, card: best.card,
-      note: `Привязан существующий контакт. Совпали: ${best.signs.join(', ')}.${missed.length ? ` Не совпали: ${missed.join(', ')}.` : ''}`,
-    };
-  }
-  const shared = candidates.find((x) => x.signs.includes('телефон'));
-  return shared
-    ? { note: `Создан новый контакт. Телефон совпал с контактом «${cardName(shared.card)}» (ID ${shared.id}), но имя, почта и Telegram другие — возможно, общий номер.` }
-    : {};
+  return best ? { linked: best } : { shared: candidates.find((x) => x.signs.includes('телефон')) };
+}
+
+/** Строка для сделки о привязанном контакте: что совпало, что нет и менялась ли карточка. */
+function linkedNote(c: Order['contacts'], { card, signs }: NonNullable<ContactMatch['linked']>): string {
+  const missed = SIGNS.filter((sign) => !signs.includes(sign) && (sign !== 'Telegram' || c.telegram))
+    .map((sign) => (sign === 'имя' ? `имя (в контакте — «${cardName(card)}»)` : sign));
+  return [
+    `Привязан существующий контакт. Совпали: ${signs.join(', ')}.`,
+    missed.length ? `Не совпали: ${missed.join(', ')}.` : '',
+    signs.length < SIGNS_TO_UPDATE ? 'Данные контакта не менялись: совпал один признак.' : '',
+  ].filter(Boolean).join(' ');
 }
 
 /**
@@ -218,27 +243,36 @@ async function addMissing(id: number, card: Card, c: Order['contacts'], call: Ca
 /** Контакт и сделка заявки. @returns id сделки */
 async function createDeal(o: Order, call: Call): Promise<number> {
   const c = o.contacts;
+  // Поиск не сработал — контакт создаётся, как для нового клиента.
+  const match = await matchContact(o, call).catch((e): ContactMatch => {
+    console.error('[order]', o.number, 'contact lookup:', e);
+    return {};
+  });
   // Контакт — не обязательное условие: если не нашёлся и не создался, сделка всё равно уйдёт с контактами в тексте.
   let contactId: number | undefined;
+  // Строка для сделки: на чём основан выбор контакта. У нового клиента без совпадений пояснять нечего.
   let note: string | undefined;
-  try {
-    // Поиск не сработал — контакт создаётся, как для нового клиента.
-    const match = await matchContact(o, call).catch((e): ContactMatch => {
-      console.error('[order]', o.number, 'contact lookup:', e);
-      return {};
-    });
-    note = match.note;
-    if (match.id && match.card) {
-      contactId = match.id;
-      await addMissing(match.id, match.card, c, call).catch((e) => console.error('[order]', o.number, 'contact update:', e));
-    } else {
-      const { PHONE, EMAIL, IM } = contactFields(c);
-      contactId = await call<number>('crm.contact.add', {
-        fields: { NAME: c.name, OPENED: 'Y', PHONE, EMAIL, ...(IM.length ? { IM } : {}), ADDRESS_CITY: c.city, ADDRESS: c.address },
-      });
+  if (match.linked) {
+    const { id, card, signs } = match.linked;
+    contactId = id;
+    note = linkedNote(c, match.linked);
+    if (signs.length >= SIGNS_TO_UPDATE) {
+      await addMissing(id, card, c, call).catch((e) => console.error('[order]', o.number, 'contact update:', e));
     }
-  } catch (e) {
-    console.error('[order]', o.number, e);
+  } else {
+    const { PHONE, EMAIL, IM } = contactFields(c);
+    contactId = await call<number>('crm.contact.add', {
+      fields: { NAME: c.name, OPENED: 'Y', PHONE, EMAIL, ...(IM.length ? { IM } : {}), ADDRESS_CITY: c.city, ADDRESS: c.address },
+    }).catch((e) => {
+      console.error('[order]', o.number, e);
+      return undefined;
+    });
+    if (match.shared) {
+      note = [
+        contactId ? 'Создан новый контакт.' : 'Новый контакт создать не удалось.',
+        `Телефон совпал с контактом «${cardName(match.shared.card)}» (ID ${match.shared.id}), но имя, почта и Telegram другие — возможно, общий номер.`,
+      ].join(' ');
+    }
   }
 
   return call<number>('crm.deal.add', {
