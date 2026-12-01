@@ -7,8 +7,6 @@ import { constructorHref } from '../../site/links';
 import MoreLink from '../more-link/more-link';
 import styles from './hero.module.css';
 
-const badgeText = 'Реализуем смелые идеи на твоей одежде ✦ ';
-
 /** Вещи мини-конструктора: мокап из конструктора и белый вариант из каталога, с которым он откроется. */
 const picks = [
   { id: 'tshirt', label: 'Футболка', mockup: '/home/constructor/tshirt_regular.webp', slug: 'futbolka-regular-belaya' },
@@ -50,21 +48,6 @@ const Hero: React.FC = () => {
 
         <div className={styles.bottom} data-reveal-group>
           <div className={styles.mini}>
-            {/* Круглая «наклейка» сидит на правом верхнем углу мини-конструктора — как в макете */}
-            <span className={styles.badge} aria-hidden="true">
-              <svg viewBox="0 0 160 160" className={styles.badgeRing}>
-                <defs>
-                  <path id="hero-badge-path" d="M80,80 m-62,0 a62,62 0 1,1 124,0 a62,62 0 1,1 -124,0" />
-                </defs>
-                <text className={styles.badgeText}>
-                  <textPath href="#hero-badge-path" textLength="388">
-                    {badgeText}
-                  </textPath>
-                </text>
-              </svg>
-              <span className={styles.badgeStar} />
-            </span>
-
             <div className={styles.miniChips} role="radiogroup" aria-label="Вещь для принта">
               {picks.map((item) => (
                 <button

@@ -214,8 +214,6 @@
   --direction-row-height: calc(var(--header-offset) + var(--control-height));
   /* Первый экран главной на компьютере занимает окно под шапкой, но не ниже этой высоты */
   --hero-min-height: 600px;
-  /* Круглая наклейка первого экрана, которая заходит на фото */
-  --hero-badge-size: 124px;
   /* Наименьшая ширина карточки «о студии» (она берёт всё место справа от заголовка) и ширина мини-конструктора в нижнем ряду */
   --hero-about-width: 320px;
   --hero-mini-width: 380px;
@@ -327,7 +325,6 @@
     --header-bar-height: 64px;
     --header-gap: 16px;
     --promo-bar-height: 36px;
-    --hero-badge-size: 104px;
     --radius-card: 24px;
     --display-hero: 64px;
     --display-xl: 56px;
@@ -364,7 +361,6 @@
     --display-m: 34px;
     --display-s: 26px;
     --display-list: 21px;
-    --hero-badge-size: 104px;
     --cut-mark: 24px;
     --cut-swatch: 12px;
     --cut-gap: 8px;
