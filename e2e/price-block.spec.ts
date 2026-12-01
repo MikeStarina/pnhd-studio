@@ -38,8 +38,8 @@ test('блок цен показывает цену по методу, ткан�
 
   // Вышивка: одна цена от 20 шт
   await block.getByRole('tab', { name: 'Вышивка' }).click();
-  await expect(block.getByRole('radio')).toHaveCount(1);
-  await expect(block.getByRole('radio', { name: 'от 20 шт' })).toBeChecked();
+  await expect(block.getByRole('radio')).toHaveCount(0);
+  await expect(table.getByRole('columnheader').last()).toHaveText(/от\s20\sшт/i);
   await expect(priceOf('А4')).toHaveText('1 600 ₽');
   await expect(block).toContainText('Тираж — от 20 штук');
 });
