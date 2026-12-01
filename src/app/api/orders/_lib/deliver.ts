@@ -1,8 +1,8 @@
-import { sendToBitrix } from './bitrix';
+import { sendToBitrix, type BitrixProgress } from './bitrix';
 import { dropOldEvents, logEvent } from './events';
 import { dropStaleDrafts } from './mail/drafts';
 import { orderText, type Order } from './parse';
-import { findOrder, listOrders, loadOrder, markAttempt, markDelivered } from './store';
+import { findOrder, listOrders, loadOrder, markAttempt, markDelivered, saveProgress } from './store';
 import { sendToTelegram } from './telegram';
 
 /**
@@ -21,7 +21,10 @@ async function deliver(order: Order): Promise<Delivered> {
   const webhook = process.env.ORDER_BITRIX_WEBHOOK;
   if (webhook) {
     try {
-      return { channel: 'bitrix', filesFailed: await sendToBitrix(order, webhook) };
+      const resume = (await findOrder(order.number))?.bitrix;
+      // Ход отправки — не условие доставки: если запись не удалась, заявка всё равно уходит.
+      const save = (p: BitrixProgress) => saveProgress(order.number, p).catch((e) => console.error('[order]', order.number, 'progress:', e));
+      return { channel: 'bitrix', filesFailed: await sendToBitrix(order, webhook, resume, save) };
     } catch (e) {
       console.error('[order]', order.number, 'bitrix failed:', e);
     }

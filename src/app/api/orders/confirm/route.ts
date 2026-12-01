@@ -14,9 +14,9 @@ import type { ConfirmationMail, MailItem } from '../_lib/mail/types';
  * по id, от клиента — только размеры, количество и суммы. Получатель — почта из заявки с принтом, если она есть.
  */
 export async function POST(req: Request) {
-  const wait = retryAfter(req);
-  if (wait !== null) {
-    return NextResponse.json({ ok: false, error: 'too_many_requests' }, { status: 429, headers: { 'Retry-After': String(wait) } });
+  const limited = retryAfter(req);
+  if (limited) {
+    return NextResponse.json({ ok: false, error: 'too_many_requests' }, { status: 429, headers: { 'Retry-After': String(limited.wait) } });
   }
   const body = parseBody(await req.json().catch(() => null));
   if (!body) return NextResponse.json({ ok: false, error: 'bad_request' }, { status: 400 });

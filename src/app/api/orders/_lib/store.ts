@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, rm, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { BitrixProgress } from './bitrix';
 import { ORDER_NUMBER } from './number';
 import type { FileKind, Order, OrderFile } from './parse';
 
@@ -41,6 +42,8 @@ export interface StoredOrder {
   files?: StoredFile[];
   /** Файлы, которые канал не принял: лежат в files/, пока запись не удалится по сроку. */
   filesKept?: string[];
+  /** Ход отправки в Битрикс — пока заявка не доставлена (см. BitrixProgress). */
+  bitrix?: BitrixProgress;
 }
 
 const dirOf = (number: string) => path.join(DIR, number);
@@ -94,6 +97,12 @@ export async function markDelivered(number: string, channel: string, kept: strin
 export async function markLogged(number: string): Promise<void> {
   const m = await findOrder(number);
   if (m) await writeMeta({ ...m, status: 'logged' });
+}
+
+/** Запоминает ход отправки в Битрикс: повтор после сбоя или перезапуска продолжает с этого места. */
+export async function saveProgress(number: string, bitrix: BitrixProgress): Promise<void> {
+  const m = await findOrder(number);
+  if (m?.status === 'pending') await writeMeta({ ...m, bitrix });
 }
 
 /** Отмечает неудачную попытку доставки. */

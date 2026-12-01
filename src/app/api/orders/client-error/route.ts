@@ -7,7 +7,7 @@ import { sameOrigin } from '../_lib/parse';
 export const dynamic = 'force-dynamic';
 
 /** Шаги оформления, на которых сбой виден только браузеру (checkoutClient.tsx). */
-const STAGES = new Set(['catalog', 'build', 'send']);
+const STAGES = new Set(['catalog', 'number', 'build', 'send']);
 const BODY_MAX = 2048;
 /** Отчёт приходит на каждую неудачную попытку; 30 за 10 минут хватает и с повторами, а журнал не забить. */
 const limited = rateLimit(30);
@@ -20,20 +20,25 @@ const text = (v: unknown, max: number) => (typeof v === 'string' && v ? v.slice(
  */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return new NextResponse(null, { status: 403 });
-  if (limited(req) !== null) return new NextResponse(null, { status: 429 });
+  if (limited(req)) return new NextResponse(null, { status: 429 });
+  // Размер проверяем до чтения: text() читает всё тело в память.
+  const length = Number(req.headers.get('content-length'));
+  if (!length) return new NextResponse(null, { status: 411 });
+  if (length > BODY_MAX) return new NextResponse(null, { status: 413 });
   const raw = await req.text();
-  if (raw.length > BODY_MAX) return new NextResponse(null, { status: 413 });
   const body = parse(raw);
   const stage = text(body?.stage, 20);
   const code = text(body?.code, 100);
   if (!body || !stage || !STAGES.has(stage) || !code) return new NextResponse(null, { status: 400 });
   const number = text(body.number, 20);
   const status = Number(body.status);
+  const clientAt = Date.parse(text(body.at, 30) ?? '');
   await logEvent({
     event: 'client_failed', stage, code,
     ...(Number.isInteger(status) && status > 0 ? { status } : {}),
     ...(text(body.detail, 300) ? { detail: text(body.detail, 300) } : {}),
     ...(number && ORDER_NUMBER.test(number) ? { number } : {}),
+    ...(Number.isNaN(clientAt) ? {} : { clientAt: new Date(clientAt).toISOString() }),
   }, req);
   return new NextResponse(null, { status: 204 });
 }

@@ -24,6 +24,13 @@ const CRM = {
 
 
 /**
+ * Что уже ушло в Битрикс по заявке: сделка, подзаголовки принятых комментариев и файлы, которые он не принял.
+ * Пишется в хранилище по ходу отправки. Если сервер перезапустился посреди неё, повтор продолжает с этого места:
+ * догружает остальное в ту же сделку, а не создаёт вторую.
+ */
+export interface BitrixProgress { dealId: number; comments: string[]; failed: string[] }
+
+/**
  * Заявка в Битрикс24 через входящий вебхук (права: CRM).
  * Создаётся контакт и сделка; файлы прикладываются в ленту сделки тремя комментариями: файлы клиента,
  * одна картинка со всеми макетами на изделии, PDF печати с PDF заказа. JSON макета и PNG печати менеджерам
@@ -31,9 +38,13 @@ const CRM = {
  * чтобы один большой файл не уронил остальные.
  *
  * @param webhook  адрес вебхука вида https://<портал>.bitrix24.ru/rest/<id>/<ключ>/
+ * @param resume   что ушло при прошлой попытке; без него заявка отправляется с начала
+ * @param save     запоминает ход отправки
  * @returns имена недоставленных файлов; бросает ошибку, если не создалась сделка.
  */
-export async function sendToBitrix(o: Order, webhook: string): Promise<string[]> {
+export async function sendToBitrix(
+  o: Order, webhook: string, resume: BitrixProgress | undefined, save: (p: BitrixProgress) => Promise<void>,
+): Promise<string[]> {
   const base = webhook.replace(/\/+$/, '');
   const call = async <T>(method: string, body: unknown): Promise<T> => {
     const r = await fetch(`${base}/${method}.json`, {
@@ -49,6 +60,49 @@ export async function sendToBitrix(o: Order, webhook: string): Promise<string[]>
     return json.result;
   };
 
+  const progress = resume ?? { dealId: await createDeal(o, call), comments: [], failed: [] };
+  if (!resume) await save(progress);
+  const { dealId, failed } = progress;
+
+  const comment = async (text: string, files: OrderFile[]) => {
+    const encoded = await Promise.all(files.map(async (f) => [f.name, Buffer.from(await f.file.arrayBuffer()).toString('base64')]));
+    await call('crm.timeline.comment.add', { fields: { ENTITY_ID: dealId, ENTITY_TYPE: 'deal', COMMENT: text, FILES: encoded } });
+  };
+  for (const g of await fileGroups(o)) {
+    const batches = bySize(g.files);
+    for (const [i, batch] of batches.entries()) {
+      const title = batches.length > 1 ? `${g.title} (${i + 1} из ${batches.length})` : g.title;
+      if (progress.comments.includes(title)) continue;
+      try {
+        await comment([title, ...g.notes].join('\n'), batch);
+      } catch (e) {
+        console.error('[order]', o.number, title, e);
+        for (const f of g.fallback ?? batch) {
+          await comment(`${g.title}: ${f.name}`, [f]).catch((err) => {
+            console.error('[order]', o.number, err);
+            failed.push(f.name);
+          });
+        }
+      }
+      progress.comments.push(title);
+      await save(progress);
+    }
+  }
+  if (failed.length) {
+    await call('crm.timeline.comment.add', {
+      fields: {
+        ENTITY_ID: dealId, ENTITY_TYPE: 'deal',
+        COMMENT: `⚠️ Не удалось приложить файлы: ${failed.join(', ')}. Запросите макет у клиента. Копии 30 дней лежат на сервере сайта.`,
+      },
+    }).catch(() => undefined);
+  }
+  return failed;
+}
+
+type Call = <T>(method: string, body: unknown) => Promise<T>;
+
+/** Контакт и сделка заявки. @returns id сделки */
+async function createDeal(o: Order, call: Call): Promise<number> {
   const c = o.contacts;
   // Контакт — не обязательное условие: если не создался, сделка всё равно уйдёт с контактами в тексте.
   let contactId: number | undefined;
@@ -73,7 +127,7 @@ export async function sendToBitrix(o: Order, webhook: string): Promise<string[]>
     console.error('[order]', o.number, e);
   }
 
-  const dealId = await call<number>('crm.deal.add', {
+  return call<number>('crm.deal.add', {
     fields: {
       TITLE: `Конструктор № ${o.number}: ${o.garment.name}, ${o.qty} шт${o.lines.length > 1 ? `, ${o.lines.length} цв.` : ''}`,
       CATEGORY_ID: CRM.category,
@@ -97,38 +151,6 @@ export async function sendToBitrix(o: Order, webhook: string): Promise<string[]>
     },
     params: { REGISTER_SONET_EVENT: 'Y' },
   });
-
-  const comment = async (text: string, files: OrderFile[]) => {
-    const encoded = await Promise.all(files.map(async (f) => [f.name, Buffer.from(await f.file.arrayBuffer()).toString('base64')]));
-    await call('crm.timeline.comment.add', { fields: { ENTITY_ID: dealId, ENTITY_TYPE: 'deal', COMMENT: text, FILES: encoded } });
-  };
-  const failed: string[] = [];
-  for (const g of await fileGroups(o)) {
-    const batches = bySize(g.files);
-    for (const [i, batch] of batches.entries()) {
-      const title = batches.length > 1 ? `${g.title} (${i + 1} из ${batches.length})` : g.title;
-      try {
-        await comment([title, ...g.notes].join('\n'), batch);
-      } catch (e) {
-        console.error('[order]', o.number, title, e);
-        for (const f of g.fallback ?? batch) {
-          await comment(`${g.title}: ${f.name}`, [f]).catch((err) => {
-            console.error('[order]', o.number, err);
-            failed.push(f.name);
-          });
-        }
-      }
-    }
-  }
-  if (failed.length) {
-    await call('crm.timeline.comment.add', {
-      fields: {
-        ENTITY_ID: dealId, ENTITY_TYPE: 'deal',
-        COMMENT: `⚠️ Не удалось приложить файлы: ${failed.join(', ')}. Запросите макет у клиента. Копии 30 дней лежат на сервере сайта.`,
-      },
-    }).catch(() => undefined);
-  }
-  return failed;
 }
 
 /**

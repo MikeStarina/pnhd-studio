@@ -21,10 +21,10 @@ import { markLogged, saveOrder } from './_lib/store';
  */
 export async function POST(req: Request) {
   ensureRetryLoop();
-  const wait = retryAfter(req);
-  if (wait !== null) {
-    await logEvent({ event: 'rejected', code: 'too_many_requests', status: 429 }, req);
-    return NextResponse.json({ ok: false, error: 'too_many_requests' }, { status: 429, headers: { 'Retry-After': String(wait) } });
+  const limited = retryAfter(req);
+  if (limited) {
+    if (limited.first) await logEvent({ event: 'rejected', code: 'too_many_requests', status: 429 }, req);
+    return NextResponse.json({ ok: false, error: 'too_many_requests' }, { status: 429, headers: { 'Retry-After': String(limited.wait) } });
   }
   let order: Order;
   try {

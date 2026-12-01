@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readdir, rm } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 /**
@@ -9,6 +9,13 @@ import path from 'node:path';
  */
 const DIR = path.join(path.resolve(process.env.ORDER_STORE_DIR || 'data/orders'), 'events');
 const KEEP_MONTHS = 3;
+/**
+ * Предел файла месяца. Журнал делит диск с заявками: поток запросов с тысяч адресов не должен занять место,
+ * нужное заявкам. Обычный месяц — сотни килобайт; сверх предела события не пишутся до следующего месяца.
+ */
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+/** Размер файлов журнала: с диска читается один раз, дальше считается по записанному. */
+const sizes = new Map<string, number>();
 
 export type OrderEvent =
   | { event: 'number'; number: string }
@@ -16,17 +23,21 @@ export type OrderEvent =
   | { event: 'rejected'; code: string; status: number; bytes?: number }
   | { event: 'delivered'; number: string; channel: string; ms: number; filesFailed: string[]; retry: boolean }
   | { event: 'delivery_failed'; number: string; error: string; retry: boolean }
-  | { event: 'client_failed'; stage: string; code: string; status?: number; detail?: string; number?: string };
+  | { event: 'client_failed'; stage: string; code: string; status?: number; detail?: string; number?: string; clientAt?: string };
 
 /** Пишет событие в журнал и в лог сервера. Сбой записи не мешает приёму заявки. */
 export async function logEvent(e: OrderEvent, req?: Request): Promise<void> {
   const at = new Date();
   const ua = req?.headers.get('user-agent')?.slice(0, 200);
-  const line = JSON.stringify({ at: at.toISOString(), ...e, ...(ua ? { ua } : {}) });
-  console.log('[order-event]', line);
+  const line = `${JSON.stringify({ at: at.toISOString(), ...e, ...(ua ? { ua } : {}) })}\n`;
+  const file = path.join(DIR, `${at.toISOString().slice(0, 7)}.jsonl`);
   try {
+    const size = sizes.get(file) ?? (await stat(file).catch(() => null))?.size ?? 0;
+    if (size >= MAX_FILE_BYTES) return;
+    sizes.set(file, size + Buffer.byteLength(line));
+    console.log('[order-event]', line.trimEnd());
     await mkdir(DIR, { recursive: true });
-    await appendFile(path.join(DIR, `${at.toISOString().slice(0, 7)}.jsonl`), `${line}\n`);
+    await appendFile(file, line);
   } catch (err) {
     console.error('[order-event] not written:', err);
   }

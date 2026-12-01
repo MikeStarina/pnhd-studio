@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { acceptedNumber, addToCart, fillCheckout, openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
 
@@ -230,6 +230,46 @@ test('медленный Битрикс: клиент сразу получае�
     .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } })
     .filter((c) => c.method === 'crm.deal.add' && c.body.fields.UF_CRM_1700558521016 === n);
   expect(deals).toHaveLength(1);
+});
+
+test('заявка, у которой сделка уже создана, после перезапуска догружается в ту же сделку, а не создаёт вторую', async ({ page }) => {
+  const log = process.env.BITRIX_STUB_LOG;
+  test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+
+  await page.route(/mc\.yandex\.ru/, (r) => r.abort());
+  await openConstructor(page);
+  await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
+  await addToCart(page, { M: 1 });
+  await fillCheckout(page, undefined, false);
+  const pdf = Buffer.from('%PDF-1.6\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+  // Медленный файл держит заявку недоставленной: пока она лежит на диске с файлами, снимаем копию.
+  await page.locator('input[type=file][multiple]').setInputFiles([{ name: 'медленный.pdf', mimeType: 'application/pdf', buffer: pdf }]);
+  const number = await acceptedNumber(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  const n = await number();
+
+  // Копия — заявка прошлого процесса: сделка 4242 создана, файлы клиента уже ушли, сервер перезапустился.
+  const copy = 'ST-9997';
+  const dir = `data/e2e-orders-bitrix/${copy}`;
+  await cp(`data/e2e-orders-bitrix/${n}`, dir, { recursive: true });
+  const meta = JSON.parse(await readFile(`${dir}/meta.json`, 'utf8')) as { order: Record<string, unknown> } & Record<string, unknown>;
+  await writeFile(`${dir}/meta.json`, JSON.stringify({
+    ...meta, number: copy, fingerprint: 'copy', order: { ...meta.order, number: copy },
+    bitrix: { dealId: 4242, comments: ['Файлы клиента'], failed: [] },
+  }));
+  try {
+    await expect.poll(async () => (JSON.parse(await readFile(`${dir}/meta.json`, 'utf8')) as { status: string }).status, { timeout: 60_000 })
+      .toBe('delivered');
+    const calls = (await readFile(log!, 'utf8')).trim().split('\n')
+      .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
+    expect(calls.filter((c) => c.method === 'crm.deal.add' && c.body.fields.UF_CRM_1700558521016 === copy)).toHaveLength(0);
+    const comments = calls.filter((c) => c.method === 'crm.timeline.comment.add' && c.body.fields.ENTITY_ID === 4242)
+      .map((c) => String(c.body.fields.COMMENT).split('\n')[0]);
+    expect(comments).toEqual(['Макет на изделии', 'Файлы печати PDF в размер']);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+  await delivered(n);
 });
 
 test('проверка связи с Битриксом закрыта паролем журнала и показывает, дошёл ли вызов, без ключа вебхука', async ({ request }) => {

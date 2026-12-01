@@ -5,7 +5,8 @@ import { useAppSelector, useAppDispatch } from '@/redux/redux-hooks';
 import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
 import { actions as designActions } from '@/redux/cart-designs-slice/cart-designs.slice';
 import { useDesignPrices } from '@/features/constructor/cart/useDesignPrice';
-import { buildDesignOrder, sendDesignOrder, TooManyOrders } from '@/features/constructor/cart/sendDesign';
+import { buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders } from '@/features/constructor/cart/sendDesign';
+import { flushFailures, reportFailure, type Failure, type FailureStage } from './failure-report';
 import { deleteDesignAssets, getAsset } from '@/features/constructor/cart/assets';
 import type { CartDesign } from '@/features/constructor/cart/types';
 import { methodsLabel, mixedMethods, SIDE_LABEL, sideMethod } from '@/features/constructor/model/types';
@@ -141,26 +142,14 @@ const catalogFailure = (error: unknown) => {
   return new CatalogOrderFailed(typeof e.status === 'number' ? e.status : undefined, String(detail).slice(0, 300));
 };
 
-/**
- * Сообщает серверу сайта, на каком шаге сорвалось оформление (api/orders/client-error): иначе сбой, который видит
- * только браузер (ответ api.pnhd.ru, обрыв связи), нигде не остаётся. Без контактов покупателя.
- */
-const reportFailure = (stage: 'catalog' | 'build' | 'send', err: unknown, number?: string) => {
-  const status = err instanceof CatalogOrderFailed ? err.status : Number(/^order_(\d+)$/.exec(err instanceof Error ? err.message : '')?.[1]) || undefined;
-  void fetch('/api/orders/client-error', {
-    method: 'POST',
-    keepalive: true,
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      stage,
-      code: err instanceof Error ? err.message.slice(0, 100) || err.name : String(err).slice(0, 100),
-      status,
-      // Браузер сам знает, что сети нет: это отличает обрыв связи от сбоя сервера.
-      detail: err instanceof CatalogOrderFailed ? err.detail : navigator.onLine ? undefined : 'offline',
-      number,
-    }),
-  }).catch(() => undefined);
-};
+/** Отчёт о сбое для журнала сервера: код ошибки, статус ответа и текст ответа api.pnhd.ru. */
+const failureOf = (stage: FailureStage, err: unknown, number?: string): Failure => ({
+  stage,
+  code: err instanceof Error ? err.message.slice(0, 100) || err.name : String(err).slice(0, 100),
+  status: err instanceof CatalogOrderFailed ? err.status : Number(/_(\d{3})$/.exec(err instanceof Error ? err.message : '')?.[1]) || undefined,
+  detail: err instanceof CatalogOrderFailed ? err.detail : undefined,
+  number,
+});
 
 const plural = new Intl.PluralRules('ru');
 const minutesLabel = (n: number) => {
@@ -269,6 +258,14 @@ const CheckoutPage: React.FC = () => {
   const [createOrder, { isLoading }] = useCreateOrderMutation();
   const [validatePromocode, { isLoading: isPromoLoading, reset: resetPromo }] = usePromocodeValidationMutation();
 
+  // Отчёты о сбоях, которые не ушли из-за обрыва связи, досылаем при открытии оформления и когда связь вернулась.
+  useEffect(() => {
+    const flush = () => void flushFailures();
+    flush();
+    window.addEventListener('online', flush);
+    return () => window.removeEventListener('online', flush);
+  }, []);
+
   useEffect(() => {
     return () => {
       dispatch(cartActions.setDelivery(false));
@@ -312,7 +309,7 @@ const CheckoutPage: React.FC = () => {
     });
     designs.forEach((design, i) => { if (!done.designs.has(design.id)) track('order_send', goalParams(i)); });
     // Шаг и номер — для отчёта о сбое: по ним видно, где сорвалась попытка.
-    let stage: 'catalog' | 'build' | 'send' = 'catalog';
+    let stage: FailureStage = 'catalog';
     let number: string | undefined;
     try {
       if (order.length && !done.catalog) {
@@ -323,17 +320,18 @@ const CheckoutPage: React.FC = () => {
       }
       for (const [i, design] of designs.entries()) {
         if (done.designs.has(design.id)) continue;
+        // Номер — отдельным шагом и сразу в память оформления: сбой сборки его не теряет, повтор берёт тот же.
+        stage = 'number';
+        number = done.numbers.get(design.id) ?? (await issueNumber());
+        done.numbers.set(design.id, number);
+        saveSent(cart.order, done);
         stage = 'build';
-        number = done.numbers.get(design.id);
         // Файлы для печати — одним набором в заявку первого изделия, чтобы менеджер не получил их дважды.
         const built = await buildDesignOrder(
-          design, designContacts(cart, done.catalog, feedback, i > 0 && printFiles.length ? done.designs.get(designs[0].id) : undefined), done.numbers.get(design.id),
+          design, designContacts(cart, done.catalog, feedback, i > 0 && printFiles.length ? done.designs.get(designs[0].id) : undefined), number,
           i === 0 ? printFiles : [],
         );
-        done.numbers.set(design.id, built.number);
-        saveSent(cart.order, done);
         stage = 'send';
-        number = built.number;
         const accepted = await sendDesignOrder(built);
         done.designs.set(design.id, accepted);
         saveSent(cart.order, done);
@@ -341,7 +339,7 @@ const CheckoutPage: React.FC = () => {
       }
     } catch (err) {
       if (designs.length) track('order_error', { message: String(err).slice(0, 100) });
-      reportFailure(stage, err, number);
+      reportFailure(failureOf(stage, err, number));
       sending.current = false;
       setPending(false);
       setReason(failReason(err));
