@@ -31,10 +31,11 @@ test('на главной блок цен по-прежнему открыт н�
 
 test('в HTML страницы метода есть цены всех методов, а форматы — обычным текстом', async ({ request }) => {
   const html = flat(await (await request.get('/methods/dtf-pechat')).text());
-  expect(html).toContain('1050₽');
-  expect(html).toContain('2100₽');
+  // А3+ на 1–9 шт, белая ткань (выбор по умолчанию): DTF, DTG, термотрансфер; А3 вышивки
   expect(html).toContain('1100₽');
-  expect(html).toContain('1200₽');
+  expect(html).toContain('950₽');
+  expect(html).toContain('1400₽');
+  expect(html).toContain('2100₽');
   // Подпись формата лежит в ячейке строки, а не только внутри кнопки
   expect(html).toMatch(/<thscope="row"[^>]*><span[^>]*>А3\+/);
 });
@@ -55,6 +56,6 @@ for (const path of ['/methods/shelkografiya', '/methods/shelkografiya/shelkograf
     await expect(page.getByRole('tab')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Передать менеджеру/ }).first()).toBeVisible();
     const html = flat(await (await request.get(path)).text());
-    expect(html).not.toContain('1050₽');
+    expect(html).not.toContain('1400₽');
   });
 }

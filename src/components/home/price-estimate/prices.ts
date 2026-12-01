@@ -1,61 +1,61 @@
-/**
- * Цены нанесения с главной studio.pnhd.ru (блок «Рассчитайте стоимость», ноябрь 2026). Цена — за один принт.
- * Размеры форматов A — стандартные листы, «Мини» и A3+ — как в конструкторе (features/constructor/config/pricing.ts).
- */
-export type PriceFormat = {
-  name: string;
-  /** Ширина и высота в сантиметрах */
-  w: number;
-  h: number;
-  /** Цена по колонкам метода */
-  prices: number[];
-};
+import { PRICE_LISTS, PRINT_SIZES, type FormatPrice, type PriceMethodId, type PrintFormat } from '@/features/constructor/config/pricing';
+
+/** Цены блока «Цены на печать» — из прайса студии (`config/pricing.ts`), того же, по которому считают конструктор и заявка. */
+export type PriceFormat = FormatPrice & { label: string };
 
 export type PriceMethod = {
-  id: string;
+  id: PriceMethodId | 'embroidery';
   name: string;
   slug: string;
-  columns: string[];
-  /** Своя оговорка вместо общей «Скидки на тираж — у менеджера» */
-  note?: string;
+  /** Цена зависит от цвета ткани (DTG) */
+  byFabric: boolean;
+  tiers: number[];
   formats: PriceFormat[];
+  /** Своя оговорка вместо общей «тираж считается по всему заказу» */
+  note?: string;
 };
 
-const mini = (price: number): PriceFormat => ({ name: 'Мини', w: 8, h: 8, prices: [price] });
-const a6 = (...prices: number[]): PriceFormat => ({ name: 'А6', w: 10.5, h: 14.8, prices });
-const a5 = (...prices: number[]): PriceFormat => ({ name: 'А5', w: 14.8, h: 21, prices });
-const a4 = (...prices: number[]): PriceFormat => ({ name: 'А4', w: 21, h: 29.7, prices });
-const a3 = (...prices: number[]): PriceFormat => ({ name: 'А3', w: 29.7, h: 42, prices });
-const a3plus = (...prices: number[]): PriceFormat => ({ name: 'А3+', w: 32.9, h: 48.3, prices });
+const LABEL: Record<PrintFormat, string> = { Mini: 'Мини', A6: 'А6', A5: 'А5', A4: 'А4', A3: 'А3', 'A3+': 'А3+' };
+
+const method = (id: PriceMethodId, name: string, slug: string): PriceMethod => ({
+  id,
+  name,
+  slug,
+  byFabric: PRICE_LISTS[id].formats.some((format) => format.white.join() !== format.colored.join()),
+  tiers: PRICE_LISTS[id].tiers,
+  formats: PRICE_LISTS[id].formats.map((format) => ({ ...format, label: LABEL[format.name] })),
+});
 
 export const priceMethods: PriceMethod[] = [
-  {
-    id: 'dtg',
-    name: 'DTG',
-    slug: 'pryamaya-dtg-pechat',
-    columns: ['На\u00a0белом', 'На\u00a0цветном'],
-    formats: [a6(400, 500), a5(500, 650), a4(650, 800), a3(800, 900), a3plus(900, 1100)],
-  },
-  {
-    id: 'dtf',
-    name: 'DTF',
-    slug: 'dtf-pechat',
-    columns: ['Цена'],
-    formats: [mini(400), a6(450), a5(550), a4(700), a3(850), a3plus(1050)],
-  },
-  {
-    id: 'transfer',
-    name: 'Термотрансфер',
-    slug: 'termotransfernaya-pechat',
-    columns: ['Цена'],
-    formats: [mini(400), a6(550), a5(700), a4(950), a3(1050), a3plus(1200)],
-  },
+  method('dtg', 'DTG', 'pryamaya-dtg-pechat'),
+  method('dtf', 'DTF', 'dtf-pechat'),
+  method('flex', 'Термотрансфер', 'termotransfernaya-pechat'),
+  // Вышивки нет в прайсе студии и в конструкторе: цены прежнего сайта, одна цена на любой тираж от 20 шт
   {
     id: 'embroidery',
     name: 'Вышивка',
     slug: 'vishivka',
-    columns: ['Цена'],
-    note: 'Тираж\u00a0— от\u00a020\u00a0штук',
-    formats: [a6(900), a5(1100), a4(1600), a3(2100)],
+    byFabric: false,
+    tiers: [20],
+    note: 'Тираж — от 20 штук, цена не зависит от тиража.',
+    formats: (
+      [
+        ['A6', 900],
+        ['A5', 1100],
+        ['A4', 1600],
+        ['A3', 2100],
+      ] as const
+    ).map(([name, price]) => ({
+      name,
+      w: PRINT_SIZES[name][0],
+      h: PRINT_SIZES[name][1],
+      white: [price],
+      colored: [price],
+      label: LABEL[name],
+    })),
   },
 ];
+
+/** «1–9 шт» для первой ступени с одной штуки, «от 25 шт» — для остальных */
+export const tierLabel = (tiers: number[], index: number) =>
+  index === 0 && tiers[0] === 1 && tiers.length > 1 ? `1–${tiers[1] - 1} шт` : `от ${tiers[index]} шт`;

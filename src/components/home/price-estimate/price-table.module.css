@@ -300,6 +300,112 @@
   white-space: nowrap;
 }
 
+/* Тираж — маленький выпадающий список в заголовке колонки цен: контурная «таблетка» капсом, как метки сайта */
+.tierPick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.tierSelect {
+  appearance: none;
+  height: var(--price-pick-height);
+  padding: 0 var(--price-pick-chevron-space) 0 var(--price-pick-pad);
+  border: var(--border-control) solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+.tierSelect:hover {
+  background: var(--color-ink);
+  color: var(--color-white);
+}
+
+.tierSelect:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.tierChevron {
+  position: absolute;
+  right: var(--price-pick-chevron-inset);
+  color: var(--color-ink);
+  pointer-events: none;
+  transition: color var(--duration) var(--ease);
+}
+
+.tierPick:hover .tierChevron {
+  color: var(--color-white);
+}
+
+.meter {
+  font-size: var(--text-xs);
+  color: var(--color-ink-64);
+}
+
+/* Строка-переключатель: синяя, как ссылки блока; шеврон поворачивается, когда цены открыты */
+.meterToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--price-chip-gap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.meterToggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.meterChevron {
+  transition: transform var(--duration-enter) var(--ease);
+}
+
+.meterToggle[aria-expanded='true'] .meterChevron {
+  transform: rotate(180deg);
+}
+
+/* Высоту анимирует Motion на обёртке без отступов: так она сворачивается ровно до нуля */
+.meterPanel {
+  overflow: hidden;
+}
+
+/* Цены метра — белые «таблетки» в строку, скидка за длину — салатовая */
+.meterSteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--price-chip-gap);
+  margin: 0;
+  padding: var(--price-meter-offset) 0 0;
+  list-style: none;
+}
+
+.meterStep {
+  padding: var(--price-chip-pad-y) var(--price-chip-pad-x);
+  border-radius: var(--radius-pill);
+  background: var(--color-white);
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+.meterBulk {
+  background: var(--color-lime);
+}
 .th.price {
   font-size: var(--text-caption);
   font-weight: var(--weight-medium);

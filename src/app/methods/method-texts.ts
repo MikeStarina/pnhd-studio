@@ -1,7 +1,7 @@
 import methodsData from '@/app/utils/print-methods-data';
 import { ssOptions } from '@/app/utils/method-options-data';
-import { prices } from '@/app/utils/constants';
 import { methodPanels } from '@/components/home/print-methods/data';
+import { priceMethods } from '@/components/home/price-estimate/prices';
 import type { LandingFacts } from '@/components/site/landing/landing-intro';
 import { factList } from '@/components/site/landing/landing-texts';
 
@@ -57,28 +57,23 @@ export const optionFacts = (option: MethodOption): LandingFacts => ({
   cons: factList(option.cons),
 });
 
-/** Группа таблицы цен для способа печати. У шелкографии своей группы нет — цена считается по тиражу. */
-const priceGroups: Record<string, string> = {
-  'pryamaya-dtg-pechat': 'DTG',
-  'dtf-pechat': 'DTF',
-  'termotransfernaya-pechat': 'ТЕРМОПЕРЕНОС',
-  vishivka: 'ВЫШИВКА',
-};
-
-/** Предложения для разметки Service: цены этого способа из таблицы цен сайта, «400/500» — на белой и цветной ткани */
+/**
+ * Предложения для разметки Service: цены этого способа из прайса блока цен на 1–9 шт (у вышивки — её цена от 20 шт).
+ * Где цена зависит от цвета ткани (DTG), — два предложения. У шелкографии цен в прайсе нет — предложений нет.
+ */
 export const serviceOffers = (methodSlug: string): Record<string, string>[] | undefined => {
-  const group = prices.find((item) => item.name === priceGroups[methodSlug]);
-  return group?.prices.flatMap((price) => {
-    const cleaned = price.price.replace(/Р\./g, '').trim();
-    const offer = (value: string, description: string) => ({
+  const method = priceMethods.find((item) => item.slug === methodSlug);
+  return method?.formats.flatMap((format) => {
+    const offer = (price: number, description: string) => ({
       '@type': 'Offer',
-      price: value,
+      price: String(price),
       priceCurrency: 'RUB',
       description,
       availability: 'https://schema.org/InStock',
     });
-    if (!cleaned.includes('/')) return [offer(cleaned, `${group.name} ${price.format}`)];
-    const [white, color] = cleaned.split('/').map((value) => value.trim());
-    return [offer(white, `${group.name} ${price.format} на белой ткани`), offer(color, `${group.name} ${price.format} на цветной ткани`)];
+    const name = `${method.name} ${format.label}`;
+    return method.byFabric
+      ? [offer(format.white[0], `${name} на белой ткани`), offer(format.colored[0], `${name} на цветной ткани`)]
+      : [offer(format.white[0], name)];
   });
 };

@@ -20,21 +20,38 @@ test.describe('калькулятор DTF', () => {
     await fill(page, '20', '30', '12');
 
     const block = calculator(page);
-    await expect(block.getByRole('definition')).toHaveText(['1,86 м', '20 × 30 см', 'по ширине', '12 шт', '4 000 ₽', '1 800 ₽']);
-    await expect(block.getByText('5 800 ₽')).toBeVisible();
+    await expect(block.getByRole('definition')).toHaveText(['1,86 м', '20 × 30 см', 'по ширине', '12 шт', '4 400 ₽', '1 800 ₽']);
+    await expect(block.getByText('6 200 ₽')).toBeVisible();
     await expect(block.getByLabel('Ширина принта, см')).toHaveValue('20');
     await expect(block.getByLabel('Количество, шт')).toHaveValue('12');
   });
 
+  // Принт 9×19 см занимает ряд 20 см по 5 штук: 500 шт = ровно 20 м плёнки
+  const priceByLength: { qty: string; length: string; film: string; transfer: string; total: string; note: string }[] = [
+    { qty: '500', length: '20 м', film: '44 000 ₽', transfer: '75 000 ₽', total: '119 000 ₽', note: '20 м: 20 × 2 200 ₽' },
+    { qty: '1250', length: '50 м', film: '75 000 ₽', transfer: '187 500 ₽', total: '262 500 ₽', note: '50 м — вторая ступень цены метра' },
+    { qty: '1255', length: '50,2 м', film: '45 900 ₽', transfer: '188 250 ₽', total: '234 150 ₽', note: '50,2 м округляется до 51: 51 × 900 ₽' },
+    { qty: '2500', length: '100 м', film: '81 000 ₽', transfer: '375 000 ₽', total: '456 000 ₽', note: '100 м: 100 × 900 ₽ минус 10 %' },
+  ];
+
+  for (const { qty, length, film, transfer, total, note } of priceByLength) {
+    test(`цена плёнки по длине заказа, ${note}`, async ({ page }) => {
+      await fill(page, '9', '19', qty);
+      const block = calculator(page);
+      await expect(block.getByRole('definition')).toHaveText([length, '9 × 19 см', 'по ширине', `${Number(qty).toLocaleString('ru-RU')} шт`, film, transfer]);
+      await expect(block.getByText(total)).toBeVisible();
+    });
+  }
+
   test('при ошибке ввода убирает прежний результат', async ({ page }) => {
     await fill(page, '20', '30', '12');
-    await expect(calculator(page).getByText('5 800 ₽')).toBeVisible();
+    await expect(calculator(page).getByText('6 200 ₽')).toBeVisible();
 
     await calculator(page).getByLabel('Количество, шт').fill('0');
     await calculator(page).getByRole('button', { name: 'Рассчитать' }).click();
 
     await expect(calculator(page).getByText('Введи целое число больше нуля')).toBeVisible();
-    await expect(calculator(page).getByText('5 800 ₽')).toHaveCount(0);
+    await expect(calculator(page).getByText('6 200 ₽')).toHaveCount(0);
   });
 
   test('принт 50×50 см не помещается: обе стороны больше 49 см', async ({ page }) => {

@@ -1,5 +1,6 @@
 import React from 'react';
 import { FRAME, SHAPES } from '@/features/constructor/config/garment-shapes';
+import { PRICE_LISTS } from '@/features/constructor/config/pricing';
 import { resolveColorHex } from '@/app/utils/product-colors';
 import type { PriceFormat } from './prices';
 import styles from './price-stage.module.css';
@@ -23,8 +24,9 @@ const zone = SHAPES.tshirt_regular.areas.front;
 const perCmX = zone.width / zone.widthCm;
 const perCmY = (perCmX * FRAME.w) / FRAME.h;
 const CHEST_CM = 7;
-/** Самый большой формат: рамка нарисована под него, остальные — вырез из неё */
-const MAX = { w: 32.9, h: 48.3 };
+/** Рамка — под самый широкий и самый высокий формат прайса, остальные — вырез из неё */
+const all = Object.values(PRICE_LISTS).flatMap((list) => list.formats);
+const MAX = { w: Math.max(...all.map((f) => f.w)), h: Math.max(...all.map((f) => f.h)) };
 const box = {
   left: 0.5 - (MAX.w * perCmX) / 2,
   top: (zone.collar?.y ?? zone.y) + CHEST_CM * perCmY,
