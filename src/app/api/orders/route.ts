@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { deliverAndMark, ensureRetryLoop, hasChannel, logOrder } from './_lib/deliver';
+import { logEvent } from './_lib/events';
 import { BadOrder, DuplicateOrder, parseOrder, type Order } from './_lib/parse';
 import { recordOrder } from './_lib/ledger';
 import { saveDraft } from './_lib/mail/drafts';
@@ -11,24 +12,34 @@ import { markLogged, saveOrder } from './_lib/store';
  * 0. С одного адреса — не больше 20 заявок за 10 минут (_lib/limit.ts), иначе 429.
  * 1. Заявка проверяется; повторная отправка той же заявки (тот же номер и содержимое) второй сделки не создаёт.
  * 2. Заявка записывается в журнал (_lib/ledger.ts) и с файлами сохраняется на диск (ORDER_STORE_DIR).
- * 3. Отправляется в канал: Битрикс24, иначе Telegram (см. _lib/deliver.ts).
- * Если канал не ответил, клиент всё равно получает номер: заявка лежит на диске и уходит при повторных
- * попытках. Без настроенных каналов (локальная разработка) заявка остаётся на диске и в логе сервера.
+ * 3. Клиент сразу получает номер, а заявка уходит в канал в фоне: Битрикс24, иначе Telegram (см. _lib/deliver.ts).
+ *    Битрикс принимает файлы минутами — так долго клиента не держим: телефон обрывает запрос, и покупатель видит
+ *    ошибку, хотя заявка принята. Не дошла — уходит при повторных попытках.
+ *    Если диск недоступен, заявка отправляется сразу и считается принятой, только если дошла до канала.
+ * Без настроенных каналов (локальная разработка) заявка остаётся на диске и в логе сервера.
+ * Каждый отказ и каждая принятая заявка пишутся в журнал событий (_lib/events.ts).
  */
 export async function POST(req: Request) {
   ensureRetryLoop();
-  const wait = retryAfter(req);
-  if (wait !== null) {
-    return NextResponse.json({ ok: false, error: 'too_many_requests' }, { status: 429, headers: { 'Retry-After': String(wait) } });
+  const limited = retryAfter(req);
+  if (limited) {
+    if (limited.first) await logEvent({ event: 'rejected', code: 'too_many_requests', status: 429 }, req);
+    return NextResponse.json({ ok: false, error: 'too_many_requests' }, { status: 429, headers: { 'Retry-After': String(limited.wait) } });
   }
   let order: Order;
   try {
     order = await parseOrder(req);
   } catch (e) {
     if (e instanceof DuplicateOrder) return NextResponse.json({ ok: true, number: e.number, duplicate: true });
-    if (e instanceof BadOrder) return NextResponse.json({ ok: false, error: e.code }, { status: e.status });
+    const bad = e instanceof BadOrder;
+    await logEvent({
+      event: 'rejected', code: bad ? e.code : `error: ${String(e).slice(0, 200)}`, status: bad ? e.status : 500,
+      bytes: Number(req.headers.get('content-length')) || undefined,
+    }, req);
+    if (bad) return NextResponse.json({ ok: false, error: e.code }, { status: e.status });
     throw e;
   }
+  await logEvent({ event: 'received', number: order.number, bytes: Number(req.headers.get('content-length')) || 0 }, req);
   const done = (delivered: string, filesFailed = 0) =>
     NextResponse.json({ ok: true, number: order.number, delivered, filesFailed });
 
@@ -51,12 +62,15 @@ export async function POST(req: Request) {
     if (stored) await markLogged(order.number).catch(() => undefined);
     return done('log');
   }
+  if (stored) {
+    void deliverAndMark(order).catch((e) => console.error('[order]', order.number, 'delivery failed:', e));
+    return done('queued');
+  }
   try {
     const res = await deliverAndMark(order);
     return done(res.channel, res.filesFailed.length);
   } catch (e) {
     console.error('[order]', order.number, 'delivery failed:', e);
-    if (stored) return done('stored');
     logOrder(order);
     return NextResponse.json({ ok: false, error: 'delivery_failed' }, { status: 502 });
   }

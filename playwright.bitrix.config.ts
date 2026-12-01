@@ -35,6 +35,8 @@ export default defineConfig({
         ORDER_LEDGER_TOKEN: 'e2e-bitrix-ledger',
         // Страница здоровья открывает ключевые страницы на этом же сервере.
         HEALTH_SELF_URL: `http://localhost:${PORT}`,
+        // Повторная отправка — раз в 3 с, а не в 5 мин: так тест видит, не уходит ли заявка второй раз.
+        ORDER_RETRY_EVERY_MS: '3000',
       },
     },
   ],

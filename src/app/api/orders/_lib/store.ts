@@ -1,5 +1,7 @@
-import { mkdir, readdir, readFile, rm, statfs, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readdir, readFile, rename, rm, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { BitrixProgress } from './bitrix';
 import { ORDER_NUMBER } from './number';
 import type { FileKind, Order, OrderFile } from './parse';
 
@@ -41,6 +43,8 @@ export interface StoredOrder {
   files?: StoredFile[];
   /** Файлы, которые канал не принял: лежат в files/, пока запись не удалится по сроку. */
   filesKept?: string[];
+  /** Ход отправки в Битрикс — пока заявка не доставлена (см. BitrixProgress). */
+  bitrix?: BitrixProgress;
 }
 
 const dirOf = (number: string) => path.join(DIR, number);
@@ -55,7 +59,17 @@ export async function findOrder(number: string): Promise<StoredOrder | null> {
   }
 }
 
-const writeMeta = (m: StoredOrder) => writeFile(metaOf(m.number), JSON.stringify(m, null, 2));
+/**
+ * Запись через временный файл и rename: файл meta.json всегда целый. Запись поверх оставила бы его пустым,
+ * если процесс остановили посреди неё, и недописанным для того, кто читает в этот момент, — заявка пропала бы
+ * из повторной отправки, а проверка повтора не узнала бы её.
+ */
+async function writeMeta(m: StoredOrder): Promise<void> {
+  // Своё имя у каждой записи: две записи одной заявки не делят временный файл.
+  const tmp = `${metaOf(m.number)}.${randomUUID()}.tmp`;
+  await writeFile(tmp, JSON.stringify(m, null, 2));
+  await rename(tmp, metaOf(m.number));
+}
 
 /** Сохраняет принятую заявку с файлами. Бросает ошибку, если диск недоступен. */
 export async function saveOrder(o: Order): Promise<void> {
@@ -75,7 +89,8 @@ export async function saveOrder(o: Order): Promise<void> {
  */
 export async function markDelivered(number: string, channel: string, kept: string[] = []): Promise<void> {
   const m = await findOrder(number);
-  if (!m) return;
+  // Уже отмечена доставленной: вторая отметка удалила бы файлы, которые первая оставила как недоставленные.
+  if (!m || m.status === 'delivered') return;
   const filesDir = path.join(dirOf(number), 'files');
   if (kept.length) {
     for (const name of await readdir(filesDir)) if (!kept.includes(name)) await rm(path.join(filesDir, name), { force: true });
@@ -93,6 +108,12 @@ export async function markDelivered(number: string, channel: string, kept: strin
 export async function markLogged(number: string): Promise<void> {
   const m = await findOrder(number);
   if (m) await writeMeta({ ...m, status: 'logged' });
+}
+
+/** Запоминает ход отправки в Битрикс: повтор после сбоя или перезапуска продолжает с этого места. */
+export async function saveProgress(number: string, bitrix: BitrixProgress): Promise<void> {
+  const m = await findOrder(number);
+  if (m?.status === 'pending') await writeMeta({ ...m, bitrix });
 }
 
 /** Отмечает неудачную попытку доставки. */

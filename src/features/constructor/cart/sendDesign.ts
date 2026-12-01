@@ -15,11 +15,11 @@ const ENDPOINT = '/api/orders';
  * Заявка на позицию «свой принт» из оформления (adr/0001): тот же пакет, что у формы в конструкторе, —
  * файлы печати, превью по цветам, исходники клиента, PDF и design.json. Картинки берутся из IndexedDB:
  * на оформлении холста нет. Цену сервер считает сам, от клиента — только что и сколько печатать.
- * `number` — номер, выданный при прошлой попытке: с ним сервер узнаёт повтор той же заявки.
+ * `number` — номер заявки (issueNumber): он печатается в PDF, и по нему сервер узнаёт повтор той же заявки.
  * `printFiles` — файлы для печати, которые клиент приложил на оформлении.
  */
 export async function buildDesignOrder(
-  design: CartDesign, contacts: OrderContacts, number?: string, printFiles: File[] = [],
+  design: CartDesign, contacts: OrderContacts, number: string, printFiles: File[] = [],
 ): Promise<{ number: string; form: FormData }> {
   const garment = (await fetchCatalog()).find((g) => g.id === design.garment.id);
   if (!garment) throw new Error('garment_missing');
@@ -28,7 +28,6 @@ export async function buildDesignOrder(
   // Размер или цвет пропал из каталога: расчёт молча отбросил бы его, и в заявку ушло бы меньше, чем видит покупатель.
   const wanted = Object.values(design.quantities).flatMap((sizes) => Object.values(sizes)).reduce((sum, n) => sum + n, 0);
   if (price.qty !== wanted) throw new Error('catalog_changed');
-  const issued = number ?? (await issueNumber());
 
   const form = new FormData();
   const previews: Array<{ color: string; side: Side; dataUrl: string }> = [];
@@ -55,10 +54,10 @@ export async function buildDesignOrder(
     }
     printFiles.forEach((file, i) => form.append(`attachment_${i}`, file, file.name));
     const pdf = await buildOrderPdf({
-      number: issued, createdAt: new Date(), garment: garment.name, method: design.method, price, contacts, previews,
+      number, createdAt: new Date(), garment: garment.name, method: design.method, price, contacts, previews,
       fileNames: design.originals.map((o) => o.name),
     });
-    form.append('order_pdf', pdf, `order_${issued}.pdf`);
+    form.append('order_pdf', pdf, `order_${number}.pdf`);
   } finally {
     urls.forEach((url) => URL.revokeObjectURL(url));
   }
@@ -74,7 +73,7 @@ export async function buildDesignOrder(
   })], { type: 'application/json' }), 'design.json');
 
   form.append('order', JSON.stringify({
-    number: issued,
+    number,
     garment: { id: garment.id, name: garment.name },
     method: design.method,
     lines: price.lines.map((l) => ({ productId: l.productId, color: l.color, sizes: Object.fromEntries(l.sizes) })),
@@ -85,10 +84,10 @@ export async function buildDesignOrder(
     source: readEntry().source,
     page: window.location.href.split('?')[0],
   }));
-  return { number: issued, form };
+  return { number, form };
 }
 
-/** Сервер не принял заявку по лимиту частоты (api/orders/_lib/limit.ts): `retryAfter` — через сколько секунд можно снова. */
+/** Сервер не принял заявку или не выдал номер по лимиту частоты (api/orders/_lib/limit.ts): `retryAfter` — через сколько секунд можно снова. */
 export class TooManyOrders extends Error {
   constructor(public retryAfter: number) {
     super('too_many_requests');
@@ -103,8 +102,10 @@ export async function sendDesignOrder(order: { number: string; form: FormData })
   return String((await res.json().catch(() => ({}))).number ?? order.number);
 }
 
-async function issueNumber(): Promise<string> {
+/** Номер новой заявки. Выдаётся до сборки: его хранит оформление, и повтор после сбоя берёт тот же. */
+export async function issueNumber(): Promise<string> {
   const res = await fetch(`${ENDPOINT}/number`, { method: 'POST' });
+  if (res.status === 429) throw new TooManyOrders(Number(res.headers.get('Retry-After')) || 600);
   const number = res.ok ? String((await res.json()).number ?? '') : '';
   if (!number) throw new Error(`number_${res.status}`);
   return number;
