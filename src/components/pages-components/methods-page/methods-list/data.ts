@@ -12,7 +12,7 @@ export type MethodItem = {
   name: string;
   text: string;
   photo: string;
-  /** «от 400 ₽» — меньшая цена принта из таблицы цен главной; null — цену называет менеджер */
+  /** «от 400 ₽» — меньшая цена одного принта из прайса студии; null — цену называет менеджер */
   priceFrom: string | null;
   /** «от 1 шт.» — тираж из данных методов главной */
   minRun: string;
@@ -66,7 +66,8 @@ const list = [
 const rub = (value: number) => `от ${value.toLocaleString('ru-RU')} ₽`;
 
 export const methods: MethodItem[] = list.map((method) => {
-  const prices = priceMethods.find((item) => item.slug === method.slug)?.formats.flatMap((format) => format.prices) ?? [];
+  // «от» — цена одного принта на одну вещь (первая ступень тиража), а не цена большого тиража
+  const prices = priceMethods.find((item) => item.slug === method.slug)?.formats.flatMap((format) => [format.white[0], format.colored[0]]) ?? [];
   const panel = methodPanels.find((item) => item.slug === method.slug);
   // Тираж не придумываем: метода нет в данных главной — сборка падает здесь, а не показывает неверную цифру
   if (!panel) throw new Error(`Нет тиража для метода ${method.slug} в home/print-methods/data`);

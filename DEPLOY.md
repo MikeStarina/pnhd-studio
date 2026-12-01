@@ -21,7 +21,6 @@ Docker Compose: `web` (Next.js standalone) и `caddy` (HTTPS сам, `deploy/Cad
 | `NEXT_PUBLIC_API_URL` | API магазина; пусто — `https://api.pnhd.ru` |
 | `NEXT_PUBLIC_PNHD_API_URL` | каталог для конструктора; пусто — `https://api.pnhd.ru` |
 | `NEXT_PUBLIC_YM_COUNTER_ID` | счётчик Метрики; пусто — счётчик из кода |
-| `NEXT_PUBLIC_PRICE_SOURCE` | таблица цен DTF: `tiered` (по умолчанию) или `site` |
 | `ORDER_BITRIX_CATEGORY_ID`, `ORDER_BITRIX_SOURCE_ID` | воронка и источник сделки |
 | `ORDER_BITRIX_MARK_FIELD`, `ORDER_BITRIX_CLIENTID_FIELD` | пользовательские поля сделки (`UF_CRM_…`) |
 | `ORDER_TELEGRAM_CHAT_ID` | чат для запасного канала |

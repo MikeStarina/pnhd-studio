@@ -31,7 +31,7 @@ export function formatFor(wCm: number, hCm: number, list: PriceList): { format: 
   return fit ? { format: fit, oversize: false } : { format: list.formats[list.formats.length - 1], oversize: true };
 }
 
-/** Ступень прайса по количеству: 1–9 шт → 0, от 10 → 1, от 20 → 2… */
+/** Ступень прайса по количеству: 1–9 шт → 0, от 10 → 1, от 25 → 2… */
 export function tierIndex(qty: number, tiers: number[]): number {
   let i = 0;
   while (i + 1 < tiers.length && qty >= tiers[i + 1]) i++;

@@ -18,11 +18,11 @@ const products = [
   { title: 'кепках', href: '/kepki' },
 ];
 
-// Факты — с живой главной studio.pnhd.ru и страницы /loyalty; минимальная цена — из таблицы цен (DTG, А6 на белом)
+// Факты — с живой главной studio.pnhd.ru и страницы /loyalty; минимальная цена — из таблицы цен (А6, от 1 шт: DTF, DTG на белом)
 const promises: Fact[] = [
   {
     prefix: 'от',
-    value: '400',
+    value: '450',
     unit: '₽',
     text: <>за&nbsp;принт формата А6. На&nbsp;твоей вещи&nbsp;— та&nbsp;же цена</>,
     link: { href: '#price', label: 'Все цены' },
