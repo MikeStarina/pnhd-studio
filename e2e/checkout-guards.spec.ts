@@ -131,6 +131,18 @@ test('цена и остаток товара изменились в катал
   await expect(page.getByText('Изделия, 1 шт.')).toBeVisible();
 });
 
+test('слишком много заявок подряд: покупателю сказано, через сколько минут повторить', async ({ page }) => {
+  await designInCart(page);
+  await page.route((url) => url.pathname === '/api/orders' && url.hostname === 'localhost', (route) =>
+    route.fulfill({ status: 429, headers: { 'Retry-After': '420' }, contentType: 'application/json', body: '{"ok":false,"error":"too_many_requests"}' }));
+  await fillCheckout(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  const alert = page.getByRole('alert').filter({ hasText: 'Слишком много заявок подряд' });
+  await expect(alert).toContainText('Попробуй через 7 минут');
+  await expect(alert).not.toContainText('Проверь соединение');
+  await expect(alert.getByRole('button', { name: 'Повторить' })).toBeVisible();
+});
+
 test('каталог принят, изделие с принтом не ушло: сверка не меняет корзину, повтор не шлёт каталог второй раз', async ({ page }) => {
   const orders = await catchCatalogOrders(page);
   await page.goto('/shop/futbolka-regular-chernaya');

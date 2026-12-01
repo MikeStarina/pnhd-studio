@@ -88,9 +88,17 @@ export async function buildDesignOrder(
   return { number: issued, form };
 }
 
+/** Сервер не принял заявку по лимиту частоты (api/orders/_lib/limit.ts): `retryAfter` — через сколько секунд можно снова. */
+export class TooManyOrders extends Error {
+  constructor(public retryAfter: number) {
+    super('too_many_requests');
+  }
+}
+
 /** Отправляет собранную заявку; возвращает номер, под которым сервер её принял. */
 export async function sendDesignOrder(order: { number: string; form: FormData }): Promise<string> {
   const res = await fetch(ENDPOINT, { method: 'POST', body: order.form });
+  if (res.status === 429) throw new TooManyOrders(Number(res.headers.get('Retry-After')) || 600);
   if (!res.ok) throw new Error(`order_${res.status}`);
   return String((await res.json().catch(() => ({}))).number ?? order.number);
 }

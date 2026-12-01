@@ -5,7 +5,7 @@ import { useAppSelector, useAppDispatch } from '@/redux/redux-hooks';
 import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
 import { actions as designActions } from '@/redux/cart-designs-slice/cart-designs.slice';
 import { useDesignPrices } from '@/features/constructor/cart/useDesignPrice';
-import { buildDesignOrder, sendDesignOrder } from '@/features/constructor/cart/sendDesign';
+import { buildDesignOrder, sendDesignOrder, TooManyOrders } from '@/features/constructor/cart/sendDesign';
 import { deleteDesignAssets, getAsset } from '@/features/constructor/cart/assets';
 import type { CartDesign } from '@/features/constructor/cart/types';
 import { methodsLabel, mixedMethods, SIDE_LABEL, sideMethod } from '@/features/constructor/model/types';
@@ -119,11 +119,18 @@ async function orderSummary(
 type TPromo = 'idle' | 'invalid' | 'error';
 
 /** Почему не ушло изделие с принтом: повтор поможет только при сбое связи. */
-type TFailReason = 'network' | 'asset' | 'catalog';
+type TFailReason = 'network' | 'asset' | 'catalog' | 'rate';
 const failReason = (err: unknown): TFailReason => {
+  if (err instanceof TooManyOrders) return 'rate';
   const code = err instanceof Error ? err.message : '';
   if (code === 'asset_missing') return 'asset';
   return ['catalog_changed', 'garment_missing', 'no_sizes'].includes(code) ? 'catalog' : 'network';
+};
+
+const plural = new Intl.PluralRules('ru');
+const minutesLabel = (n: number) => {
+  const form = plural.select(n);
+  return `${n}\u00a0${form === 'one' ? 'минуту' : form === 'few' ? 'минуты' : 'минут'}`;
 };
 
 /** Бэкенд каталога хранит «Фамилия Имя» одной строкой до 40 знаков; длиннее — заказ не сохранится. */
@@ -217,6 +224,8 @@ const CheckoutPage: React.FC = () => {
   const [errors, setErrors] = useState<TCheckoutErrors>({});
   const [failed, setFailed] = useState<'none' | 'all' | 'designs'>('none');
   const [reason, setReason] = useState<TFailReason>('network');
+  // Через сколько минут сервер снова примет заявку (при reason === 'rate').
+  const [retryMinutes, setRetryMinutes] = useState(0);
   const [promo, setPromo] = useState<TPromo>('idle');
   const [pending, setPending] = useState(false);
   const sending = useRef(false);
@@ -293,6 +302,7 @@ const CheckoutPage: React.FC = () => {
       sending.current = false;
       setPending(false);
       setReason(failReason(err));
+      if (err instanceof TooManyOrders) setRetryMinutes(Math.ceil(err.retryAfter / 60));
       setFailed(done.catalog || done.designs.size ? 'designs' : 'all');
       return;
     }
@@ -553,12 +563,14 @@ const CheckoutPage: React.FC = () => {
                       ? 'Макет не\u00a0сохранился в\u00a0браузере, без\u00a0него заказ не\u00a0оформить. Удали изделие из\u00a0корзины и\u00a0собери его заново в\u00a0конструкторе'
                       : reason === 'catalog'
                         ? 'В\u00a0каталоге изменились размеры или\u00a0цвета изделия со\u00a0своим принтом. Открой его из\u00a0корзины и\u00a0выбери размеры заново'
+                        : reason === 'rate'
+                          ? `Слишком много заявок подряд. Попробуй через ${minutesLabel(retryMinutes)}`
                         : failed === 'all'
                           ? 'Не\u00a0удалось оформить заказ. Проверь соединение и\u00a0попробуй ещё раз'
                           : 'Не\u00a0удалось оформить заказ полностью: часть уже принята, изделие со\u00a0своим принтом\u00a0— нет. Нажми «Повторить», принятое второй раз не\u00a0уйдёт'}
                     {reason !== 'network' && failed === 'designs' && '. Остальной заказ уже принят, второй раз он\u00a0не\u00a0уйдёт'}
                   </p>
-                  {reason === 'network' ? (
+                  {reason === 'network' || reason === 'rate' ? (
                     <button type="button" className={styles.retry} onClick={send} disabled={busy}>
                       Повторить
                     </button>
