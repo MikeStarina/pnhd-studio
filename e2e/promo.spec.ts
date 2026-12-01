@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { acceptedNumber, fillCheckout, openConstructor, readStored, solidPng, storedCount, uploadImage } from './helpers';
+import { fillCheckout, openConstructor, solidPng, storedCount, uploadImage } from './helpers';
 
 /**
  * Акция −50% на трикотаж в конструкторе до 00:00 30.11.2026 (config/promo.ts).
- * Тесты про время идут с подменой часов браузера; сервер считает по своим часам — пока акция идёт.
+ * Тесты про время идут с подменой часов браузера. Сервер считает акцию по своим часам, поэтому что он
+ * поставил скидку в принятой заявке, здесь не проверяем: после конца акции такой тест падал бы всегда.
  */
 const DURING = new Date('2026-11-27T12:00:00+03:00');
 const AFTER = new Date('2026-11-30T00:00:01+03:00');
@@ -47,12 +48,6 @@ test('во время акции изделие за полцены, а без �
   await expect(page.getByText('Напиши пару слов о конструкторе — это условие акции')).toBeVisible();
   await expect(feedback).toBeFocused();
   expect(await storedCount()).toBe(before);
-
-  await feedback.fill('Удобно, всё понятно');
-  const number = await acceptedNumber(page);
-  await send.click();
-  const { meta } = await readStored(await number());
-  expect(meta.order).toMatchObject({ promo: true, contacts: { comment: 'Отзыв о конструкторе: Удобно, всё понятно' } });
 });
 
 test('после конца акции цена без скидки и отзыв на оформлении не спрашиваем', async ({ page }) => {
