@@ -10,11 +10,11 @@ const wordsInMain = (html: string) => {
   return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 };
 
-test('/constructor отдаёт текст под редактором и разметку WebApplication в HTML', async ({ request }) => {
+test('/constructor: под редактором нет текста и вопросов, разметка WebApplication в HTML', async ({ request }) => {
   // Типограф ставит неразрывные пробелы: для сравнения с обычным текстом приводим их к пробелам
   const html = (await (await request.get('/constructor')).text()).replace(/ /g, ' ');
-  expect(html).toContain('Как собрать изделие с принтом в конструкторе');
-  expect(html).toContain('"@type":"FAQPage"');
+  expect(html).not.toContain('Как собрать изделие с принтом в конструкторе');
+  expect(html).not.toContain('"@type":"FAQPage"');
   const ld = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
   const app = ld.find((item) => item['@type'] === 'WebApplication');
   expect(app).toMatchObject({ name: 'Конструктор одежды с принтом', applicationCategory: 'DesignApplication', operatingSystem: 'Web' });

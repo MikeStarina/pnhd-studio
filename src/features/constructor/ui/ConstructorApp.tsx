@@ -464,7 +464,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
   const finishTo = (to: 'layers' | 'order') => {
     st.selectLayer(null);
     if (to === 'layers') setLayersOpen(true);
-    requestAnimationFrame(() => (to === 'layers' ? layersRef : orderRef).current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    requestAnimationFrame(() => scrollInPanel((to === 'layers' ? layersRef : orderRef).current));
   };
   const sideLayerCount = st.layers.filter((l) => l.side === st.side).length;
 
@@ -505,7 +505,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     st.selectLayer(null);
     const el = n === 2 ? designRef : orderRef;
     if (n === 3) setTab('order');
-    requestAnimationFrame(() => { el.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); flash(el.current); });
+    requestAnimationFrame(() => { scrollInPanel(el.current); flash(el.current); });
   };
   /** Можно ли отдавать макет дальше; если нет — ведёт к тому, что мешает. */
   const ready = (): boolean => {
@@ -762,4 +762,15 @@ function typingIn(app: HTMLElement | null) {
   const field = document.activeElement;
   return !!field && !!app?.contains(field)
     && field.matches('textarea, input:not([type=range], [type=checkbox], [type=radio], [type=color], [type=file])');
+}
+
+/**
+ * Показывает раздел в начале его панели. scrollIntoView прокрутил бы и страницу: шапка сайта и шаги уезжали вверх.
+ * У раздела без прокручиваемой панели (вкладка на телефоне сама прокручивается) ничего не делает.
+ */
+function scrollInPanel(el: HTMLElement | null) {
+  let box = el?.parentElement;
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  if (!el || !box) return;
+  box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top, behavior: 'smooth' });
 }

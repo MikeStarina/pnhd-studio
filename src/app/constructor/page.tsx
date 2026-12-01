@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { ConstructorWithCart } from './ConstructorWithCart';
 import styles from './page.module.css';
 import { ogImageHref } from '@/components/site/links';
-import ConstructorText from './ConstructorText';
+import MarkupScript from '@/components/shared-components/markup-script/markup-script';
 
 export const metadata: Metadata = {
   title: 'Конструктор одежды с принтом онлайн в СПб | Пинхэд Студия',
@@ -19,6 +19,19 @@ export const metadata: Metadata = {
   },
 };
 
+// Конструктор — инструмент, а не статья: текста под ним нет. Поисковикам — разметка веб-приложения.
+const webApplicationJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Конструктор одежды с принтом',
+  description: 'Онлайн-конструктор принтов: выбери изделие, загрузи картинку или добавь текст, расположи принт на груди, спине или рукавах и оформи заявку.',
+  url: 'https://studio.pnhd.ru/constructor',
+  applicationCategory: 'DesignApplication',
+  operatingSystem: 'Web',
+  inLanguage: 'ru',
+  provider: { '@id': 'https://studio.pnhd.ru/#organization' },
+};
+
 export default function ConstructorPage() {
   return (
     <div className={styles.page} data-layout="wide">
@@ -27,7 +40,7 @@ export default function ConstructorPage() {
       <Suspense>
         <ConstructorWithCart />
       </Suspense>
-      <ConstructorText />
+      <MarkupScript jsonLd={webApplicationJsonLd} />
     </div>
   );
 }
