@@ -151,7 +151,14 @@ export async function orderAndSubmit(page: Page, sizes: Record<string, number>):
 export interface StoredMeta {
   status: string;
   total: number;
-  order: { qty: number; sides: string[]; promo?: boolean; contacts: { email: string; telegram?: string; comment?: string } };
+  order: {
+    qty: number;
+    method: string;
+    sides: string[];
+    lines: Array<{ qty: number; perItem: number }>;
+    promo?: boolean;
+    contacts: { email: string; telegram?: string; comment?: string };
+  };
   files: Array<{ name: string; type: string }>;
 }
 
