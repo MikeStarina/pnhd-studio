@@ -53,7 +53,8 @@ test('поток запросов сверх лимита оставляет в 
 });
 
 test('выдача номеров ограничена: с одного адреса после 40 номеров за 10 минут — 429', async ({ request }) => {
-  const ip = `203.0.113.${Math.floor(Math.random() * 200) + 1}`;
+  // Два случайных октета: три браузера гоняют тест на одном сервере, адреса не должны совпасть.
+  const ip = `198.18.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}`;
   const post = () => request.post('/api/orders/number', { headers: { 'x-forwarded-for': ip } });
   for (let i = 0; i < 40; i++) expect((await post()).status()).toBe(200);
   expect((await post()).status()).toBe(429);

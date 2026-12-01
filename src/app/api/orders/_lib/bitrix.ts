@@ -30,6 +30,9 @@ const CRM = {
  */
 export interface BitrixProgress { dealId: number; comments: string[]; failed: string[] }
 
+/** Отметка в BitrixProgress.comments: предупреждение о недоставленных файлах уже ушло в сделку. */
+const FAILED_NOTE = '__failed_note';
+
 /**
  * Заявка в Битрикс24 через входящий вебхук (права: CRM).
  * Создаётся сделка и контакт (если клиента с таким телефоном в Битриксе ещё нет); файлы прикладываются в ленту сделки тремя комментариями: файлы клиента,
@@ -88,13 +91,15 @@ export async function sendToBitrix(
       await save(progress);
     }
   }
-  if (failed.length) {
+  if (failed.length && !progress.comments.includes(FAILED_NOTE)) {
     await call('crm.timeline.comment.add', {
       fields: {
         ENTITY_ID: dealId, ENTITY_TYPE: 'deal',
         COMMENT: `⚠️ Не удалось приложить файлы: ${failed.join(', ')}. Запросите макет у клиента. Копии 30 дней лежат на сервере сайта.`,
       },
     }).catch(() => undefined);
+    progress.comments.push(FAILED_NOTE);
+    await save(progress);
   }
   return failed;
 }
@@ -119,30 +124,54 @@ async function knownContact(o: Order, call: Call): Promise<number | undefined> {
   }
 }
 
+type Multi = { VALUE: string; VALUE_TYPE: string };
+
+/**
+ * Дописывает найденному контакту почту и мессенджер из заявки, которых у него ещё нет: по нику менеджер открывает
+ * чат из карточки, а ChatApp связывает контакт с перепиской. Остальные поля не трогает: их мог поправить менеджер.
+ */
+async function addMissing(id: number, email: Multi[], im: Multi[], call: Call): Promise<void> {
+  const card = await call<{ EMAIL?: Multi[]; IM?: Multi[] }>('crm.contact.get', { id });
+  const missing = (wanted: Multi[], have: Multi[] = []) =>
+    wanted.filter((w) => !have.some((h) => h.VALUE.toLowerCase() === w.VALUE.toLowerCase()));
+  const fields = { EMAIL: missing(email, card.EMAIL), IM: missing(im, card.IM) };
+  if (!fields.EMAIL.length && !fields.IM.length) return;
+  await call('crm.contact.update', {
+    id, fields: { ...(fields.EMAIL.length ? { EMAIL: fields.EMAIL } : {}), ...(fields.IM.length ? { IM: fields.IM } : {}) },
+  });
+}
+
 /** Контакт и сделка заявки. @returns id сделки */
 async function createDeal(o: Order, call: Call): Promise<number> {
   const c = o.contacts;
+  const email: Multi[] = [
+    { VALUE: c.email, VALUE_TYPE: 'WORK' },
+    // Адрес из ника: по нему ChatApp связывает контакт с перепиской в Telegram
+    ...(c.telegram ? [{ VALUE: `${c.telegram.slice(1)}@telegram.chatapp.online`, VALUE_TYPE: 'OTHER' }] : []),
+  ];
+  // Стандартное поле «Мессенджеры»: из карточки контакта открывается чат
+  const im: Multi[] = c.telegram ? [{ VALUE: c.telegram.slice(1), VALUE_TYPE: 'TELEGRAM' }] : [];
   // Контакт — не обязательное условие: если не создался, сделка всё равно уйдёт с контактами в тексте.
   let contactId: number | undefined;
   try {
     // Клиент уже есть в Битриксе — берём его контакт: иначе каждая заявка плодит одинаковые контакты.
-    // Данные найденного контакта не трогаем: их мог поправить менеджер.
-    contactId = (await knownContact(o, call)) ?? await call<number>('crm.contact.add', {
-      fields: {
-        NAME: c.name,
-        OPENED: 'Y',
-        PHONE: [{ VALUE: c.phone, VALUE_TYPE: 'WORK' }],
-        EMAIL: [
-          { VALUE: c.email, VALUE_TYPE: 'WORK' },
-          // Адрес из ника: по нему ChatApp связывает контакт с перепиской в Telegram
-          ...(c.telegram ? [{ VALUE: `${c.telegram.slice(1)}@telegram.chatapp.online`, VALUE_TYPE: 'OTHER' }] : []),
-        ],
-        // Стандартное поле «Мессенджеры»: из карточки контакта открывается чат
-        ...(c.telegram ? { IM: [{ VALUE: c.telegram.slice(1), VALUE_TYPE: 'TELEGRAM' }] } : {}),
-        ADDRESS_CITY: c.city,
-        ADDRESS: c.address,
-      },
-    });
+    contactId = await knownContact(o, call);
+    if (contactId) {
+      const known = contactId;
+      await addMissing(known, email, im, call).catch((e) => console.error('[order]', o.number, 'contact update:', e));
+    } else {
+      contactId = await call<number>('crm.contact.add', {
+        fields: {
+          NAME: c.name,
+          OPENED: 'Y',
+          PHONE: [{ VALUE: c.phone, VALUE_TYPE: 'WORK' }],
+          EMAIL: email,
+          ...(im.length ? { IM: im } : {}),
+          ADDRESS_CITY: c.city,
+          ADDRESS: c.address,
+        },
+      });
+    }
   } catch (e) {
     console.error('[order]', o.number, e);
   }

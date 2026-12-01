@@ -10,11 +10,20 @@ const SLOW_MS = 15_000;
 const RESULT = { 'crm.deal.add': 11 };
 /** Контакты по телефону: первый получает id 7, следующие — по порядку. Так проверяется, что повторный клиент не создаёт второй контакт. */
 const contacts = new Map();
+/** Поля контактов по id: crm.contact.get отдаёт их, crm.contact.update дописывает почту и мессенджеры. */
+const cards = new Map();
 const result = (method, fields, payload) => {
   if (method === 'crm.contact.add') {
     const id = 7 + contacts.size;
     contacts.set(fields?.PHONE?.[0]?.VALUE ?? `no-phone-${id}`, id);
+    cards.set(id, { ID: id, EMAIL: fields?.EMAIL ?? [], IM: fields?.IM ?? [] });
     return id;
+  }
+  if (method === 'crm.contact.get') return cards.get(Number(payload.id)) ?? { ID: payload.id };
+  if (method === 'crm.contact.update') {
+    const card = cards.get(Number(payload.id));
+    if (card) for (const key of ['EMAIL', 'IM']) card[key] = [...card[key], ...(fields?.[key] ?? [])];
+    return true;
   }
   if (method === 'crm.duplicate.findbycomm') {
     const found = (payload.values ?? []).map((v) => contacts.get(v)).filter(Boolean);

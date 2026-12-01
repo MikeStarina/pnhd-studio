@@ -14,8 +14,11 @@ const KEEP_MONTHS = 3;
  * нужное заявкам. Обычный месяц — сотни килобайт; сверх предела события не пишутся до следующего месяца.
  */
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
-/** Размер файлов журнала: с диска читается один раз, дальше считается по записанному. */
-const sizes = new Map<string, number>();
+/**
+ * Размер файлов журнала: с диска читается один раз, дальше считается по записанному.
+ * На globalThis: у приёма заявок, выдачи номеров и фонового повтора свои копии модуля, счёт у них общий.
+ */
+const sizes = ((globalThis as { __orderEventSizes?: Map<string, number> }).__orderEventSizes ??= new Map<string, number>());
 
 export type OrderEvent =
   | { event: 'number'; number: string }
@@ -33,7 +36,12 @@ export async function logEvent(e: OrderEvent, req?: Request): Promise<void> {
   const file = path.join(DIR, `${at.toISOString().slice(0, 7)}.jsonl`);
   try {
     const size = sizes.get(file) ?? (await stat(file).catch(() => null))?.size ?? 0;
-    if (size >= MAX_FILE_BYTES) return;
+    if (size >= MAX_FILE_BYTES) {
+      // Один раз на файл: дальше события этого месяца не пишутся, и это должно быть видно в логе сервера.
+      if (size !== Infinity) console.error('[order-event] journal is full, events are dropped until next month:', file);
+      sizes.set(file, Infinity);
+      return;
+    }
     sizes.set(file, size + Buffer.byteLength(line));
     console.log('[order-event]', line.trimEnd());
     await mkdir(DIR, { recursive: true });

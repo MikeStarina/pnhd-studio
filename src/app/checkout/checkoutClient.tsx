@@ -322,7 +322,8 @@ const CheckoutPage: React.FC = () => {
         if (done.designs.has(design.id)) continue;
         // Номер — отдельным шагом и сразу в память оформления: сбой сборки его не теряет, повтор берёт тот же.
         stage = 'number';
-        number = done.numbers.get(design.id) ?? (await issueNumber());
+        number = done.numbers.get(design.id);
+        number ??= await issueNumber();
         done.numbers.set(design.id, number);
         saveSent(cart.order, done);
         stage = 'build';

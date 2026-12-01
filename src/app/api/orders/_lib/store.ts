@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, statfs, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { BitrixProgress } from './bitrix';
 import { ORDER_NUMBER } from './number';
@@ -58,7 +58,16 @@ export async function findOrder(number: string): Promise<StoredOrder | null> {
   }
 }
 
-const writeMeta = (m: StoredOrder) => writeFile(metaOf(m.number), JSON.stringify(m, null, 2));
+/**
+ * Запись через временный файл и rename: файл meta.json всегда целый. Запись поверх оставила бы его пустым,
+ * если процесс остановили посреди неё, и недописанным для того, кто читает в этот момент, — заявка пропала бы
+ * из повторной отправки, а проверка повтора не узнала бы её.
+ */
+async function writeMeta(m: StoredOrder): Promise<void> {
+  const tmp = `${metaOf(m.number)}.${process.pid}.tmp`;
+  await writeFile(tmp, JSON.stringify(m, null, 2));
+  await rename(tmp, metaOf(m.number));
+}
 
 /** Сохраняет принятую заявку с файлами. Бросает ошибку, если диск недоступен. */
 export async function saveOrder(o: Order): Promise<void> {

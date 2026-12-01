@@ -135,3 +135,16 @@ test('сбой сборки заявки после выдачи номера: �
   await expect.poll(async () => (await events()).filter((e) => e.event === 'client_failed' && e.stage === 'build' && String(e.at) >= since).length).toBe(2);
   expect(issued).toHaveLength(1);
 });
+
+test('лимит на выдачу номеров покупатель видит как лимит, а не как сбой связи', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
+  await page.route(/mc\.yandex\.ru/, (r) => r.abort());
+  await page.route('**/api/orders/number', (route) =>
+    route.fulfill({ status: 429, headers: { 'Retry-After': '300' }, contentType: 'application/json', body: '{"ok":false}' }));
+  await openConstructor(page);
+  await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
+  await addToCart(page, { M: 1 });
+  await fillCheckout(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Слишком много заявок подряд. Попробуй через 5 минут' })).toBeVisible({ timeout: 60_000 });
+});

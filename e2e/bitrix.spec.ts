@@ -277,20 +277,21 @@ test('вторая заявка того же клиента берёт его �
   test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
 
   await page.route(/mc\.yandex\.ru/, (r) => r.abort());
-  const order = async () => {
+  const order = async (nick: string) => {
     await openConstructor(page);
     await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
     await addToCart(page, { M: 1 });
     await fillCheckout(page);
     await page.getByLabel('Телефон').fill('9005550101');
+    await page.getByLabel('Ник в Telegram').fill(nick);
     const number = await acceptedNumber(page);
     await page.getByRole('button', { name: 'Оформить заказ' }).click();
     const n = await number();
     await delivered(n);
     return n;
   };
-  const first = await order();
-  const second = await order();
+  const first = await order('@pinhead_test');
+  const second = await order('@second_nick');
 
   const calls = (await readFile(log!, 'utf8')).trim().split('\n')
     .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
@@ -299,6 +300,17 @@ test('вторая заявка того же клиента берёт его �
   expect(created).toHaveLength(1);
   const contactOf = (n: string) => calls.find((c) => c.method === 'crm.deal.add' && c.body.fields.UF_CRM_1700558521016 === n)!.body.fields.CONTACT_ID;
   expect(contactOf(second)).toBe(contactOf(first));
+
+  // Ник из новой заявки дописывается найденному контакту: по нему менеджер открывает чат, а ChatApp связывает переписку.
+  // Почта и то, что в контакте уже есть, второй раз не добавляются.
+  const updates = calls.filter((c) => c.method === 'crm.contact.update').map((c) => c.body as unknown as { id: number; fields: unknown });
+  expect(updates).toEqual([{
+    id: contactOf(first),
+    fields: {
+      EMAIL: [{ VALUE: 'second_nick@telegram.chatapp.online', VALUE_TYPE: 'OTHER' }],
+      IM: [{ VALUE: 'second_nick', VALUE_TYPE: 'TELEGRAM' }],
+    },
+  }]);
 });
 
 test('проверка связи с Битриксом закрыта паролем журнала и показывает, дошёл ли вызов, без ключа вебхука', async ({ request }) => {

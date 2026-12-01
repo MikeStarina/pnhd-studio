@@ -42,19 +42,27 @@ const write = (queue: Queued[]) => {
 
 let flushing = false;
 
-/** Досылает отчёты из очереди. Отчёт, который сервер получил (любой ответ), из очереди уходит. */
+/**
+ * Досылает отчёты из очереди по одному. Сервер принял или отклонил как неверный (4xx) — отчёт из очереди уходит;
+ * при лимите (429) и сбое сервера (5xx) остаётся до следующей попытки.
+ */
 export async function flushFailures(): Promise<void> {
   if (flushing) return;
   flushing = true;
   try {
     for (const failure of read()) {
-      await fetch('/api/orders/client-error', {
+      const sent = JSON.stringify(failure);
+      const res = await fetch('/api/orders/client-error', {
         method: 'POST',
         keepalive: true,
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(failure),
+        body: sent,
       });
-      write(read().filter((q) => q.at !== failure.at));
+      if (res.status === 429 || res.status >= 500) return;
+      // Убираем ровно отправленный отчёт: за время запроса в очередь мог встать новый.
+      const queue = read();
+      const index = queue.findIndex((q) => JSON.stringify(q) === sent);
+      write(queue.filter((_, i) => i !== index));
     }
   } catch {
     // Связи всё ещё нет: очередь остаётся до следующей попытки.
