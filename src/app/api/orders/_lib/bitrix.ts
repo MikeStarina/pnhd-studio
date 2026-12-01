@@ -32,7 +32,7 @@ export interface BitrixProgress { dealId: number; comments: string[]; failed: st
 
 /**
  * Заявка в Битрикс24 через входящий вебхук (права: CRM).
- * Создаётся контакт и сделка; файлы прикладываются в ленту сделки тремя комментариями: файлы клиента,
+ * Создаётся сделка и контакт (если клиента с таким телефоном в Битриксе ещё нет); файлы прикладываются в ленту сделки тремя комментариями: файлы клиента,
  * одна картинка со всеми макетами на изделии, PDF печати с PDF заказа. JSON макета и PNG печати менеджерам
  * не нужны и в сделку не идут. Если Битрикс не принял комментарий целиком, его файлы уходят по одному,
  * чтобы один большой файл не уронил остальные.
@@ -101,13 +101,33 @@ export async function sendToBitrix(
 
 type Call = <T>(method: string, body: unknown) => Promise<T>;
 
+/**
+ * Контакт с телефоном клиента, самый старый из найденных; undefined — такого нет.
+ * Поиск не сработал — тоже undefined: тогда контакт создаётся, как для нового клиента.
+ */
+async function knownContact(o: Order, call: Call): Promise<number | undefined> {
+  try {
+    // Битрикс отвечает { CONTACT: [id…] }, а без совпадений — пустым массивом.
+    const found = await call<{ CONTACT?: number[] } | []>('crm.duplicate.findbycomm', {
+      type: 'PHONE', values: [o.contacts.phone], entity_type: 'CONTACT',
+    });
+    const ids = Array.isArray(found) ? [] : found.CONTACT ?? [];
+    return ids.length ? Math.min(...ids) : undefined;
+  } catch (e) {
+    console.error('[order]', o.number, 'contact lookup:', e);
+    return undefined;
+  }
+}
+
 /** Контакт и сделка заявки. @returns id сделки */
 async function createDeal(o: Order, call: Call): Promise<number> {
   const c = o.contacts;
   // Контакт — не обязательное условие: если не создался, сделка всё равно уйдёт с контактами в тексте.
   let contactId: number | undefined;
   try {
-    contactId = await call<number>('crm.contact.add', {
+    // Клиент уже есть в Битриксе — берём его контакт: иначе каждая заявка плодит одинаковые контакты.
+    // Данные найденного контакта не трогаем: их мог поправить менеджер.
+    contactId = (await knownContact(o, call)) ?? await call<number>('crm.contact.add', {
       fields: {
         NAME: c.name,
         OPENED: 'Y',

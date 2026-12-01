@@ -272,6 +272,35 @@ test('заявка, у которой сделка уже создана, пос
   await delivered(n);
 });
 
+test('вторая заявка того же клиента берёт его контакт из Битрикса по телефону, а не создаёт новый', async ({ page }) => {
+  const log = process.env.BITRIX_STUB_LOG;
+  test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+
+  await page.route(/mc\.yandex\.ru/, (r) => r.abort());
+  const order = async () => {
+    await openConstructor(page);
+    await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
+    await addToCart(page, { M: 1 });
+    await fillCheckout(page);
+    await page.getByLabel('Телефон').fill('9005550101');
+    const number = await acceptedNumber(page);
+    await page.getByRole('button', { name: 'Оформить заказ' }).click();
+    const n = await number();
+    await delivered(n);
+    return n;
+  };
+  const first = await order();
+  const second = await order();
+
+  const calls = (await readFile(log!, 'utf8')).trim().split('\n')
+    .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
+  const created = calls.filter((c) => c.method === 'crm.contact.add'
+    && (c.body.fields.PHONE as { VALUE: string }[])[0].VALUE === '+79005550101');
+  expect(created).toHaveLength(1);
+  const contactOf = (n: string) => calls.find((c) => c.method === 'crm.deal.add' && c.body.fields.UF_CRM_1700558521016 === n)!.body.fields.CONTACT_ID;
+  expect(contactOf(second)).toBe(contactOf(first));
+});
+
 test('проверка связи с Битриксом закрыта паролем журнала и показывает, дошёл ли вызов, без ключа вебхука', async ({ request }) => {
   test.skip(!process.env.BITRIX_STUB_LOG, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
   const auth = (p: string) => ({ authorization: `Basic ${Buffer.from(`report:${p}`).toString('base64')}` });

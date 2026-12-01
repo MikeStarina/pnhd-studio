@@ -7,7 +7,21 @@ const [port, log] = process.argv.slice(2);
 writeFileSync(log, '');
 /** Дольше двух тиков повторной отправки в тестах (ORDER_RETRY_EVERY_MS в playwright.bitrix.config.ts). */
 const SLOW_MS = 15_000;
-const RESULT = { 'crm.contact.add': 7, 'crm.deal.add': 11 };
+const RESULT = { 'crm.deal.add': 11 };
+/** Контакты по телефону: первый получает id 7, следующие — по порядку. Так проверяется, что повторный клиент не создаёт второй контакт. */
+const contacts = new Map();
+const result = (method, fields, payload) => {
+  if (method === 'crm.contact.add') {
+    const id = 7 + contacts.size;
+    contacts.set(fields?.PHONE?.[0]?.VALUE ?? `no-phone-${id}`, id);
+    return id;
+  }
+  if (method === 'crm.duplicate.findbycomm') {
+    const found = (payload.values ?? []).map((v) => contacts.get(v)).filter(Boolean);
+    return found.length ? { CONTACT: found } : [];
+  }
+  return RESULT[method] ?? true;
+};
 
 createServer((req, res) => {
   let body = '';
@@ -25,6 +39,7 @@ createServer((req, res) => {
       return res.end(JSON.stringify({ error: 'ERROR_FILE_TOO_LARGE', error_description: 'file too large' }));
     }
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ result: method ? (RESULT[method] ?? true) : 'ok' }));
+    const payload = JSON.parse(body || '{}');
+    res.end(JSON.stringify({ result: method ? result(method, payload.fields, payload) : 'ok' }));
   });
 }).listen(Number(port));
