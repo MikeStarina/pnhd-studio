@@ -3,8 +3,11 @@
  * 20 за 10 минут хватает живому клиенту: корзина из нескольких изделий шлёт по заявке на каждое, плюс повторы.
  * Счётчики — в памяти процесса: сервер один, после перезапуска счёт начинается заново.
  * Адрес — из X-Forwarded-For: Caddy ставит туда адрес клиента и не пропускает подделанный.
- * Без заголовка запрос пришёл в обход Caddy — с самой машины (порт открыт только на 127.0.0.1): его не ограничиваем.
+ * Без заголовка или с адресом самой машины (127.0.0.1, ::1) запрос пришёл в обход Caddy — его не ограничиваем.
+ * Адрес машины Next ставит в заголовок сам, если его нет. Подделать его снаружи нельзя: Caddy без trusted_proxies
+ * пришедший X-Forwarded-For отбрасывает и ставит настоящий адрес клиента.
  */
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const LIMIT = 20;
 const WINDOW_MS = 10 * 60_000;
 const hits = new Map<string, number[]>();
@@ -12,7 +15,7 @@ const hits = new Map<string, number[]>();
 /** null — можно принимать; иначе через сколько секунд освободится место. */
 export function retryAfter(req: Request): number | null {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim();
-  if (!ip) return null;
+  if (!ip || LOOPBACK.has(ip)) return null;
   const now = Date.now();
   if (hits.size > 10_000) forgetOld(now);
   const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);

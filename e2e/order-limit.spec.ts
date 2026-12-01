@@ -21,3 +21,15 @@ test('с одного адреса после 20 заявок за 10 минут
   });
   expect(other.status()).not.toBe(429);
 });
+
+test('запросы с самой машины (127.0.0.1, ::1) лимит не считает', async ({ request }) => {
+  for (const ip of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) {
+    for (let i = 0; i < 21; i++) {
+      const res = await request.post('/api/orders', {
+        headers: { 'x-forwarded-for': ip, 'content-type': 'multipart/form-data; boundary=x' },
+        data: '--x--\r\n',
+      });
+      expect(res.status()).not.toBe(429);
+    }
+  }
+});
