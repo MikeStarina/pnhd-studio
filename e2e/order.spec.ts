@@ -8,9 +8,13 @@ import { acceptedNumber, addToCart, dragLayer, fillCheckout, openConstructor, or
  */
 test('заявка проходит от картинки через корзину до номера заказа', async ({ page }) => {
   // Запоминаем отправленную заявку: после оформления страница уходит на «Спасибо», повторяем её сами.
+  // Тело снимаем в перехвате: Chromium отдаёт тело запроса с файлами только перехваченному запросу.
+  // Запрос пропускаем как есть (route.continue): route.fetch в WebKit теряет файлы multipart.
   let sent: { url: string; headers: Record<string, string>; body: Buffer } | undefined;
-  page.on('request', (r) => {
-    if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/orders') sent = { url: r.url(), headers: r.headers(), body: r.postDataBuffer()! };
+  await page.route((url) => url.pathname === '/api/orders' && url.hostname === 'localhost', async (route) => {
+    const r = route.request();
+    sent = { url: r.url(), headers: r.headers(), body: r.postDataBuffer()! };
+    await route.continue();
   });
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(1200, 1200, [255, 0, 170]));

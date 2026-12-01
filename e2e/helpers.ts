@@ -117,16 +117,20 @@ export async function fillCheckout(page: Page, feedback = 'Автотест: в�
 }
 
 /**
- * Номер, под которым наш сервер принял заявку. Ответ читаем в перехвате: после успеха страница сразу уходит
- * на «Спасибо», и тело ответа браузер уже не отдаёт.
+ * Номер, под которым наш сервер принял заявку: выдаёт его `/api/orders/number`, а принятие видно по статусу
+ * `/api/orders`. Саму заявку не перехватываем: в WebKit `route.fetch()` теряет тело multipart с файлами,
+ * и заявка падает только в тесте. Тело ответа `/api/orders` не читаем — после успеха страница сразу уходит
+ * на «Спасибо», и браузер его уже не отдаёт.
  */
 export async function acceptedNumber(page: Page): Promise<() => Promise<string>> {
+  // Номер — промисом: ответ заявки может прийти раньше, чем дочитано тело ответа с номером.
+  let issued: Promise<string> = Promise.resolve('');
   let number = '';
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname === 'localhost', async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { ok?: boolean; number?: string };
-    if (body.ok && body.number) number = body.number;
-    await route.fulfill({ response, json: body });
+  page.on('response', async (response) => {
+    const url = new URL(response.url());
+    if (url.hostname !== 'localhost' || response.request().method() !== 'POST' || !response.ok()) return;
+    if (url.pathname === '/api/orders/number') issued = response.json().then((body) => String(body.number ?? ''));
+    if (url.pathname === '/api/orders') number = await issued;
   });
   return async () => {
     await expect.poll(() => number, { timeout: 90_000 }).not.toBe('');

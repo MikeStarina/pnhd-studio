@@ -135,7 +135,13 @@ test('«Нанести принт» из корзины: перезагрузк�
   await expect(add).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('dialog', { name: 'Продолжить дизайн?' })).toHaveCount(0);
 
-  await add.click();
+  // Возврат фокуса нужен тем, кто идёт с клавиатуры. Нажимаем кнопку с клавиатуры: Safari на macOS
+  // по клику мышью фокус на кнопку не ставит, и возвращать его было бы некуда.
+  if (isMobile) await add.click();
+  else {
+    await add.focus();
+    await page.keyboard.press('Enter');
+  }
   const dialog = page.getByRole('dialog', { name: 'Добавлено в корзину' });
   await expect(dialog).toBeVisible({ timeout: 90_000 });
   await page.keyboard.press('Escape');
