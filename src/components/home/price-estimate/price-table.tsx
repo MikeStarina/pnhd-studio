@@ -187,8 +187,8 @@ const PriceTable: React.FC<{ initialSlug?: string }> = ({ initialSlug }) => {
 
               <div className={styles.foot}>
                 <p className={styles.note}>
-                  Цена&nbsp;— за&nbsp;один принт на&nbsp;одной стороне вещи. Тираж считается по&nbsp;всему заказу,
-                  от&nbsp;{item.tiers[item.tiers.length - 1]}&nbsp;шт&nbsp;— ещё −10&nbsp;%.
+                  Цена&nbsp;— за&nbsp;один принт на&nbsp;одной стороне вещи.{' '}
+                  {item.note ?? `Тираж считается по всему заказу, от ${item.tiers[item.tiers.length - 1]} шт — ещё −10 %.`}
                 </p>
                 {item.id === 'dtf' && (
                   <p className={styles.note}>

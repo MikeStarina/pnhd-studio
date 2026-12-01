@@ -415,10 +415,10 @@
 }
 
 @media (max-width: 599px) {
-  /* Три метода — ровной сеткой в одну строку, а не рваным переносом */
+  /* Четыре метода — ровной сеткой 2×2, а не рваным переносом */
   .tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
 

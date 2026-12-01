@@ -9,9 +9,10 @@ const flat = (html: string) => html.replace(/[\s  ]/g, '');
 const tabs = [
   { path: '/methods/dtf-pechat', tab: 'DTF', caption: 'Цены DTF' },
   { path: '/methods/pryamaya-dtg-pechat', tab: 'DTG', caption: 'Цены DTG' },
-  { path: '/methods/termotransfernaya-pechat', tab: 'Флекс', caption: 'Цены Флекс' },
+  { path: '/methods/termotransfernaya-pechat', tab: 'Термотрансфер', caption: 'Цены Термотрансфер' },
+  { path: '/methods/vishivka', tab: 'Вышивка', caption: 'Цены Вышивка' },
   { path: '/methods/dtf-pechat/dtf-pechat-logotipa', tab: 'DTF', caption: 'Цены DTF' },
-  { path: '/methods/termotransfernaya-pechat/termotransfernaya-pechat-na-futbolkah', tab: 'Флекс', caption: 'Цены Флекс' },
+  { path: '/methods/termotransfernaya-pechat/termotransfernaya-pechat-na-futbolkah', tab: 'Термотрансфер', caption: 'Цены Термотрансфер' },
 ];
 
 for (const item of tabs) {
@@ -30,10 +31,11 @@ test('на главной блок цен по-прежнему открыт н�
 
 test('в HTML страницы метода есть цены всех методов, а форматы — обычным текстом', async ({ request }) => {
   const html = flat(await (await request.get('/methods/dtf-pechat')).text());
-  // А3+ на 1–9 шт, белая ткань (выбор по умолчанию): DTF, DTG, флекс
+  // А3+ на 1–9 шт, белая ткань (выбор по умолчанию): DTF, DTG, термотрансфер; А3 вышивки
   expect(html).toContain('1100₽');
   expect(html).toContain('950₽');
   expect(html).toContain('1400₽');
+  expect(html).toContain('2100₽');
   // Подпись формата лежит в ячейке строки, а не только внутри кнопки
   expect(html).toMatch(/<thscope="row"[^>]*><span[^>]*>А3\+/);
 });
@@ -42,12 +44,12 @@ test('вкладки переключаются стрелками, скрыты
   await page.goto('/methods/dtf-pechat');
   await page.getByRole('tab', { selected: true }).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { selected: true })).toHaveText('Флекс');
+  await expect(page.getByRole('tab', { selected: true })).toHaveText('Термотрансфер');
   await expect(page.getByRole('table')).toHaveCount(1);
-  await expect(page.getByRole('table', { name: /Цены Флекс/ })).toBeVisible();
+  await expect(page.getByRole('table', { name: /Цены Термотрансфер/ })).toBeVisible();
 });
 
-for (const path of ['/methods/shelkografiya', '/methods/shelkografiya/shelkografiya-na-futbolkah', '/methods/vishivka']) {
+for (const path of ['/methods/shelkografiya', '/methods/shelkografiya/shelkografiya-na-futbolkah']) {
   test(`${path}: чужих цен нет, заявка есть`, async ({ page, request }) => {
     await page.goto(path);
     await expect(page.getByRole('table')).toHaveCount(0);
@@ -57,8 +59,3 @@ for (const path of ['/methods/shelkografiya', '/methods/shelkografiya/shelkograf
     expect(html).not.toContain('1400₽');
   });
 }
-
-test('/methods/vishivka: своё пояснение вместо таблицы', async ({ page }) => {
-  await page.goto('/methods/vishivka');
-  await expect(page.getByRole('heading', { name: 'Цена на вышивку' })).toBeVisible();
-});

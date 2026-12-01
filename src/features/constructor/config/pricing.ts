@@ -29,7 +29,7 @@ export interface PriceList {
 export type PriceMethodId = PrintMethod | 'flex';
 
 /** Размеры листов печати производства, см. Прайс их не называет: одни и те же для всех методов. */
-const SIZE: Record<PrintFormat, [w: number, h: number]> = {
+export const PRINT_SIZES: Record<PrintFormat, [w: number, h: number]> = {
   Mini: [8, 8],
   A6: [10, 15],
   A5: [15, 20],
@@ -43,11 +43,11 @@ const bulk = (prices: number[]) => [...prices, Math.round(prices[prices.length -
 
 /** Цена не зависит от цвета ткани. */
 const anyFabric = (name: PrintFormat, prices: number[]): FormatPrice => ({
-  name, w: SIZE[name][0], h: SIZE[name][1], white: bulk(prices), colored: bulk(prices),
+  name, w: PRINT_SIZES[name][0], h: PRINT_SIZES[name][1], white: bulk(prices), colored: bulk(prices),
 });
 /** DTG: «на белом/светлом» и «на цветном». */
 const byFabric = (name: PrintFormat, white: number[], colored: number[]): FormatPrice => ({
-  name, w: SIZE[name][0], h: SIZE[name][1], white: bulk(white), colored: bulk(colored),
+  name, w: PRINT_SIZES[name][0], h: PRINT_SIZES[name][1], white: bulk(white), colored: bulk(colored),
 });
 
 export const PRICE_LISTS: Record<PriceMethodId, PriceList> = {
