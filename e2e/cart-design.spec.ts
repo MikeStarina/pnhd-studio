@@ -12,6 +12,14 @@ import { addToCart, fillCheckout, mainButton, openConstructor, readStored, solid
 /** Главная кнопка итога. Точное имя: шаг подсказки «Положите в корзину» тоже содержит «в корзину». */
 const addButton = (page: Page) => page.getByRole('button', { name: 'В корзину', exact: true });
 
+/**
+ * Телефон открывает макет на шаге «Изделие»: главная кнопка там — «К\u00a0принту» (на шаге «Принт» выбирают метод),
+ * «В\u00a0корзину» и «Сохранить в\u00a0корзине» появляются после него.
+ */
+async function toPrintStep(page: Page, isMobile: boolean) {
+  if (isMobile) await page.getByRole('button', { name: 'К\u00a0принту', exact: true }).click({ timeout: 60_000 });
+}
+
 /** Сколько картинок позиций лежит в IndexedDB корзины. */
 const storedAssets = (page: Page) => page.evaluate(() => new Promise<number>((resolve, reject) => {
   const open = indexedDB.open('pnhd-cart-designs');
@@ -67,7 +75,7 @@ test('изделие с принтом попадает в корзину и п�
   await expect.poll(() => storedAssets(page)).toBe(0);
 });
 
-test('«Нанести принт» у товара в корзине: та же вещь и размеры, изделие с принтом заменяет её; правка позиции', async ({ page }) => {
+test('«Нанести принт» у товара в корзине: та же вещь и размеры, изделие с принтом заменяет её; правка позиции', async ({ page, isMobile }) => {
   await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
   await page.goto('/shop/futbolka-regular-chernaya');
   await page.getByRole('button', { name: 'Добавить M' }).click();
@@ -91,6 +99,7 @@ test('«Нанести принт» у товара в корзине: та же
 
   // Правка: макет открывается, «Сохранить в корзине» заменяет позицию, а не добавляет вторую.
   await item.getByRole('link', { name: 'Изменить принт' }).click();
+  await toPrintStep(page, isMobile);
   await expect(page.getByRole('button', { name: 'Сохранить в корзине', exact: true })).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Сохранить в корзине', exact: true }).click();
   await expect(page).toHaveURL(/\/cart$/, { timeout: 90_000 });
@@ -130,6 +139,7 @@ test('«Нанести принт» из корзины: перезагрузк�
   await page.waitForTimeout(1200); // черновик сохраняется через 800 мс после правки
 
   await page.reload();
+  await toPrintStep(page, isMobile);
   // Принт и размер вернулись: главная кнопка сразу «В корзину» (без принта была бы «Добавить принт»).
   const add = addButton(page);
   await expect(add).toBeVisible({ timeout: 60_000 });
