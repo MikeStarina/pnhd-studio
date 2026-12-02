@@ -586,7 +586,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
       </section>
 
       {/* Холст */}
-      <main className={s.center}>
+      <main className={s.center} data-canvas-zoom="">
         <div className={s.sides}>
           {sides.map((side) => (
             <button

@@ -35,7 +35,8 @@ async function addText(page: Page) {
 
 async function pinchZoom(page: Page) {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.synthesizePinchGesture', { x: 187, y: 300, scaleFactor: 2, relativeSpeed: 800 });
+  // Щипок — над панелью под холстом: над холстом Ctrl+колесо (так Chrome присылает этот жест) масштабирует холст.
+  await cdp.send('Input.synthesizePinchGesture', { x: 187, y: 700, scaleFactor: 2, relativeSpeed: 800 });
   await expect.poll(() => page.evaluate(() => window.visualViewport?.scale ?? 1)).toBeGreaterThan(1.5);
 }
 

@@ -340,7 +340,24 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   else if (!pressing) focusLatch.current = selectedLayerId;
   const focusKey = focusLatch.current;
   const focusOn = focusKey !== null;
-  useEffect(() => setPan({ x: 0, y: 0 }), [side, garmentId, zoom, focusKey]);
+  // Масштаб колесом и щипком тачпада — к точке под курсором: что было под ним, там и остаётся (zoomAnchor ставят
+  // обработчики ниже). Кнопки «−/+», щипок пальцами, смена стороны, модели и фокуса возвращают вид к зоне печати.
+  // До отрисовки кадра: иначе на каждом шаге щипка вид на кадр прыгал бы к середине зоны печати.
+  const zoomAnchor = useRef<{ x: number; y: number; wx: number; wy: number } | null>(null);
+  const anchoredZoom = useRef(zoom);
+  useLayoutEffect(() => {
+    const a = zoomAnchor.current;
+    const zoomed = anchoredZoom.current !== zoom;
+    zoomAnchor.current = null;
+    anchoredZoom.current = zoom;
+    if (!a || !zoomed) { setPan({ x: 0, y: 0 }); return; }
+    const L = panLimits.current;
+    panRef.current = {
+      x: Math.min(L.maxX, Math.max(L.minX, a.x - a.wx * L.k)) - L.bx,
+      y: Math.min(L.maxY, Math.max(L.minY, a.y - a.wy * L.k)) - L.by,
+    };
+    setPan(panRef.current);
+  }, [side, garmentId, zoom, focusKey]);
 
   // Плавный переход камеры при смене фокуса: от того, что было на экране, к новому виду.
   // Точку старта берём до первого кадра с новым фокусом; новый вид пересчитывается каждый кадр —
@@ -572,43 +589,68 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   // Колесо и трекпад двигают вид только на приближенном холсте и пока есть куда двигать — иначе прокручивается страница.
   // Щипок на тачпаде (браузер присылает колесо с Ctrl) и Ctrl+колесо мыши масштабируют холст, а не страницу браузера:
   // щелчок колеса мыши — шаг кнопки «+», щипок — плавно. Safari вместо колеса присылает gesture*-события.
+  // Масштаб ловим во всей колонке холста (data-canvas-zoom у родителя): над вкладками сторон и панелью под изделием
+  // щипок тоже не должен масштабировать страницу. Прокрутка без Ctrl двигает вид только над самим холстом.
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const zoomTo = (next: (z: number) => number) =>
-      setZoomRef.current((z) => Math.min(MAX_USER_ZOOM, Math.max(zoomFloor.current, next(z))));
-    const onWheel = (e: WheelEvent) => {
-      const unit = e.deltaMode === 1 ? 16 : 1;
-      if (e.ctrlKey) {
-        e.preventDefault();
-        const step = Math.log(ZOOM_STEP) / WHEEL_ZOOM_RATE;
-        const delta = Math.max(-step, Math.min(step, e.deltaY * unit));
-        zoomTo((z) => z * Math.exp(-delta * WHEEL_ZOOM_RATE));
-        return;
+    const area = el.closest<HTMLElement>('[data-canvas-zoom]') ?? el;
+    const clampZoom = (z: number) => Math.min(MAX_USER_ZOOM, Math.max(zoomFloor.current, z));
+    const zoomTo = (cx: number, cy: number, next: (z: number) => number) => {
+      // Упёрлись в предел — масштаб не меняется, и точка-якорь не должна дожидаться чужой смены масштаба (кнопок).
+      if (clampZoom(next(zoomRef.current)) === zoomRef.current) return;
+      const r = vpRef.current?.getBoundingClientRect();
+      const v = shownView.current;
+      // Точку на изделии берём по виду на экране; пока шаг не отрисован, следующие шаги держат ту же точку.
+      if (r && !zoomAnchor.current) {
+        const x = cx - r.left;
+        const y = cy - r.top;
+        zoomAnchor.current = { x, y, wx: (x - v.x) / v.k, wy: (y - v.y) / v.k };
       }
-      if (panLimits.current.k <= 1) return;
+      setZoomRef.current((z) => clampZoom(next(z)));
+    };
+    // Safari на Mac может прислать и жест, и колесо с Ctrl на один щипок — пока идёт жест, колесо не масштабирует.
+    const gesture = { z0: 1, active: false };
+    const onZoomWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      if (gesture.active) return;
+      const unit = e.deltaMode === 1 ? 16 : 1;
+      const step = Math.log(ZOOM_STEP) / WHEEL_ZOOM_RATE;
+      const delta = Math.max(-step, Math.min(step, e.deltaY * unit));
+      zoomTo(e.clientX, e.clientY, (z) => z * Math.exp(-delta * WHEEL_ZOOM_RATE));
+    };
+    const onPanWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || panLimits.current.k <= 1) return;
+      const unit = e.deltaMode === 1 ? 16 : 1;
       if (panByRef.current(-e.deltaX * unit, -e.deltaY * unit)) e.preventDefault();
     };
     // Жест Safari приходит и от двух пальцев на iPhone — там масштаб ведут pointer-события (щипок ниже), их не трогаем.
-    const gesture = { z0: 1 };
+    type GestureEvent = Event & { scale: number; clientX: number; clientY: number };
     const onGestureStart = (e: Event) => {
       if (touches.current.size) return;
       e.preventDefault();
       gesture.z0 = zoomRef.current;
+      gesture.active = true;
     };
     const onGestureChange = (e: Event) => {
       if (touches.current.size) return;
       e.preventDefault();
-      const scale = (e as Event & { scale: number }).scale;
-      zoomTo(() => gesture.z0 * scale);
+      const g = e as GestureEvent;
+      zoomTo(g.clientX, g.clientY, () => gesture.z0 * g.scale);
     };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    el.addEventListener('gesturestart', onGestureStart);
-    el.addEventListener('gesturechange', onGestureChange);
+    const onGestureEnd = () => { gesture.active = false; };
+    area.addEventListener('wheel', onZoomWheel, { passive: false });
+    el.addEventListener('wheel', onPanWheel, { passive: false });
+    area.addEventListener('gesturestart', onGestureStart);
+    area.addEventListener('gesturechange', onGestureChange);
+    area.addEventListener('gestureend', onGestureEnd);
     return () => {
-      el.removeEventListener('wheel', onWheel);
-      el.removeEventListener('gesturestart', onGestureStart);
-      el.removeEventListener('gesturechange', onGestureChange);
+      area.removeEventListener('wheel', onZoomWheel);
+      el.removeEventListener('wheel', onPanWheel);
+      area.removeEventListener('gesturestart', onGestureStart);
+      area.removeEventListener('gesturechange', onGestureChange);
+      area.removeEventListener('gestureend', onGestureEnd);
     };
   }, []);
 
