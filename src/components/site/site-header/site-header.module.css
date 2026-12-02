@@ -109,7 +109,9 @@
     visibility 0s linear var(--duration-menu-out);
 }
 
-.navItem:focus-within .panel {
+/* С клавиатуры — по видимому фокусу: после клика мышью фокус остаётся на ссылке, и панель висела бы
+   поверх новой страницы */
+.navItem:has(:focus-visible) .panel {
   opacity: 1;
   transform: translate(-50%, 0);
   visibility: visible;
@@ -161,7 +163,7 @@
 
 .panelLink:hover,
 .cascadeRow:hover > .panelLink,
-.cascadeRow:focus-within > .panelLink {
+.cascadeRow:has(:focus-visible) > .panelLink {
   background: var(--color-surface);
 }
 
@@ -183,16 +185,20 @@
   opacity: 0;
   transform: translateX(-6px);
   visibility: hidden;
-  transition: opacity var(--duration) var(--ease-in), transform var(--duration) var(--ease-in),
-    visibility 0s linear var(--duration);
+  /* Уход — с задержкой: курсор идёт к подстраницам наискосок через соседний метод и не теряет меню */
+  transition: opacity var(--duration) var(--ease-in) var(--flyout-delay-out),
+    transform var(--duration) var(--ease-in) var(--flyout-delay-out),
+    visibility 0s linear calc(var(--duration) + var(--flyout-delay-out));
 }
 
+/* Появление — с короткой задержкой: проезд курсора по списку не открывает меню каждого метода */
 .cascadeRow:hover > .flyout,
-.cascadeRow:focus-within > .flyout {
+.cascadeRow:has(:focus-visible) > .flyout {
   opacity: 1;
   transform: none;
   visibility: visible;
-  transition: opacity var(--duration-slow) var(--ease), transform var(--duration-slow) var(--ease);
+  transition: opacity var(--duration-slow) var(--ease) var(--flyout-delay-in),
+    transform var(--duration-slow) var(--ease) var(--flyout-delay-in), visibility 0s linear var(--flyout-delay-in);
 }
 
 /* «Весь каталог» отделён от разделов линией */
@@ -581,8 +587,9 @@
   }
 }
 
-/* Узкий десктоп: меню уходит в бургер, в строке — логотип, трубка, корзина, «Нанести принт» и бургер */
-@media (max-width: 1279px) {
+/* Узкий десктоп и сенсорный экран любой ширины (подменю открывается наведением): меню уходит в бургер,
+   в строке — логотип, трубка, корзина, «Нанести принт» и бургер */
+@media (max-width: 1279px), (hover: none) {
   .nav {
     display: none;
   }
@@ -630,8 +637,8 @@
   }
 }
 
-/* Планшет и телефон — касание пальцем: зона нажатия не меньше --tap-target, внешний вид прежний */
-@media (max-width: 1279px) {
+/* Планшет, телефон и сенсорный экран — касание пальцем: зона нажатия не меньше --tap-target, внешний вид прежний */
+@media (max-width: 1279px), (hover: none) {
   .menuLink,
   .menuContacts a {
     display: inline-flex;

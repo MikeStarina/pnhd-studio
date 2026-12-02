@@ -57,7 +57,11 @@ const NavPanel: React.FC<{ label: string; kind: 'catalog' | 'methods'; onPick: (
               <div className={styles.flyout}>
                 <div className={styles.panelList}>
                   {group.items.map((link) => (
-                    <PanelLink key={link.href} link={link} className={styles.panelLink} onPick={onPick} />
+                    <Link key={link.href} href={link.href} className={styles.panelLink} onClick={onPick}>
+                      {/* У всех методов есть «На футболках»: скрытое название метода различает ссылки для чтения с экрана */}
+                      <span className="visually-hidden">{group.label}: </span>
+                      {link.label}
+                    </Link>
                   ))}
                 </div>
               </div>
@@ -170,7 +174,11 @@ const SiteHeader: React.FC = () => {
               aria-expanded={menuOpen}
               aria-controls="site-menu"
               aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'}
-              onClick={() => setMenuOpen((open) => !open)}
+              onClick={() => {
+                // Меню открывается со свёрнутыми разделами, а не с тем, что раскрыли в прошлый раз
+                if (!menuOpen) setMenuGroup(null);
+                setMenuOpen(!menuOpen);
+              }}
             >
               <span className={menuOpen ? styles.burgerLinesOpen : styles.burgerLines} />
             </button>

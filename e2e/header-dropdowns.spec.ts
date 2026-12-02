@@ -62,3 +62,25 @@ test('все ссылки подменю шапки открывают стра�
     expect((await request.get(href, { maxRedirects: 0 })).status(), href).toBe(200);
   }
 });
+
+test('шапка: после клика мышью по пункту подменю не остаётся открытым на новой странице', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'на телефоне меню в бургере');
+  await page.goto('/');
+  await mainNav(page).getByRole('link', { name: 'Методы нанесения' }).click();
+  await expect(page).toHaveURL(/\/methods$/);
+  await page.mouse.move(700, 600);
+  await expect(page.getByRole('region', { name: 'Методы нанесения' })).toBeHidden();
+});
+
+test.describe('сенсорный планшет шире 1280', () => {
+  test.use({ viewport: { width: 1366, height: 1024 }, hasTouch: true, isMobile: true });
+
+  test('без наведения меню уходит в бургер, разделы доступны', async ({ page }) => {
+    await page.goto('/');
+    await expect(mainNav(page)).toBeHidden();
+    await page.getByRole('button', { name: 'Открыть меню' }).click();
+    const menu = page.getByRole('navigation', { name: 'Меню' });
+    await menu.getByRole('button', { name: 'Методы нанесения' }).click();
+    await expect(menu.getByRole('link', { name: 'DTG' })).toBeVisible();
+  });
+});
