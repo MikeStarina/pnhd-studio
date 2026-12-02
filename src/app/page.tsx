@@ -16,7 +16,6 @@ import Faq from '@/components/home/faq/faq';
 import About from '@/components/home/about/about';
 import Marquee from '@/components/home/marquee/marquee';
 import SheetCut from '@/components/home/sheet-cut/sheet-cut';
-import SectionSnap from '@/components/site/smooth-scroll/section-snap';
 import { ogImageHref } from '@/components/site/links';
 
 const callLine = ['Закажи одежду', 'С\u00a0любым принтом', 'Пинхэд'];
@@ -33,8 +32,7 @@ export const metadata: Metadata = {
 };
 
 const HomePage: React.FC = () => (
-  <div data-layout="wide" data-section-snap>
-    <SectionSnap strong="studio" />
+  <div data-layout="wide">
     <Hero />
     <SeoIntro />
     <ConstructorPromo />

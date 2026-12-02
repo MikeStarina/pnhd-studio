@@ -316,27 +316,6 @@
   display: flex;
 }
 
-/* Зона загрузки — сама переход в конструктор: в углу тот же салатовый круг со стрелкой, что у кнопок-переходов.
-   Отдельной кнопки «Открыть» нет: на экране одна кнопка — «Перейти в конструктор» */
-.dropArrow {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  display: grid;
-  place-items: center;
-  width: var(--more-link-dot);
-  height: var(--more-link-dot);
-  border-radius: var(--radius-pill);
-  background: var(--color-lime);
-  transition: transform var(--duration) var(--ease);
-}
-
-@media (hover: hover) {
-  .dropzone:hover .dropArrow {
-    transform: translateX(var(--more-link-shift));
-  }
-}
-
 /* Главная карточка первого экрана — салатовая, светлеет книзу: шаги, заголовок, линия, текст, кнопка и стрелка */
 .order {
   box-sizing: border-box;

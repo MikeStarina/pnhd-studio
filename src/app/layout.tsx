@@ -18,8 +18,7 @@ import SiteHeader from "@/components/site/site-header/site-header";
 import PromoBar from "@/components/site/promo-bar/promo-bar";
 import { promoActive } from "@/features/constructor/config/promo";
 import SiteFooter from "@/components/site/site-footer/site-footer";
-import SmoothScroll from "@/components/site/smooth-scroll/smooth-scroll";
-import AnchorLinks from "@/components/site/smooth-scroll/anchor-links";
+import AnchorLinks from "@/components/site/anchor-links/anchor-links";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -64,7 +63,6 @@ export default function RootLayout({
           <CookieNotice />
           <SiteGoals />
           <RevealObserver />
-          <SmoothScroll />
           <AnchorLinks />
           <AuthInit />
           <PromoBar initiallyActive={promoActive()} />

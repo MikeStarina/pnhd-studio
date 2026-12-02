@@ -18,8 +18,18 @@ export type MethodPanelData = {
   image: (typeof methodsData)[number]['images']['main'];
 };
 
+// Порядок ключей — порядок вывода: DTF, DTG, термотрансфер, вышивка, шелкография последней.
+// Цвета чередуются по месту в ряду (салатовый и синий поровну), поэтому при перестановке их раздают заново.
 // Факты — из pros/cons страниц методов (method-options-data) и текстов страниц методов (print-methods-data).
 const panelSettings: Record<string, Omit<MethodPanelData, 'slug' | 'image'>> = {
+  'dtf-pechat': {
+    name: 'DTF',
+    tone: 'blue',
+    best: 'Яркий полноцвет на\u00a0любой ткани',
+    minRun: 'от\u00a01\u00a0шт.',
+    facts: ['Любой материал', 'Полноцветная печать'],
+    limits: ['Срок 1–2\u00a0дня', 'Бережная стирка'],
+  },
   'pryamaya-dtg-pechat': {
     name: 'DTG',
     tone: 'lime',
@@ -28,13 +38,22 @@ const panelSettings: Record<string, Omit<MethodPanelData, 'slug' | 'image'>> = {
     facts: ['Полноцветная печать', 'Супербыстрая печать'],
     limits: ['Сложнее на\u00a0цветной ткани', 'Бережная стирка'],
   },
-  'dtf-pechat': {
-    name: 'DTF',
+  'termotransfernaya-pechat': {
+    name: 'Термотрансфер',
     tone: 'blue',
-    best: 'Яркий полноцвет на\u00a0любой ткани',
+    longName: true,
+    best: 'Срочные надписи и\u00a0спецэффекты',
     minRun: 'от\u00a01\u00a0шт.',
-    facts: ['Любой материал', 'Полноцветная печать'],
-    limits: ['Срок 1–2\u00a0дня', 'Бережная стирка'],
+    facts: ['От\u00a015\u00a0минут', 'Любой материал', 'Золото, медь, кислотные цвета'],
+    limits: ['Только вектор в\u00a0один цвет'],
+  },
+  vishivka: {
+    name: 'Вышивка',
+    tone: 'lime',
+    best: 'Логотипы на\u00a0худи, поло и\u00a0кепках',
+    minRun: 'от\u00a020\u00a0шт.',
+    facts: ['Многоцветные логотипы', 'Шевроны', 'Простые\u00a0— за\u00a0несколько часов'],
+    limits: [],
   },
   shelkografiya: {
     name: 'Шелкография',
@@ -44,23 +63,6 @@ const panelSettings: Record<string, Omit<MethodPanelData, 'slug' | 'image'>> = {
     minRun: 'от\u00a050\u00a0шт.',
     facts: ['Долговечно', 'Низкая стоимость', 'Цвета по\u00a0Пантону', 'Яркий белый'],
     limits: ['Срок от\u00a03\u00a0недель'],
-  },
-  'termotransfernaya-pechat': {
-    name: 'Термотрансфер',
-    tone: 'lime',
-    longName: true,
-    best: 'Срочные надписи и\u00a0спецэффекты',
-    minRun: 'от\u00a01\u00a0шт.',
-    facts: ['От\u00a015\u00a0минут', 'Любой материал', 'Золото, медь, кислотные цвета'],
-    limits: ['Только вектор в\u00a0один цвет'],
-  },
-  vishivka: {
-    name: 'Вышивка',
-    tone: 'blue',
-    best: 'Логотипы на\u00a0худи, поло и\u00a0кепках',
-    minRun: 'от\u00a020\u00a0шт.',
-    facts: ['Многоцветные логотипы', 'Шевроны', 'Простые\u00a0— за\u00a0несколько часов'],
-    limits: [],
   },
 };
 

@@ -29,6 +29,32 @@ test('?product=<slug> открывает конструктор с этим из
   expect(url.searchParams.get('utm_source')).toBe('ad');
 });
 
+test('?sizes= со страницы товара: выбранные размеры уже стоят в конструкторе, параметр уходит из адреса', async ({ page }) => {
+  await openWithQuery(page, '?product=tee-black&sizes=M%3A2%2CXXL%3A4');
+  await expect(page.getByRole('radio', { name: /черная/i, checked: true })).toBeVisible();
+  // Размера XXL у модели нет — он не появляется, M переезжает
+  await expect(page.getByLabel('Количество M')).toHaveValue('2');
+  await expect(page.getByLabel('Количество XXL')).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.get('sizes')).toBeNull();
+});
+
+test('?sizes= больше остатка — ставится остаток', async ({ page }) => {
+  await openWithQuery(page, '?product=tee-black&sizes=M%3A9');
+  await expect(page.getByLabel('Количество M')).toHaveValue('5');
+});
+
+test('черновик на той же вещи: «Продолжить» оставляет размеры со страницы товара, окно называет товар', async ({ page }) => {
+  await openWithQuery(page, '?product=tee-black&sizes=M%3A1');
+  await expect(page.getByLabel('Количество M')).toHaveValue('1');
+  // Черновик сохраняется с задержкой после правки
+  await page.waitForTimeout(1500);
+  await page.goto('/constructor?product=tee-black&sizes=M%3A3');
+  const prompt = page.getByRole('dialog', { name: 'Продолжить дизайн?' });
+  await expect(prompt).toContainText('«Футболка REGULAR»', { timeout: 60_000 });
+  await prompt.getByRole('button', { name: 'Продолжить' }).click();
+  await expect(page.getByLabel('Количество M')).toHaveValue('3');
+});
+
 test('?product с неизвестным slug — обычный старт, параметр уходит из адреса', async ({ page }) => {
   await openWithQuery(page, '?product=no-such-product');
   await expect(page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio', { checked: true })).toContainText('REGULAR');

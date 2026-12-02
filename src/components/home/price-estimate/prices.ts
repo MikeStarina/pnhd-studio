@@ -27,8 +27,8 @@ const method = (id: PriceMethodId, name: string, slug: string): PriceMethod => (
 });
 
 export const priceMethods: PriceMethod[] = [
-  method('dtg', 'DTG', 'pryamaya-dtg-pechat'),
   method('dtf', 'DTF', 'dtf-pechat'),
+  method('dtg', 'DTG', 'pryamaya-dtg-pechat'),
   method('flex', 'Термотрансфер', 'termotransfernaya-pechat'),
   // Вышивки нет в прайсе студии и в конструкторе: цены прежнего сайта, одна цена на любой тираж от 20 шт
   {

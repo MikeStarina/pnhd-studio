@@ -2,14 +2,12 @@
 
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import type Lenis from 'lenis';
-import { subscribeLenis } from './smooth-scroll';
 
 /**
  * Якоря без следа в адресе: ссылка «/#contacts» на главной прокручивает к блоку, но «#…» в адресную строку не попадает,
  * иначе после обновления страница открывается сразу на этом блоке. Пришли с другой страницы по «/#contacts» —
  * прокручиваем к блоку и убираем якорь из адреса (как ?product в конструкторе).
- * Прокрутка — через Lenis, если он включён, иначе нативная (плавная, если человек не просил меньше движения).
+ * Прокрутка нативная: плавная, если человек не просил меньше движения.
  */
 /** Блок по якорю из адреса. Битый якорь («#%» из обрезанной ссылки) — не ошибка: блока просто нет. */
 const blockByHash = (hash: string): HTMLElement | null => {
@@ -24,11 +22,6 @@ const AnchorLinks: React.FC = () => {
   const pathname = usePathname();
 
   useEffect(() => {
-    let lenis: Lenis | null = null;
-    const unsubscribe = subscribeLenis((next) => {
-      lenis = next;
-    });
-
     // Захват на document: срабатывает раньше Link из Next, и тот видит defaultPrevented и не пишет «#…» в историю
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -39,14 +32,13 @@ const AnchorLinks: React.FC = () => {
       const target = blockByHash(url.hash);
       if (!target) return;
       event.preventDefault();
-      // Через кадр: пункт меню-бургера сначала закрывает меню, и Lenis снова запускается — запуск обрывает начатую прокрутку
-      requestAnimationFrame(() => scrollToBlock(target, lenis));
+      // Через кадр: пункт меню-бургера сначала закрывает меню и снимает блокировку прокрутки страницы
+      requestAnimationFrame(() => scrollToBlock(target));
     };
 
     document.addEventListener('click', onClick, { capture: true });
     return () => {
       document.removeEventListener('click', onClick, { capture: true });
-      unsubscribe();
     };
   }, []);
 
@@ -68,15 +60,11 @@ const AnchorLinks: React.FC = () => {
 
 export default AnchorLinks;
 
-function scrollToBlock(target: HTMLElement, lenis: Lenis | null) {
+function scrollToBlock(target: HTMLElement) {
   const top = blockTop(target);
   // Фокус — в блок: следующий Tab идёт по его содержимому, а не по ссылкам, с которых пришли
   if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
   target.focus({ preventScroll: true });
-  if (lenis) {
-    lenis.scrollTo(top);
-    return;
-  }
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
 }
