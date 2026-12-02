@@ -3,12 +3,13 @@ import { fetchCatalog } from '@/features/constructor/api/catalog';
 import { PROMO_TEXT } from '@/features/constructor/config/promo';
 import { fileExt, PRINT_FILES } from '@/features/constructor/config/print-files';
 import type { SideBounds } from '@/features/constructor/model/pricing';
-import { methodsLabel, mixedMethods, type Garment, type PrintMethod, type Side } from '@/features/constructor/model/types';
+import { methodsLabel, type Garment, type PrintMethod, type Side } from '@/features/constructor/model/types';
 import { newOrderNumber, ORDER_NUMBER } from './number';
 import { priceOrder, type RequestedLine } from './price';
 import { printPdf } from './print-pdf';
 import { findOrder } from './store';
 import { telegramNick } from '@/app/utils/telegram';
+import { isOrderNote } from '@/features/constructor/config/order-notes';
 
 /** Проверенная заявка: всё, что пришло от клиента, обрезано и приведено к типам. */
 export interface Order {
@@ -23,8 +24,13 @@ export interface Order {
   qty: number;
   /** Сумма, посчитанная сервером по каталогу и прайсу (см. price.ts); цена от клиента не принимается. */
   total: number;
-  /** Печать по сторонам — готовые строки «перед, формат A5 (примерно 15 × 15 см)», в порядке OrderLine.sides. */
-  sides: string[];
+  /** Печать по сторонам: формат и габарит, в порядке OrderLine.sides. */
+  prints: Array<{ side: Side; method: PrintMethod; format: string; wCm: number; hCm: number }>;
+  /**
+   * Заявка сохранена до разбивки цены (store.ts, loadOrder): нет prints, warnings и цен изделия и печати в строках.
+   * Печать у неё — готовыми строками прежнего вида, позиция выводится без разбивки.
+   */
+  legacy?: { sides: string[] };
   /** Что менеджеру проверить до счёта: принт крупнее формата — строки для блока «Проверить». */
   warnings: string[];
   /** Цена изделия снижена по акции (config/promo.ts) */
@@ -89,7 +95,7 @@ export class DuplicateOrder extends Error {
   }
 }
 
-const SIDE_NAME: Record<string, string> = {
+export const SIDE_NAME: Record<string, string> = {
   front: 'перед', back: 'спина', pocket: 'карман', sleeve_left: 'левый рукав', sleeve_right: 'правый рукав',
 };
 /** Превью по цветам: индекс — номер строки заявки. Подпись берётся из цвета строки в parseOrder. */
@@ -323,9 +329,7 @@ export async function parseOrder(req: Request): Promise<Order> {
   if (!priced) throw new BadOrder('bad_product');
   const { lines, qty, total, promo } = priced;
   const printSides = priced.sides.map((x) => x.side);
-  const mixed = mixedMethods(method as PrintMethod, printSides);
-  const sides = priced.sides.map((x) =>
-    `${SIDE_NAME[x.side]}${mixed ? `, ${x.method.toUpperCase()}` : ''}, формат ${x.format} (примерно ${Math.round(x.wCm)} × ${Math.round(x.hCm)} см)`);
+  const prints = priced.sides.map(({ side, method: m, format, wCm, hCm }) => ({ side, method: m, format, wCm, hCm }));
   const warnings = priced.sides.filter((x) => x.oversize).map((x) =>
     `${cap(SIDE_NAME[x.side])}: принт крупнее формата ${x.format} — цену подтвердить с клиентом`);
   // Тот же файл печати в PDF точно в размер принта — для макетчика и печатной машины.
@@ -350,7 +354,7 @@ export async function parseOrder(req: Request): Promise<Order> {
     fingerprint,
     garment: { name: priced.garmentName },
     // Метод по сторонам («dtg + dtf»): рукава печатаем DTF при любом выборе.
-    method: methodsLabel(method as PrintMethod, printSides).toLowerCase(), lines, qty, total, sides, warnings, promo, contacts, utm,
+    method: methodsLabel(method as PrintMethod, printSides).toLowerCase(), lines, qty, total, prints, warnings, promo, contacts, utm,
     clientId: /^\d{5,30}$/.test(str(raw.clientId, 40)) ? str(raw.clientId, 40) : '',
     source: /^[\w.:-]{1,40}$/.test(str(raw.source, 40)) ? str(raw.source, 40) : '',
     page: /^https?:\/\//.test(str(raw.page, 300)) ? str(raw.page, 300) : '',
@@ -365,34 +369,40 @@ export interface OrderSection { title: string; lines: string[] }
 
 /**
  * Текст заявки для менеджера блоками — один для всех каналов; канал сам решает, как выделить подзаголовки.
- * Порядок — как читает менеджер: что и на сколько, что проверить, позиции с ценами, итог, клиент.
+ * Порядок — как читает менеджер: номер, что проверить, слова клиента, позиции с ценами, итог, связанные заказы, клиент.
  * Аналитики (UTM, Roistat, Метрика) здесь нет: в сделке Битрикса она в своих полях, для Telegram — orderText.
  */
 export function orderSections(o: Order): OrderSection[] {
   const c = o.contacts;
   const method = o.method.toUpperCase();
+  const mixed = new Set(o.prints.map((p) => p.method)).size > 1;
+  const prints = o.prints.map((p) =>
+    `${SIDE_NAME[p.side]}${mixed ? `, ${p.method.toUpperCase()}` : ''}, формат ${p.format} (примерно ${Math.round(p.wCm)} × ${Math.round(p.hCm)} см)`);
+  // Оформление дописывает в комментарий служебные строки: проверять в них нечего, это ссылки на другие заказы.
+  const said = c.comment.split('\n').map((l) => l.trim()).filter(Boolean);
   return [
-    {
-      title: '',
-      lines: [`🧩 Заявка № ${o.number} из конструктора`],
-    },
+    { title: '', lines: [`🧩 Заявка № ${o.number} из конструктора`] },
     {
       title: '⚠️ Проверить',
       lines: [
         ...o.warnings,
         o.rejectedFiles.length ? `Не приняты файлы клиента (формат не распознан): ${o.rejectedFiles.join(', ')} — запросить у клиента` : '',
-        c.comment ? `Комментарий клиента: ${c.comment}` : '',
       ],
     },
+    { title: 'Клиент написал', lines: said.filter((l) => !isOrderNote(l)) },
     // Позиция — цвет изделия: цена изделия, размеры, печать по сторонам со своей ценой (у белой ткани она другая).
     ...o.lines.map((l, i) => ({
       title: o.lines.length > 1 ? `Позиция ${i + 1} из ${o.lines.length}` : 'Позиция',
       lines: [
-        `${o.garment.name}, ${l.color} — ${rub(l.garment)} за шт${l.garment < l.garmentFull ? ` (по акции, без неё ${rub(l.garmentFull)})` : ''}`,
+        o.legacy
+          ? `${o.garment.name}, ${l.color}`
+          : `${o.garment.name}, ${l.color} — ${rub(l.garment)} за шт${l.garment < l.garmentFull ? ` (по акции, без неё ${rub(l.garmentFull)})` : ''}`,
         `Размеры: ${l.sizes.map(([k, n]) => `${k} — ${n} шт`).join(', ')}`,
-        ...(l.sides.length === 1
-          ? [`Печать ${method}: ${o.sides[0]} — ${rub(l.sides[0].price)} за шт`]
-          : [`Печать ${method}:`, ...l.sides.map((x, j) => `${o.sides[j]} — ${rub(x.price)} за шт`)]),
+        ...(o.legacy
+          ? [`Печать ${method}: ${o.legacy.sides.join('; ')}`]
+          : l.sides.length === 1
+            ? [`Печать ${method}: ${prints[0]} — ${rub(l.sides[0].price)} за шт`]
+            : [`Печать ${method}:`, ...l.sides.map((x, j) => `${prints[j]} — ${rub(x.price)} за шт`)]),
         `Сумма: ${rub(l.perItem)} × ${l.qty} шт = ${rub(l.total)}`,
       ],
     })),
@@ -400,6 +410,7 @@ export function orderSections(o: Order): OrderSection[] {
       title: `Итого: ${o.qty} шт, ${rub(o.total)}`,
       lines: ['по расчёту конструктора, перед счётом проверить', o.promo ? PROMO_TEXT.order : ''],
     },
+    { title: 'Связанные заказы', lines: said.filter(isOrderNote) },
     {
       title: 'Клиент',
       lines: [

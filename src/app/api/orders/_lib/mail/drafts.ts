@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path';
 import { pickupLine } from '@/features/constructor/config/pickup';
 import { ORDER_NUMBER } from '../number';
-import type { Order } from '../parse';
+import { SIDE_NAME, type Order } from '../parse';
 import { mailConfigured } from './send';
 import type { MailItem } from './types';
 
@@ -39,7 +39,7 @@ export async function saveDraft(o: Order): Promise<void> {
       name: `${o.garment.name} — свой принт`,
       details: [
         ...o.lines.map((l) => `${l.color}: ${l.sizes.map(([size, n]) => `${size}×${n}`).join(', ')}`),
-        `Печать ${o.method.toUpperCase()}: ${o.sides.map((s) => s.replace(/ \(примерно.*$/, '')).join(', ')}`,
+        `Печать ${o.method.toUpperCase()}: ${o.prints.map((p) => `${SIDE_NAME[p.side]} ${p.format}`).join(', ')}`,
       ],
       qty: o.qty,
       total: o.total,

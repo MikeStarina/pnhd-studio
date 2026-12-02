@@ -136,8 +136,16 @@ export async function loadOrder(m: StoredOrder): Promise<Order | null> {
       // Файл пропал с диска — заявка уйдёт без него, менеджер запросит макет у клиента.
     }
   }
-  // Заявки, сохранённые до поля rejectedFiles, его не содержат.
-  return { ...m.order, rejectedFiles: m.order.rejectedFiles ?? [], files };
+  // Заявки, сохранённые до полей rejectedFiles и prints, их не содержат (см. Order.legacy).
+  const saved: Partial<Order> & { sides?: string[] } = m.order;
+  return {
+    ...m.order,
+    rejectedFiles: saved.rejectedFiles ?? [],
+    warnings: saved.warnings ?? [],
+    prints: saved.prints ?? [],
+    ...(saved.prints ? {} : { legacy: { sides: saved.sides ?? [] } }),
+    files,
+  };
 }
 
 /** Все записи хранилища; заодно удаляет старые записи о доставленных заявках. */
