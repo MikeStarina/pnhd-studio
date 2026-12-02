@@ -1,9 +1,22 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const distDir = process.env.NEXT_DIST_DIR || '.next';
+// Next дописывает в include tsconfig путь своей папки сборки. Временные сборки (e2e, проверки) пишут его в свой
+// tsconfig.tmp.json вне git, иначе tsconfig.json копит пути давно удалённых папок.
+const tsconfigPath = distDir === '.next' ? 'tsconfig.json' : 'tsconfig.tmp.json';
+if (tsconfigPath !== 'tsconfig.json') {
+    // Next 14 дописывает путь в include самого файла, поэтому include копируется из основного tsconfig.
+    const { include, exclude } = JSON.parse(readFileSync('tsconfig.json', 'utf8'));
+    writeFileSync(tsconfigPath, `${JSON.stringify({ extends: './tsconfig.json', include, exclude }, null, 2)}\n`);
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     output: 'standalone',
     poweredByHeader: false,
     // Отдельная папка сборки для параллельных серверов (e2e, второй dev): общая .next ломается при одновременной записи.
-    distDir: process.env.NEXT_DIST_DIR || '.next',
+    distDir,
+    typescript: { tsconfigPath },
     transpilePackages: ['mui-tel-input'],
     // src/instrumentation.ts: повторная отправка заявок стартует вместе с сервером.
     experimental: { instrumentationHook: true },
