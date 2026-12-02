@@ -2,14 +2,27 @@
   margin: 0 0 var(--header-gap);
 }
 
-/* Одна левая линия: крошки, мета, заголовок, обложка и текст начинаются от края сетки.
-   Заголовок и текст — колонкой для чтения (--prose-width), обложка — на всю ширину сетки */
-.head,
-.prose {
-  max-width: var(--prose-width);
+/* Сетка главной — три равные колонки: заголовок на две, подзаголовок в третьей по нижнему краю заголовка;
+   обложка во всю ширину; текст — колонкой для чтения по центру сетки */
+.article {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--tile-gap);
+  align-items: start;
 }
 
 .head {
+  grid-column: 1 / -1;
+  display: grid;
+  /* Запасной вариант для браузеров без subgrid: те же три колонки, что у статьи */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: subgrid;
+  column-gap: var(--tile-gap);
+  align-items: end;
+}
+
+.headMain {
+  grid-column: span 2;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -22,16 +35,19 @@
   font-weight: var(--weight-black);
   line-height: 1.05;
   text-transform: uppercase;
+  text-wrap: balance;
 }
 
 .lead {
   margin: 0;
+  color: var(--color-ink-64);
   font-size: var(--text-l);
-  font-weight: var(--weight-medium);
   line-height: 1.4;
+  text-wrap: pretty;
 }
 
 .cover {
+  grid-column: 1 / -1;
   aspect-ratio: 21 / 9;
   margin: 40px 0 56px;
   overflow: hidden;
@@ -48,6 +64,10 @@
 
 /* Разметка из админки: h2, h3, p, a, br */
 .prose {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: var(--prose-width);
+  margin-inline: auto;
   font-size: var(--text-l);
   line-height: 1.6;
 }
@@ -115,23 +135,6 @@
   }
 }
 
-.bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  max-width: var(--prose-width);
-  margin: 56px 0 0;
-  padding-top: 40px;
-  border-top: 1px solid var(--color-line);
-}
-
-.hint {
-  margin: 0;
-  font-size: var(--text-l);
-  line-height: 1.4;
-}
-
 .list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -152,9 +155,18 @@
     margin-top: 40px;
   }
 
-  .bar {
-    margin-top: 40px;
-    padding-top: 24px;
+}
+
+/* Планшет и телефон: одна колонка */
+@media (max-width: 1023px) {
+  .article,
+  .head {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 20px;
+  }
+
+  .headMain {
+    grid-column: 1;
   }
 }
 
@@ -177,14 +189,6 @@
     font-size: var(--text-l);
   }
 
-  .bar {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .hint {
-    font-size: var(--text-m);
-  }
 
   .list {
     grid-template-columns: minmax(0, 1fr);

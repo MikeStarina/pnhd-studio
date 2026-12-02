@@ -13,7 +13,6 @@ import PostCard from '@/components/pages-components/blog/post-card/post-card';
 import PostMeta from '@/components/pages-components/blog/post-meta/post-meta';
 import MarkupScript from '@/components/shared-components/markup-script/markup-script';
 import { parseContentDate } from '@/app/utils/sitemap-entries';
-import { constructorHref } from '@/components/site/links';
 import styles from './page.module.css';
 
 export async function generateMetadata({ params }: { params: { post: string } }): Promise<Metadata> {
@@ -82,12 +81,16 @@ const PostPage = async ({ params }: { params: { post: string } }) => {
             ]}
           />
         </div>
+        {/* Шапка статьи на сетке главной: заголовок на две колонки, подзаголовок в третьей; обложка во всю ширину;
+            текст — колонкой для чтения по центру */}
         <article className={styles.article}>
           <header className={styles.head} data-reveal>
-            <PostMeta date={post.createdAt} author={post.author} hashtags={post.hashtags} />
-            <h1 id="post-title" className={styles.title}>
-              {post.title}
-            </h1>
+            <div className={styles.headMain}>
+              <PostMeta date={post.createdAt} author={post.author} hashtags={post.hashtags} />
+              <h1 id="post-title" className={styles.title}>
+                {post.title}
+              </h1>
+            </div>
             {post.subtitle && <p className={styles.lead}>{post.subtitle}</p>}
           </header>
           <div className={styles.cover} data-reveal>
@@ -97,10 +100,6 @@ const PostPage = async ({ params }: { params: { post: string } }) => {
           {/* Текст статьи — HTML из админки блога */}
           <div className={styles.prose} dangerouslySetInnerHTML={post.blog} />
         </article>
-        <div className={styles.bar}>
-          <p className={styles.hint}>Собери вещь с&nbsp;принтом в&nbsp;конструкторе&nbsp;— цена видна сразу</p>
-          <MoreLink href={constructorHref}>Нанести принт</MoreLink>
-        </div>
       </Section>
 
       {others.length > 0 && (
