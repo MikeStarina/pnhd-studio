@@ -1,0 +1,57 @@
+import { expect, test, type Page } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
+});
+
+const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Основное меню' });
+
+test('шапка: «Методы нанесения» — список методов, подстраницы выезжают сбоку и ведут на страницу', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'на телефоне меню в бургере');
+  await page.goto('/');
+  await mainNav(page).getByRole('link', { name: 'Методы нанесения' }).hover();
+  const panel = page.getByRole('region', { name: 'Методы нанесения' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'DTF', exact: true })).toHaveAttribute('href', '/methods/dtf-pechat');
+  // Подстраницы метода скрыты, пока не наведёшь на метод: выезжают сбоку вторым меню
+  await expect(panel.getByRole('link', { name: 'На худи' }).first()).toBeHidden();
+  await panel.getByRole('link', { name: 'DTG', exact: true }).hover();
+  await panel.getByRole('link', { name: 'На худи' }).first().click();
+  await expect(page).toHaveURL(/\/methods\/pryamaya-dtg-pechat\/dtg-pechat-na-hudi$/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test('шапка: подменю «Каталог» открывается с клавиатуры и закрывается по Escape', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'на телефоне меню в бургере');
+  await page.goto('/');
+  const toggle = mainNav(page).getByRole('button', { name: 'Разделы: Каталог' });
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const panel = page.getByRole('region', { name: 'Каталог' });
+  await expect(panel.getByRole('link', { name: 'Худи' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(panel).toBeHidden();
+  await expect(toggle).toBeFocused();
+});
+
+test('бургер: «Каталог» раскрывается списком разделов', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'бургер — меню телефона');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Открыть меню' }).click();
+  const menu = page.getByRole('navigation', { name: 'Меню' });
+  await menu.getByRole('button', { name: 'Каталог' }).click();
+  await menu.getByRole('link', { name: 'Худи' }).click();
+  await expect(page).toHaveURL(/\/hudi$/);
+});
+
+test('все ссылки подменю шапки открывают страницы', async ({ page, request, isMobile }) => {
+  test.skip(isMobile, 'список ссылок один на все экраны');
+  await page.goto('/');
+  const hrefs = await mainNav(page).locator('[role=region] a').evaluateAll((links) => [...new Set(links.map((a) => a.getAttribute('href')!))]);
+  expect(hrefs.length).toBe(32);
+  for (const href of hrefs) {
+    expect((await request.get(href, { maxRedirects: 0 })).status(), href).toBe(200);
+  }
+});
