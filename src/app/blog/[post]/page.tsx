@@ -1,6 +1,5 @@
 import React from 'react';
 import { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPosts } from '@/app/utils/constants';
 import { descriptionOrBody, sentenceCase } from '@/app/utils/meta-text';
@@ -14,7 +13,6 @@ import PostCard from '@/components/pages-components/blog/post-card/post-card';
 import PostMeta from '@/components/pages-components/blog/post-meta/post-meta';
 import MarkupScript from '@/components/shared-components/markup-script/markup-script';
 import { parseContentDate } from '@/app/utils/sitemap-entries';
-import { constructorHref } from '@/components/site/links';
 import styles from './page.module.css';
 
 export async function generateMetadata({ params }: { params: { post: string } }): Promise<Metadata> {
@@ -83,8 +81,8 @@ const PostPage = async ({ params }: { params: { post: string } }) => {
             ]}
           />
         </div>
-        {/* Три колонки сетки, как на главной: заголовок на две, подзаголовок в третьей; обложка во всю ширину;
-            слева закреплённая карточка с призывом, справа текст на две колонки */}
+        {/* Шапка статьи на сетке главной: заголовок на две колонки, подзаголовок в третьей; обложка во всю ширину;
+            текст — колонкой для чтения по центру */}
         <article className={styles.article}>
           <header className={styles.head} data-reveal>
             <div className={styles.headMain}>
@@ -101,15 +99,6 @@ const PostPage = async ({ params }: { params: { post: string } }) => {
           </div>
           {/* Текст статьи — HTML из админки блога */}
           <div className={styles.prose} dangerouslySetInnerHTML={post.blog} />
-          <aside className={styles.aside} aria-label="Нанести принт">
-            <p className={styles.hint}>Собери вещь с&nbsp;принтом в&nbsp;конструкторе&nbsp;— цена видна сразу</p>
-            <MoreLink href={constructorHref} stretch>
-              Нанести принт
-            </MoreLink>
-            <Link href="/blog" className={styles.back}>
-              Все статьи
-            </Link>
-          </aside>
         </article>
       </Section>
 
