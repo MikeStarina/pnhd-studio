@@ -23,7 +23,7 @@ import { coverCrop, isLetterSlot, letterBoxes, maskAspect, refitSlot } from '../
 import { letterSlots } from '../config/templates';
 import { contentBox } from '../model/trim';
 import { START_MAX_CM } from '../model/placement';
-import { methodsLabel, SIDE_LABEL, SIDE_TAB, type Garment, type ImageLayer, type PhotoShape } from '../model/types';
+import { methodsLabel, SIDE_LABEL, SIDE_TAB, type Garment, type GarmentVariant, type ImageLayer, type PhotoShape } from '../model/types';
 import type { DesignStageHandle } from '../canvas/DesignStage';
 import type { CartDesign } from '../cart/types';
 import { captureDesign } from '../export/captureDesign';
@@ -248,13 +248,20 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     if (!found) return;
     st.selectGarment(found.garment.id);
     st.selectVariant(found.variant.productId);
-    // Размеры, выбранные на странице товара, переезжают сюда: иначе их приходится выбирать заново
-    for (const [name, qty] of linkSizes.current) if (found.variant.sizes.includes(name)) st.setSizeQty(name, qty);
+    applyLinkSizes(found.variant);
     setLinked(true);
     // Выбор по ссылке — тот же шаг воронки, что и выбор руками: иначе пришедшие со страницы товара выпадают из воронки
     track('garment_select', { id: found.garment.id, via: 'link' });
     track('color_select', { color: found.variant.colorName, via: 'link' });
   };
+  // Размеры, выбранные на странице товара, переезжают сюда: иначе их приходится выбирать заново.
+  // Больше остатка не ставим: ссылка могла устареть или быть набрана руками.
+  const applyLinkSizes = (variant: GarmentVariant) => {
+    for (const [name, qty] of linkSizes.current) {
+      if (variant.sizes.includes(name)) st.setSizeQty(name, Math.min(qty, variant.stock[name] ?? qty));
+    }
+  };
+  const linkedFound = () => (linkSlug.current ? findBySlug(st.garments, linkSlug.current) : null);
   // Короткая подсказка по действию; сама гаснет.
   const [hint, setHint] = useState<string | null>(null);
   useEffect(() => {
@@ -742,7 +749,13 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
         <DraftPrompt
           draft={draft}
           onNew={() => { clearDraft(); setDraft(null); openLinked(); setDraftGate('open'); }}
-          onContinue={() => restoreImages(draft).then(openDraft)}
+          linkedName={linkedFound()?.garment.name}
+          onContinue={() => restoreImages(draft).then((d) => {
+            openDraft(d);
+            // Черновик на той же вещи, что и ссылка: размеры со страницы товара всё равно ставим
+            const found = linkedFound();
+            if (found && d.variantId === found.variant.productId) applyLinkSizes(found.variant);
+          })}
         />
       )}
       {hint && <div className={s.notice} role="status">{hint}</div>}
