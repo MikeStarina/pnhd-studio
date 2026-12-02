@@ -35,15 +35,9 @@ const PanelLink: React.FC<{ link: NavLink; className: string; onPick: () => void
   </Link>
 );
 
-/** Выпадающая панель пункта шапки. Открывается наведением (CSS) и кнопкой-стрелкой (data-open) */
-const NavPanel: React.FC<{ id: string; label: string; kind: 'catalog' | 'methods'; open: boolean; onPick: () => void }> = ({
-  id,
-  label,
-  kind,
-  open,
-  onPick,
-}) => (
-  <div id={id} role="region" aria-label={label} className={styles.panel} data-open={open || undefined} data-kind={kind}>
+/** Выпадающая панель пункта шапки: открывается наведением на пункт и фокусом внутри него (CSS) */
+const NavPanel: React.FC<{ label: string; kind: 'catalog' | 'methods'; onPick: () => void }> = ({ label, kind, onPick }) => (
+  <div role="region" aria-label={label} className={styles.panel}>
     {kind === 'catalog' ? (
       <div className={styles.panelList}>
         {catalogMenu.map((link) => (
@@ -78,11 +72,11 @@ const NavPanel: React.FC<{ id: string; label: string; kind: 'catalog' | 'methods
 
 const SiteHeader: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
-  // Подменю шапки, открытое кнопкой-стрелкой (наведение открывает панель само, через CSS)
-  const [navOpen, setNavOpen] = useState<string | null>(null);
+  // Подменю шапки открывается наведением и фокусом (CSS). Escape или выбор пункта прячет его,
+  // пока курсор и фокус не уйдут с пункта: иначе панель висела бы под курсором поверх новой страницы
+  const [dismissed, setDismissed] = useState<string | null>(null);
   // Подменю в бургере, раскрытое стрелкой
   const [menuGroup, setMenuGroup] = useState<string | null>(null);
-  const nav = useRef<HTMLElement>(null);
   const burger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const inConstructor = pathname?.includes('/constructor') ?? false;
@@ -90,27 +84,7 @@ const SiteHeader: React.FC = () => {
 
   useEffect(() => {
     setMenuOpen(false);
-    setNavOpen(null);
   }, [pathname]);
-
-  useEffect(() => {
-    if (!navOpen) return;
-    // Escape закрывает подменю и возвращает фокус на его стрелку; щелчок мимо шапки — просто закрывает
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      nav.current?.querySelector<HTMLButtonElement>(`[aria-controls="nav-${navOpen.slice(1)}"]`)?.focus();
-      setNavOpen(null);
-    };
-    const onDown = (event: PointerEvent) => {
-      if (!nav.current?.contains(event.target as Node)) setNavOpen(null);
-    };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('pointerdown', onDown);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('pointerdown', onDown);
-    };
-  }, [navOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -136,7 +110,7 @@ const SiteHeader: React.FC = () => {
             <img src="/brand/logo-ru.svg" alt="" width={192} height={28} />
           </Link>
 
-          <nav ref={nav} className={styles.nav} aria-label="Основное меню">
+          <nav className={styles.nav} aria-label="Основное меню">
             {siteNav.map((item) => {
               const kind = SUBMENU[item.href];
               const link = (
@@ -150,22 +124,23 @@ const SiteHeader: React.FC = () => {
                 </Link>
               );
               if (!kind) return link;
-              const id = `nav-${item.href.slice(1)}`;
-              const open = navOpen === item.href;
               return (
-                <div key={item.label} className={styles.navItem} data-open={open || undefined}>
+                <div
+                  key={item.label}
+                  className={styles.navItem}
+                  data-dismissed={dismissed === item.href || undefined}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Escape') return;
+                    setDismissed(item.href);
+                    event.currentTarget.querySelector('a')?.focus();
+                  }}
+                  onMouseLeave={() => setDismissed(null)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) setDismissed(null);
+                  }}
+                >
                   {link}
-                  <button
-                    type="button"
-                    className={styles.navToggle}
-                    aria-expanded={open}
-                    aria-controls={id}
-                    aria-label={`Разделы: ${item.label}`}
-                    onClick={() => setNavOpen(open ? null : item.href)}
-                  >
-                    <Icon name="chevronDown" size={14} />
-                  </button>
-                  <NavPanel id={id} label={item.label} kind={kind} open={open} onPick={() => setNavOpen(null)} />
+                  <NavPanel label={item.label} kind={kind} onPick={() => setDismissed(item.href)} />
                 </div>
               );
             })}
@@ -220,7 +195,7 @@ const SiteHeader: React.FC = () => {
       {/* Меню всегда на странице, чтобы анимировать и открытие, и закрытие; закрытое скрыто через visibility */}
       <div id="site-menu" className={styles.menu} data-open={menuOpen || undefined}>
         <nav className={styles.menuNav} aria-label="Меню">
-          {[...siteNav, { label: 'Блог', href: '/blog' }].map((item, i) => {
+          {siteNav.map((item, i) => {
             const kind = SUBMENU[item.href];
             if (!kind) {
               return (

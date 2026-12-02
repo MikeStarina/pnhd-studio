@@ -88,41 +88,9 @@
   transform: none;
 }
 
-/* Пункт с подменю: ссылка ведёт на раздел, стрелка рядом открывает панель. Мышью панель открывается наведением */
+/* Пункт с подменю: ссылка ведёт на раздел, панель открывается наведением и фокусом внутри пункта */
 .navItem {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.navToggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-ink);
-  cursor: pointer;
-  transition: transform var(--duration) var(--ease), background-color var(--duration) var(--ease);
-}
-
-.navToggle:hover {
-  background: var(--color-surface);
-}
-
-.navToggle:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
-}
-
-.navItem[data-open] .navToggle,
-.navItem:hover .navToggle {
-  transform: rotate(180deg);
 }
 
 /* Панель — белая карточка под капсулой. Прозрачный верхний отступ — мост от пункта до карточки:
@@ -139,7 +107,7 @@
     visibility 0s linear var(--duration-menu-out);
 }
 
-.panel[data-open] {
+.navItem:focus-within .panel {
   opacity: 1;
   transform: translate(-50%, 0);
   visibility: visible;
@@ -153,6 +121,13 @@
     visibility: visible;
     transition: opacity var(--duration-menu-in) var(--ease), transform var(--duration-menu-in) var(--ease);
   }
+}
+
+/* Escape или выбранный пункт: панель закрыта, пока курсор и фокус не уйдут с пункта */
+.navItem[data-dismissed] .panel {
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  visibility: hidden;
 }
 
 .panelList {

@@ -21,19 +21,26 @@ test('шапка: «Методы нанесения» — список мето�
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
 
-test('шапка: подменю «Каталог» открывается с клавиатуры и закрывается по Escape', async ({ page, isMobile }) => {
+test('шапка: подменю «Каталог» открывается с клавиатуры и закрывается по Escape', async ({ page, isMobile, browserName }) => {
   test.skip(isMobile, 'на телефоне меню в бургере');
   await page.goto('/');
-  const toggle = mainNav(page).getByRole('button', { name: 'Разделы: Каталог' });
-  await toggle.focus();
-  await page.keyboard.press('Enter');
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const link = mainNav(page).getByRole('link', { name: 'Каталог', exact: true });
   const panel = page.getByRole('region', { name: 'Каталог' });
+  await link.focus();
   await expect(panel.getByRole('link', { name: 'Худи' })).toBeVisible();
+  // Safari по умолчанию переходит Tab'ом только по полям и кнопкам, по ссылкам — с Option
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(panel.getByRole('link', { name: 'Футболки' })).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(panel).toBeHidden();
-  await expect(toggle).toBeFocused();
+  await expect(link).toBeFocused();
+});
+
+test('шапка: «Блог» — пункт основного меню', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'на телефоне меню в бургере');
+  await page.goto('/');
+  await mainNav(page).getByRole('link', { name: 'Блог' }).click();
+  await expect(page).toHaveURL(/\/blog$/);
 });
 
 test('бургер: «Каталог» раскрывается списком разделов', async ({ page, isMobile }) => {

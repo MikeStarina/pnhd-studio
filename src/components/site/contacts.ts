@@ -30,6 +30,7 @@ export const siteContacts = {
 export const siteNav = [
   { label: 'Каталог', href: '/shop' },
   { label: 'Методы нанесения', href: '/methods' },
+  { label: 'Блог', href: '/blog' },
   { label: 'Бонусы', href: '/loyalty' },
   { label: 'Контакты', href: contactsHref },
 ] as const;
