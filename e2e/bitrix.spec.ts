@@ -51,6 +51,30 @@ test('изделие из конструктора, оформленное в к
   expect(calls.filter((c) => c.method === 'crm.timeline.comment.add').length).toBeGreaterThan(0);
 });
 
+test('описание сделки: коротко сверху, расчёт по позициям, без служебных строк и без «Проверить», когда проверять нечего', async ({ page }) => {
+  const log = process.env.BITRIX_STUB_LOG;
+  test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+
+  await page.route(/mc\.yandex\.ru/, (r) => r.abort());
+  await openConstructor(page);
+  await uploadImage(page, 'logo.png', solidPng(900, 900, [230, 20, 20]));
+  const n = await orderAndSubmit(page, { M: 1, L: 2 });
+
+  const calls = (await readFile(log!, 'utf8')).trim().split('\n')
+    .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
+  const deal = calls.filter((c) => c.method === 'crm.deal.add').map((c) => c.body.fields).find((f) => f.UF_CRM_1700558521016 === n)!;
+  const text = String(deal.COMMENTS);
+  const rub = '[\\d\\u00a0\\u202f ]+ ₽';
+  expect(text).toMatch(new RegExp(`^🧩 Заявка № ${n} из конструктора<br>.+, печать DT[FG]: перед<br>3 шт, итого ${rub}<br><br>`));
+  expect(text).toMatch(/<b>Изделия<\/b><br>[^<]+ — 3 шт: M — 1, L — 2<br><br>/);
+  expect(text).toMatch(/<b>Печать DT[FG]<\/b><br>Перед — формат A\d, примерно \d+ × \d+ см<br><br>/);
+  expect(text).toMatch(new RegExp(`<b>Расчёт</b><br>[^<]+, 3 шт:<br>изделие — ${rub}<br>печать перед — ${rub}<br>за шт — ${rub} × 3 = ${rub}<br><br>`));
+  expect(text).toMatch(new RegExp(`<b>Итого: ${rub}</b><br>по расчёту конструктора, перед счётом проверить`));
+  expect(text).not.toContain('Проверить</b>');
+  expect(text).not.toContain('Служебное');
+  expect(text).not.toContain('Источник входа');
+});
+
 test('файлы заявки идут в сделку тремя комментариями: файлы клиента, одна картинка макетов, PDF печати; без JSON и PNG печати', async ({ page }) => {
   const log = process.env.BITRIX_STUB_LOG;
   test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
@@ -67,7 +91,6 @@ test('файлы заявки идут в сделку тремя коммент
     .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
   const deal = calls.filter((c) => c.method === 'crm.deal.add').map((c) => c.body.fields).find((f) => f.UF_CRM_1700558521016 === n)!;
   expect(String(deal.COMMENTS)).toContain('<b>Клиент</b>');
-  expect(String(deal.COMMENTS)).toContain('<b>Служебное</b>');
 
   const comments = calls
     .filter((c) => c.method === 'crm.timeline.comment.add')
@@ -142,7 +165,8 @@ test('файлы для печати, приложенные на оформле
   const calls = (await readFile(log!, 'utf8')).trim().split('\n')
     .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
   const deal = calls.filter((c) => c.method === 'crm.deal.add').map((c) => c.body.fields).find((f) => f.UF_CRM_1700558521016 === n)!;
-  expect(String(deal.COMMENTS)).toContain('Не приняты файлы клиента (формат не распознан): вирус.ai');
+  // Непринятый файл — в блоке «Проверить» сразу под шапкой, до изделий.
+  expect(String(deal.COMMENTS)).toMatch(/^[^<]+<br>[^<]+<br>[^<]+<br><br><b>⚠️ Проверить<\/b><br>Не приняты файлы клиента \(формат не распознан\): вирус\.ai/);
   const clientFiles = calls
     .filter((c) => c.method === 'crm.timeline.comment.add' && c.body.fields.COMMENT === 'Файлы клиента')
     .flatMap((c) => (c.body.fields.FILES as string[][]).map(([name]) => name))

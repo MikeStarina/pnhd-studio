@@ -25,6 +25,8 @@ export interface Order {
   total: number;
   /** Печать по сторонам — готовые строки для сообщения. */
   sides: string[];
+  /** Что менеджеру проверить до счёта: принт крупнее формата — строки для блока «Проверить». */
+  warnings: string[];
   /** Цена изделия снижена по акции (config/promo.ts) */
   promo: boolean;
   contacts: { name: string; phone: string; email: string; telegram: string; delivery: 'pickup' | 'delivery'; city: string; address: string; comment: string };
@@ -45,6 +47,11 @@ export interface OrderLine {
   color: string;
   sizes: Array<[size: string, qty: number]>;
   qty: number;
+  /** Цена изделия за штуку с учётом акции и без неё. */
+  garment: number;
+  garmentFull: number;
+  /** Цена печати каждой стороны за штуку: у белой ткани своя. */
+  sides: Array<{ side: Side; price: number }>;
   perItem: number;
   total: number;
 }
@@ -112,6 +119,8 @@ const FILE_RULES: Array<{ key: RegExp; types: string[]; maxMb: number; kind: Fil
 ];
 
 const rub = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
+/** Цвета в каталоге со строчной буквы («черный»), в начале строки — с заглавной. */
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const obj = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -316,7 +325,9 @@ export async function parseOrder(req: Request): Promise<Order> {
   const printSides = priced.sides.map((x) => x.side);
   const mixed = mixedMethods(method as PrintMethod, printSides);
   const sides = priced.sides.map((x) =>
-    `${SIDE_NAME[x.side]} ${x.format}${mixed ? ` ${x.method.toUpperCase()}` : ''}${x.oversize ? ' (крупнее формата)' : ''} ≈${Math.round(x.wCm)}×${Math.round(x.hCm)} см`);
+    `${cap(SIDE_NAME[x.side])}${mixed ? `, ${x.method.toUpperCase()}` : ''} — формат ${x.format}, примерно ${Math.round(x.wCm)} × ${Math.round(x.hCm)} см`);
+  const warnings = priced.sides.filter((x) => x.oversize).map((x) =>
+    `${cap(SIDE_NAME[x.side])}: принт крупнее формата ${x.format} — цену подтвердить с клиентом`);
   // Тот же файл печати в PDF точно в размер принта — для макетчика и печатной машины.
   for (const x of priced.sides) {
     const png = printFiles[x.side];
@@ -339,7 +350,7 @@ export async function parseOrder(req: Request): Promise<Order> {
     fingerprint,
     garment: { name: priced.garmentName },
     // Метод по сторонам («dtg + dtf»): рукава печатаем DTF при любом выборе.
-    method: methodsLabel(method as PrintMethod, printSides).toLowerCase(), lines, qty, total, sides, promo, contacts, utm,
+    method: methodsLabel(method as PrintMethod, printSides).toLowerCase(), lines, qty, total, sides, warnings, promo, contacts, utm,
     clientId: /^\d{5,30}$/.test(str(raw.clientId, 40)) ? str(raw.clientId, 40) : '',
     source: /^[\w.:-]{1,40}$/.test(str(raw.source, 40)) ? str(raw.source, 40) : '',
     page: /^https?:\/\//.test(str(raw.page, 300)) ? str(raw.page, 300) : '',
@@ -352,26 +363,48 @@ export async function parseOrder(req: Request): Promise<Order> {
 /** Блок текста заявки: подзаголовок (у первого блока нет) и строки. */
 export interface OrderSection { title: string; lines: string[] }
 
-/** Текст заявки для менеджера блоками — один для всех каналов; канал сам решает, как выделить подзаголовки. */
+/**
+ * Текст заявки для менеджера блоками — один для всех каналов; канал сам решает, как выделить подзаголовки.
+ * Порядок — как читает менеджер: что и на сколько, что проверить, изделия, печать, расчёт, клиент.
+ * Аналитики (UTM, Roistat, Метрика) здесь нет: в сделке Битрикса она в своих полях, для Telegram — orderText.
+ */
 export function orderSections(o: Order): OrderSection[] {
   const c = o.contacts;
-  const utm = Object.entries(o.utm).map(([k, v]) => `${k}=${v}`).join(', ');
+  const method = o.method.toUpperCase();
   return [
-    { title: '', lines: [`🧩 Заявка из конструктора № ${o.number}`, o.garment.name] },
     {
       title: '',
-      lines: o.rejectedFiles.length
-        ? [`⚠️ Не приняты файлы клиента (формат не распознан): ${o.rejectedFiles.join(', ')}. Запросите их у клиента.`]
-        : [],
-    },
-    { title: `Нанесение ${o.method.toUpperCase()}`, lines: o.sides },
-    {
-      title: 'Количество и сумма',
       lines: [
-        ...o.lines.map((l) => `${l.color}: ${l.sizes.map(([k, n]) => `${k}×${n}`).join(', ')} — ${l.qty} шт × ${rub(l.perItem)} = ${rub(l.total)}`),
-        `Всего: ${o.qty} шт, ${rub(o.total)} по расчёту конструктора`,
-        o.promo ? PROMO_TEXT.order : '',
+        `🧩 Заявка № ${o.number} из конструктора`,
+        `${o.garment.name}, печать ${method}: ${o.lines[0].sides.map((x) => SIDE_NAME[x.side]).join(', ')}`,
+        `${o.qty} шт, итого ${rub(o.total)}`,
       ],
+    },
+    {
+      title: '⚠️ Проверить',
+      lines: [
+        ...o.warnings,
+        o.rejectedFiles.length ? `Не приняты файлы клиента (формат не распознан): ${o.rejectedFiles.join(', ')} — запросить у клиента` : '',
+        c.comment ? `Комментарий клиента: ${c.comment}` : '',
+      ],
+    },
+    {
+      title: 'Изделия',
+      lines: o.lines.map((l) => `${cap(l.color)} — ${l.qty} шт: ${l.sizes.map(([k, n]) => `${k} — ${n}`).join(', ')}`),
+    },
+    { title: `Печать ${method}`, lines: o.sides },
+    {
+      title: 'Расчёт',
+      lines: o.lines.flatMap((l) => [
+        `${cap(l.color)}, ${l.qty} шт:`,
+        `изделие — ${rub(l.garment)}${l.garment < l.garmentFull ? ` (по акции, без неё ${rub(l.garmentFull)})` : ''}`,
+        ...l.sides.map((x) => `печать ${SIDE_NAME[x.side]} — ${rub(x.price)}`),
+        `за шт — ${rub(l.perItem)} × ${l.qty} = ${rub(l.total)}`,
+      ]),
+    },
+    {
+      title: `Итого: ${rub(o.total)}`,
+      lines: ['по расчёту конструктора, перед счётом проверить', o.promo ? PROMO_TEXT.order : ''],
     },
     {
       title: 'Клиент',
@@ -379,22 +412,22 @@ export function orderSections(o: Order): OrderSection[] {
         c.name, `${c.phone}, ${c.email}`,
         c.telegram ? `Telegram: ${c.telegram}` : '',
         c.delivery === 'delivery' ? `Доставка: ${c.city}${c.address ? `, ${c.address}` : ''}` : 'Получение: самовывоз из студии',
-        c.comment ? `Комментарий: ${c.comment}` : '',
-      ],
-    },
-    {
-      title: 'Служебное',
-      lines: [
-        o.source ? `Источник входа в конструктор: ${o.source}` : '',
-        o.page ? `Страница: ${o.page}` : '',
-        utm ? `UTM: ${utm}` : '',
-        o.clientId ? `ClientID Метрики: ${o.clientId}` : '',
-        o.roistat ? `Визит Roistat: ${o.roistat}` : '',
       ],
     },
   ].map((x) => ({ ...x, lines: x.lines.filter(Boolean) })).filter((x) => x.lines.length);
 }
 
-/** Текст заявки одной строкой с переносами — для Telegram и лога сервера. */
-export const orderText = (o: Order): string =>
-  orderSections(o).map((x) => [x.title, ...x.lines].filter(Boolean).join('\n')).join('\n\n');
+/** Текст заявки одной строкой с переносами — для Telegram и лога сервера. Аналитика — одной строкой в конце: у чата нет полей сделки. */
+export function orderText(o: Order): string {
+  const service = [
+    o.source && `вход: ${o.source}`,
+    o.page && o.page,
+    ...Object.entries(o.utm).map(([k, v]) => `utm_${k}=${v}`),
+    o.clientId && `Метрика ${o.clientId}`,
+    o.roistat && `Roistat ${o.roistat}`,
+  ].filter(Boolean).join(', ');
+  return [
+    ...orderSections(o).map((x) => [x.title, ...x.lines].filter(Boolean).join('\n')),
+    service && `Служебное: ${service}`,
+  ].filter(Boolean).join('\n\n');
+}

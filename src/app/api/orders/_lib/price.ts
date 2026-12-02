@@ -50,7 +50,10 @@ export function priceOrder(
   if (!price.qty || !Number.isFinite(price.total)) return null;
   return {
     garmentName: garment.name,
-    lines: price.lines.map((l) => ({ color: l.color, sizes: l.sizes, qty: l.qty, perItem: l.perItem, total: l.total })),
+    lines: price.lines.map((l) => ({
+      color: l.color, sizes: l.sizes, qty: l.qty, garment: l.garment, garmentFull: l.garmentFull,
+      sides: l.sides.map((x) => ({ side: x.side, price: x.price })), perItem: l.perItem, total: l.total,
+    })),
     qty: price.qty,
     total: price.total,
     sides: price.lines[0]?.sides ?? [],
