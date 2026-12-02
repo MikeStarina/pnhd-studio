@@ -6,6 +6,7 @@ import { useAppSelector } from '@/redux/redux-hooks';
 import { Icon } from '@/features/constructor/ui/icons';
 import { siteContacts, siteNav } from '../contacts';
 import { businessSiteHref, constructorHref } from '../links';
+import { catalogMenu, methodsMenu, type NavLink } from '../nav-menu';
 import styles from './site-header.module.css';
 
 /** Порядковый номер пункта меню: по нему CSS задаёт задержку появления (пункты выезжают друг за другом). */
@@ -25,14 +26,69 @@ const DirectionSwitch: React.FC = () => (
   </nav>
 );
 
+/** Подменю пункта шапки: у «Каталога» — разделы, у «Методов нанесения» — методы с подстраницами */
+const SUBMENU: Record<string, 'catalog' | 'methods'> = { '/shop': 'catalog', '/methods': 'methods' };
+
+const PanelLink: React.FC<{ link: NavLink; className: string; onPick: () => void }> = ({ link, className, onPick }) => (
+  <Link href={link.href} className={className} onClick={onPick}>
+    {link.label}
+  </Link>
+);
+
+/** Выпадающая панель пункта шапки: открывается наведением на пункт и фокусом внутри него (CSS) */
+const NavPanel: React.FC<{ label: string; kind: 'catalog' | 'methods'; onPick: () => void }> = ({ label, kind, onPick }) => (
+  <div role="region" aria-label={label} className={styles.panel}>
+    {kind === 'catalog' ? (
+      <div className={styles.panelList}>
+        {catalogMenu.map((link) => (
+          <PanelLink key={link.href} link={link} className={styles.panelLink} onPick={onPick} />
+        ))}
+      </div>
+    ) : (
+      // Методы — коротким списком; подстраницы метода выезжают сбоку при наведении или фокусе на нём
+      <div className={styles.panelList}>
+        {methodsMenu.map((group) => (
+          <div key={group.href} className={styles.cascadeRow}>
+            <Link href={group.href} className={styles.panelLink} onClick={onPick}>
+              {group.label}
+              {group.items.length > 0 && <Icon name="chevronRight" size={16} />}
+            </Link>
+            {group.items.length > 0 && (
+              <div className={styles.flyout}>
+                <div className={styles.panelList}>
+                  {group.items.map((link) => (
+                    <Link key={link.href} href={link.href} className={styles.panelLink} onClick={onPick}>
+                      {/* У всех методов есть «На футболках»: скрытое название метода различает ссылки для чтения с экрана */}
+                      <span className="visually-hidden">{group.label}: </span>
+                      {link.label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+        <PanelLink link={{ label: 'Все методы', href: '/methods' }} className={styles.panelLink} onPick={onPick} />
+      </div>
+    )}
+  </div>
+);
+
 const SiteHeader: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
+  // Подменю шапки открывается наведением и фокусом (CSS). Escape или выбор пункта прячет его,
+  // пока курсор и фокус не уйдут с пункта: иначе панель висела бы под курсором поверх новой страницы
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  // Подменю в бургере, раскрытое стрелкой
+  const [menuGroup, setMenuGroup] = useState<string | null>(null);
   const burger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const inConstructor = pathname?.includes('/constructor') ?? false;
   const cartCount = useAppSelector((store) => (store.cart.order?.length ?? 0) + store.cartDesigns.items.length);
 
-  useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -59,16 +115,39 @@ const SiteHeader: React.FC = () => {
           </Link>
 
           <nav className={styles.nav} aria-label="Основное меню">
-            {siteNav.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                className={styles.navLink}
-                aria-current={pathname === item.href ? 'page' : undefined}
-              >
-                {item.label}
-              </Link>
-            ))}
+            {siteNav.map((item) => {
+              const kind = SUBMENU[item.href];
+              const link = (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className={styles.navLink}
+                  aria-current={pathname === item.href ? 'page' : undefined}
+                >
+                  {item.label}
+                </Link>
+              );
+              if (!kind) return link;
+              return (
+                <div
+                  key={item.label}
+                  className={styles.navItem}
+                  data-dismissed={dismissed === item.href || undefined}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Escape') return;
+                    setDismissed(item.href);
+                    event.currentTarget.querySelector('a')?.focus();
+                  }}
+                  onMouseLeave={() => setDismissed(null)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) setDismissed(null);
+                  }}
+                >
+                  {link}
+                  <NavPanel label={item.label} kind={kind} onPick={() => setDismissed(item.href)} />
+                </div>
+              );
+            })}
           </nav>
 
           <div className={styles.actions}>
@@ -95,7 +174,11 @@ const SiteHeader: React.FC = () => {
               aria-expanded={menuOpen}
               aria-controls="site-menu"
               aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'}
-              onClick={() => setMenuOpen((open) => !open)}
+              onClick={() => {
+                // Меню открывается со свёрнутыми разделами, а не с тем, что раскрыли в прошлый раз
+                if (!menuOpen) setMenuGroup(null);
+                setMenuOpen(!menuOpen);
+              }}
             >
               <span className={menuOpen ? styles.burgerLinesOpen : styles.burgerLines} />
             </button>
@@ -120,17 +203,44 @@ const SiteHeader: React.FC = () => {
       {/* Меню всегда на странице, чтобы анимировать и открытие, и закрытие; закрытое скрыто через visibility */}
       <div id="site-menu" className={styles.menu} data-open={menuOpen || undefined}>
         <nav className={styles.menuNav} aria-label="Меню">
-          {[...siteNav, { label: 'Блог', href: '/blog' }].map((item, i) => (
-            <Link
-              key={item.label}
-              href={item.href}
-              className={styles.menuLink}
-              style={stagger(i)}
-              onClick={() => setMenuOpen(false)}
-            >
-              {item.label}
-            </Link>
-          ))}
+          {siteNav.map((item, i) => {
+            const kind = SUBMENU[item.href];
+            if (!kind) {
+              return (
+                <Link key={item.label} href={item.href} className={styles.menuLink} style={stagger(i)} onClick={() => setMenuOpen(false)}>
+                  {item.label}
+                </Link>
+              );
+            }
+            const id = `menu-${item.href.slice(1)}`;
+            const open = menuGroup === item.href;
+            const links = kind === 'catalog' ? catalogMenu : [...methodsMenu, { label: 'Все методы', href: '/methods' }];
+            return (
+              <div key={item.label} className={styles.menuGroup} style={stagger(i)}>
+                {/* На телефоне крупный пункт сам раскрывает разделы: стрелке рядом с ним не хватает ширины.
+                    Ссылка на весь раздел — последней строкой списка */}
+                <button
+                  type="button"
+                  className={styles.menuLink}
+                  aria-expanded={open}
+                  aria-controls={id}
+                  onClick={() => setMenuGroup(open ? null : item.href)}
+                >
+                  <span className={styles.menuLabel}>{item.label}</span>
+                  <span className={styles.menuChevron}>
+                    <Icon name="chevronDown" size={24} />
+                  </span>
+                </button>
+                <div id={id} className={styles.menuSub} hidden={!open}>
+                  {links.map((sub) => (
+                    <Link key={sub.href} href={sub.href} className={styles.menuSubLink} onClick={() => setMenuOpen(false)}>
+                      {sub.label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </nav>
         <Link href={constructorHref} className={styles.menuPrimary} style={stagger(siteNav.length + 1)} onClick={() => setMenuOpen(false)}>
           Нанести принт
