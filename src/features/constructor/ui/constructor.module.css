@@ -291,6 +291,11 @@
     height: 100vh; height: var(--constructor-height, 100dvh); overflow: hidden;
     /* Быстрые тапы по цветам и моделям не должны превращаться в зум двойным тапом; щипок остаётся. */
     touch-action: manipulation;
+    /* Холст на телефоне: высота по режиму листа и поле у вкладок сторон и панели под холстом. */
+    --canvas-h: 54dvh;
+    --canvas-h-order: 44dvh;
+    --canvas-h-sheet: 32dvh;
+    --canvas-edge: 8px;
   }
   /* Пока открыта клавиатура — ровно в видимой области над ней, поверх шапки сайта: иначе шапка + конструктор
      не помещаются, iOS сдвигает страницу и холст уходит за верхний край. */
@@ -309,7 +314,7 @@
   .center {
     /* Холст ограничен высотой, а не шириной: изделие вписывается по высоте, поэтому высоту отдаём ему,
        а боковые поля убираем со стадии (они остаются только у вкладок сторон и панели под холстом). */
-    height: 54dvh; gap: 4px; padding: 4px 0 2px;
+    height: var(--canvas-h); gap: 4px; padding: 4px 0 2px;
     transition: height var(--t-base) var(--ease-out);
     /* Свои слои холста (плашки, подписи) не поднимаются над листом, который тянут вверх поверх холста. */
     isolation: isolate;
@@ -319,9 +324,9 @@
   /* Редактирование слоя: высота холста та же (иначе холст меняет размер под пальцем, пока тащишь принт) —
      вместо этого изделие приближается к принту (DesignStage, focus). */
   /* Размеры: принт уже готов, изделие — для сверки; степперам нужно место. */
-  .app[data-tab='order'] .center { height: 44dvh; }
+  .app[data-tab='order'] .center { height: var(--canvas-h-order); }
   /* Развёрнутый лист: холст ниже, панели больше места. */
-  .app[data-sheet='full'] .center { height: 32dvh; }
+  .app[data-sheet='full'] .center { height: var(--canvas-h-sheet); }
   /* Свёрнутый лист (редактирование принта): от панели остаются шапка с «Готово» и группы настроек текста,
      холст занимает всё остальное. */
   .app[data-sheet='min'] { grid-template-rows: minmax(0, 1fr) auto auto auto; }
@@ -339,8 +344,8 @@
   .app[data-kb] .center { height: calc(var(--vvh, 100dvh) * .45); transition: none; }
   .app[data-kb] :is(.sides, .toolbar, .grip, .footer) { display: none; }
 
-  .sides { align-self: stretch; margin-inline: 8px; }
-  .toolbar { margin-inline: 8px; }
+  .sides { align-self: stretch; margin-inline: var(--canvas-edge); }
+  .toolbar { margin-inline: var(--canvas-edge); }
   .stage, .stageDrop { border-radius: 0; }
   .tab, .tabActive { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 3px 2px; font-size: var(--fs-xs); }
   /* Область нажатия стороны — 44 px при плашке 32 px */
