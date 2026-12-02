@@ -1,5 +1,6 @@
 import React from 'react';
 import { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPosts } from '@/app/utils/constants';
 import { descriptionOrBody, sentenceCase } from '@/app/utils/meta-text';
@@ -82,12 +83,16 @@ const PostPage = async ({ params }: { params: { post: string } }) => {
             ]}
           />
         </div>
+        {/* Три колонки сетки, как на главной: заголовок на две, подзаголовок в третьей; обложка во всю ширину;
+            слева закреплённая карточка с призывом, справа текст на две колонки */}
         <article className={styles.article}>
           <header className={styles.head} data-reveal>
-            <PostMeta date={post.createdAt} author={post.author} hashtags={post.hashtags} />
-            <h1 id="post-title" className={styles.title}>
-              {post.title}
-            </h1>
+            <div className={styles.headMain}>
+              <PostMeta date={post.createdAt} author={post.author} hashtags={post.hashtags} />
+              <h1 id="post-title" className={styles.title}>
+                {post.title}
+              </h1>
+            </div>
             {post.subtitle && <p className={styles.lead}>{post.subtitle}</p>}
           </header>
           <div className={styles.cover} data-reveal>
@@ -96,11 +101,16 @@ const PostPage = async ({ params }: { params: { post: string } }) => {
           </div>
           {/* Текст статьи — HTML из админки блога */}
           <div className={styles.prose} dangerouslySetInnerHTML={post.blog} />
+          <aside className={styles.aside} aria-label="Нанести принт">
+            <p className={styles.hint}>Собери вещь с&nbsp;принтом в&nbsp;конструкторе&nbsp;— цена видна сразу</p>
+            <MoreLink href={constructorHref} stretch>
+              Нанести принт
+            </MoreLink>
+            <Link href="/blog" className={styles.back}>
+              Все статьи
+            </Link>
+          </aside>
         </article>
-        <div className={styles.bar}>
-          <p className={styles.hint}>Собери вещь с&nbsp;принтом в&nbsp;конструкторе&nbsp;— цена видна сразу</p>
-          <MoreLink href={constructorHref}>Нанести принт</MoreLink>
-        </div>
       </Section>
 
       {others.length > 0 && (
