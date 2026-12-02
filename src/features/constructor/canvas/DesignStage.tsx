@@ -4,7 +4,7 @@ import { Group, Image as KImage, Layer, Line, Path, Rect, Stage, Transformer } f
 import type Konva from 'konva';
 import { appearNode } from './appear';
 import { FRAME, SHAPES } from '../config/garment-shapes';
-import { MAX_USER_ZOOM } from './zoom';
+import { MAX_USER_ZOOM, WHEEL_ZOOM_RATE, ZOOM_STEP } from './zoom';
 import { printAreaFor } from '../config/print-areas';
 import { layerSizeCm } from '../model/bounds';
 import { printedLayers, sidePrintSize } from '../model/overflow';
@@ -570,16 +570,46 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   };
 
   // Колесо и трекпад двигают вид только на приближенном холсте и пока есть куда двигать — иначе прокручивается страница.
+  // Щипок на тачпаде (браузер присылает колесо с Ctrl) и Ctrl+колесо мыши масштабируют холст, а не страницу браузера:
+  // щелчок колеса мыши — шаг кнопки «+», щипок — плавно. Safari вместо колеса присылает gesture*-события.
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
+    const zoomTo = (next: (z: number) => number) =>
+      setZoomRef.current((z) => Math.min(MAX_USER_ZOOM, Math.max(zoomFloor.current, next(z))));
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || panLimits.current.k <= 1) return;
       const unit = e.deltaMode === 1 ? 16 : 1;
+      if (e.ctrlKey) {
+        e.preventDefault();
+        const step = Math.log(ZOOM_STEP) / WHEEL_ZOOM_RATE;
+        const delta = Math.max(-step, Math.min(step, e.deltaY * unit));
+        zoomTo((z) => z * Math.exp(-delta * WHEEL_ZOOM_RATE));
+        return;
+      }
+      if (panLimits.current.k <= 1) return;
       if (panByRef.current(-e.deltaX * unit, -e.deltaY * unit)) e.preventDefault();
     };
+    // Жест Safari приходит и от двух пальцев на iPhone — там масштаб ведут pointer-события (щипок ниже), их не трогаем.
+    const gesture = { z0: 1 };
+    const onGestureStart = (e: Event) => {
+      if (touches.current.size) return;
+      e.preventDefault();
+      gesture.z0 = zoomRef.current;
+    };
+    const onGestureChange = (e: Event) => {
+      if (touches.current.size) return;
+      e.preventDefault();
+      const scale = (e as Event & { scale: number }).scale;
+      zoomTo(() => gesture.z0 * scale);
+    };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
+    el.addEventListener('gesturestart', onGestureStart);
+    el.addEventListener('gesturechange', onGestureChange);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('gesturestart', onGestureStart);
+      el.removeEventListener('gesturechange', onGestureChange);
+    };
   }, []);
 
   // Два пальца: середина между ними на выбранном принте — масштаб и поворот принта (пишем в узел, а в стор — одним шагом
