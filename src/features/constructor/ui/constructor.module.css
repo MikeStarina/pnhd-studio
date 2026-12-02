@@ -307,7 +307,9 @@
   .backMeta { min-width: 0; margin-left: auto; overflow: hidden; color: var(--muted); font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
 
   .center {
-    height: 46dvh; gap: 6px; padding: 6px 8px 4px;
+    /* Холст ограничен высотой, а не шириной: изделие вписывается по высоте, поэтому высоту отдаём ему,
+       а боковые поля убираем со стадии (они остаются только у вкладок сторон и панели под холстом). */
+    height: 54dvh; gap: 4px; padding: 4px 0 2px;
     transition: height var(--t-base) var(--ease-out);
     /* Свои слои холста (плашки, подписи) не поднимаются над листом, который тянут вверх поверх холста. */
     isolation: isolate;
@@ -317,9 +319,9 @@
   /* Редактирование слоя: высота холста та же (иначе холст меняет размер под пальцем, пока тащишь принт) —
      вместо этого изделие приближается к принту (DesignStage, focus). */
   /* Размеры: принт уже готов, изделие — для сверки; степперам нужно место. */
-  .app[data-tab='order'] .center { height: 38dvh; }
+  .app[data-tab='order'] .center { height: 44dvh; }
   /* Развёрнутый лист: холст ниже, панели больше места. */
-  .app[data-sheet='full'] .center { height: 28dvh; }
+  .app[data-sheet='full'] .center { height: 32dvh; }
   /* Свёрнутый лист (редактирование принта): от панели остаются шапка с «Готово» и группы настроек текста,
      холст занимает всё остальное. */
   .app[data-sheet='min'] { grid-template-rows: minmax(0, 1fr) auto auto auto; }
@@ -337,7 +339,9 @@
   .app[data-kb] .center { height: calc(var(--vvh, 100dvh) * .45); transition: none; }
   .app[data-kb] :is(.sides, .toolbar, .grip, .footer) { display: none; }
 
-  .sides { align-self: stretch; }
+  .sides { align-self: stretch; margin-inline: 8px; }
+  .toolbar { margin-inline: 8px; }
+  .stage, .stageDrop { border-radius: 0; }
   .tab, .tabActive { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 3px 2px; font-size: var(--fs-xs); }
   /* Область нажатия стороны — 44 px при плашке 32 px */
   .tab::after, .tabActive::after { content: ''; position: absolute; inset: -6px 0; }
