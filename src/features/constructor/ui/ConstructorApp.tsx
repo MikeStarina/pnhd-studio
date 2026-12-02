@@ -111,16 +111,23 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
   const redoable = useConstructor(canRedo);
   const sides = sidesFor(garment);
 
-  // Страница товара открывает конструктор с ?product=<slug>: запоминаем и убираем из адреса, остальные параметры остаются.
+  // Страница товара открывает конструктор с ?product=<slug>&sizes=M:2,L:1: запоминаем и убираем из адреса, остальные параметры остаются.
   const linkSlug = useRef<string | null>(null);
+  const linkSizes = useRef<Array<[string, number]>>([]);
   useEffect(() => {
     const url = new URL(window.location.href);
     const slug = url.searchParams.get('product');
     // Повторный запуск эффекта (StrictMode) параметра уже не видит — прежнее значение не затираем.
     if (slug === null) return;
     linkSlug.current = slug;
+    linkSizes.current = (url.searchParams.get('sizes') ?? '').split(',').flatMap((pair) => {
+      const [name, qty] = pair.split(':');
+      const n = Number(qty);
+      return name && Number.isInteger(n) && n > 0 ? [[name, n] as [string, number]] : [];
+    });
     if (slug) rememberEntry({ ...readEntry(), product: slug });
     url.searchParams.delete('product');
+    url.searchParams.delete('sizes');
     window.history.replaceState(window.history.state, '', url);
   }, []);
 
@@ -241,6 +248,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     if (!found) return;
     st.selectGarment(found.garment.id);
     st.selectVariant(found.variant.productId);
+    // Размеры, выбранные на странице товара, переезжают сюда: иначе их приходится выбирать заново
+    for (const [name, qty] of linkSizes.current) if (found.variant.sizes.includes(name)) st.setSizeQty(name, qty);
     setLinked(true);
     // Выбор по ссылке — тот же шаг воронки, что и выбор руками: иначе пришедшие со страницы товара выпадают из воронки
     track('garment_select', { id: found.garment.id, via: 'link' });
