@@ -197,8 +197,8 @@
   opacity: 1;
   transform: none;
   visibility: visible;
-  transition: opacity var(--duration-slow) var(--ease) var(--flyout-delay-in),
-    transform var(--duration-slow) var(--ease) var(--flyout-delay-in), visibility 0s linear var(--flyout-delay-in);
+  transition: opacity var(--duration-slow) var(--ease) var(--hover-intent),
+    transform var(--duration-slow) var(--ease) var(--hover-intent), visibility 0s linear var(--hover-intent);
 }
 
 /* «Весь каталог» отделён от разделов линией */
