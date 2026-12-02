@@ -13,6 +13,10 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
 
   return (
     <html lang="ru">
+      <head>
+        {/* Робот может зайти во время сбоя: без noindex текст ошибки попадает в выдачу вместо страницы. */}
+        <meta name="robots" content="noindex" />
+      </head>
       <body>
         <StatusScreen
           tone="problem"

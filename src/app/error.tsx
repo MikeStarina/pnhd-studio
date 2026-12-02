@@ -9,21 +9,25 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
     console.error(error);
   }, [error]);
 
+  // Робот может зайти во время сбоя API: без noindex текст ошибки попадает в выдачу вместо страницы.
   return (
-    <StatusScreen
-      tone="problem"
-      title={<>Что-то пошло не&nbsp;так</>}
-      text={
-        <>
-          Страница не&nbsp;загрузилась. Попробуй ещё раз&nbsp;— обычно это помогает. Если не&nbsp;выйдет, позвони нам:{' '}
-          <a href={siteContacts.phoneHref}>{siteContacts.phone}</a>
-        </>
-      }
-      note={`Работаем ${siteContacts.hours.toLowerCase()}`}
-      actions={[
-        { label: 'Попробовать ещё раз', onClick: reset },
-        { label: 'На\u00a0главную', href: '/' },
-      ]}
-    />
+    <>
+      <meta name="robots" content="noindex" />
+      <StatusScreen
+        tone="problem"
+        title={<>Что-то пошло не&nbsp;так</>}
+        text={
+          <>
+            Страница не&nbsp;загрузилась. Попробуй ещё раз&nbsp;— обычно это помогает. Если не&nbsp;выйдет, позвони нам:{' '}
+            <a href={siteContacts.phoneHref}>{siteContacts.phone}</a>
+          </>
+        }
+        note={`Работаем ${siteContacts.hours.toLowerCase()}`}
+        actions={[
+          { label: 'Попробовать ещё раз', onClick: reset },
+          { label: 'На\u00a0главную', href: '/' },
+        ]}
+      />
+    </>
   );
 }
