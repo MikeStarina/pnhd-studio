@@ -1,6 +1,6 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { acceptedNumber, addToCart, fillCheckout, openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
+import { acceptedNumber, addToCart, fillCheckout, mainButton, openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
 
 /** Клиент получает номер сразу, а в Битрикс заявка уходит в фоне: журнал заглушки читаем после доставки. */
 const delivered = (n: string) => expect.poll(async () =>
@@ -51,6 +51,131 @@ test('изделие из конструктора, оформленное в к
   expect(calls.filter((c) => c.method === 'crm.timeline.comment.add').length).toBeGreaterThan(0);
 });
 
+test('описание сделки: позиции по цветам с заголовками и ценами, итог; без сводки, служебных строк и «Проверить», когда проверять нечего', async ({ page }) => {
+  const log = process.env.BITRIX_STUB_LOG;
+  test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+
+  await page.route(/mc\.yandex\.ru/, (r) => r.abort());
+  await openConstructor(page);
+  await uploadImage(page, 'logo.png', solidPng(900, 900, [230, 20, 20]));
+  // Два цвета одной модели: размеры у каждого свои.
+  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
+  await page.getByRole('button', { name: 'Больше M', exact: true }).click();
+  await page.getByRole('button', { name: 'Больше L', exact: true }).click();
+  await page.getByRole('button', { name: 'Больше L', exact: true }).click();
+  await page.getByRole('radiogroup', { name: 'Цвет изделия' }).getByRole('radio', { name: /^бел/i }).first().click();
+  await page.getByRole('button', { name: 'Больше M', exact: true }).click();
+  await page.getByRole('button', { name: 'В корзину', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Добавлено в корзину' })).toBeVisible({ timeout: 90_000 });
+  await fillCheckout(page);
+  const number = await acceptedNumber(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  const n = await number();
+
+  const calls = (await readFile(log!, 'utf8')).trim().split('\n')
+    .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
+  const deal = calls.filter((c) => c.method === 'crm.deal.add').map((c) => c.body.fields).find((f) => f.UF_CRM_1700558521016 === n)!;
+  const text = String(deal.COMMENTS);
+  const rub = '[\\d\\u00a0\\u202f ]+ ₽';
+  const position = (i: number, color: string, sizes: string, qty: number) =>
+    `<b>Позиция ${i} из 2</b><br>Футболка [^<]+, ${color}[^<]* — ${rub} за шт<br>Размеры: ${sizes}<br>`
+    + `Печать DT[FG]: перед, формат A\\d \\(примерно \\d+ × \\d+ см\\) — ${rub} за шт<br>`
+    + `Сумма: ${rub} × ${qty} шт = ${rub}<br><br>`;
+  expect(text).toMatch(new RegExp(
+    `^🧩 Заявка № ${n} из конструктора<br><br>${position(1, 'черн', 'M — 1 шт, L — 2 шт', 3)}${position(2, 'бел', 'M — 1 шт', 1)}`
+    + `<b>Итого: 4 шт, ${rub}</b><br>по расчёту конструктора, перед счётом проверить<br><br><b>Клиент</b>`,
+  ));
+  expect(text).not.toMatch(/Изделия|Расчёт/);
+  expect(text).toContain('Telegram: @pinhead_test, https://t.me/pinhead_test');
+  expect(text).not.toContain('Проверить</b>');
+  expect(text).not.toContain('Служебное');
+  expect(text).not.toContain('Источник входа');
+});
+
+/**
+ * Заявка, сохранённая прошлым процессом и не доставленная: кладём её запись прямо в хранилище, цикл повтора
+ * отправляет её в Битрикс. Возвращает описание созданной сделки.
+ */
+async function resendStored(number: string, order: Record<string, unknown>): Promise<string> {
+  const dir = `data/e2e-orders-bitrix/${number}`;
+  await mkdir(`${dir}/files`, { recursive: true });
+  await writeFile(`${dir}/meta.json`, JSON.stringify({
+    number, fingerprint: number, status: 'pending', receivedAt: new Date().toISOString(), attempts: 0,
+    total: order.total, order: { number, fingerprint: number, ...order }, files: [],
+  }));
+  try {
+    await delivered(number);
+    const calls = (await readFile(process.env.BITRIX_STUB_LOG!, 'utf8')).trim().split('\n')
+      .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
+    return String(calls.filter((c) => c.method === 'crm.deal.add' && c.body.fields.UF_CRM_1700558521016 === number).at(-1)?.body.fields.COMMENTS);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/** Заявка в том виде, как её сохранял сервер до разбивки цены по изделию и сторонам печати. */
+const LEGACY_ORDER = {
+  garment: { name: 'Футболка REGULAR' },
+  method: 'dtf',
+  lines: [{ color: 'черный', sizes: [['M', 2]], qty: 2, perItem: 1750, total: 3500 }],
+  qty: 2,
+  total: 3500,
+  sides: ['перед A5 ≈15×15 см'],
+  promo: false,
+  contacts: {
+    name: 'Тест Автотестов', phone: '+79001234567', email: 'autotest@example.com', telegram: '@pinhead_test',
+    delivery: 'pickup', city: '', address: '', comment: '',
+  },
+  utm: {}, clientId: '', source: '', page: '', roistat: '', rejectedFiles: [],
+};
+
+test('заявка, сохранённая до разбивки цены, после перезапуска уходит в Битрикс в прежнем виде, а не застревает', async () => {
+  test.skip(!process.env.BITRIX_STUB_LOG, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+
+  const text = await resendStored('ST-9996', LEGACY_ORDER);
+  expect(text).toBe('🧩 Заявка № ST-9996 из конструктора<br><br>'
+    + '<b>Позиция</b><br>Футболка REGULAR, черный<br>Размеры: M — 2 шт<br>Печать DTF: перед A5 ≈15×15 см<br>Сумма: 1\u00a0750 ₽ × 2 шт = 3\u00a0500 ₽<br><br>'
+    + '<b>Итого: 2 шт, 3\u00a0500 ₽</b><br>по расчёту конструктора, перед счётом проверить<br><br>'
+    + '<b>Клиент</b><br>Тест Автотестов<br>+79001234567, autotest@example.com<br>Telegram: @pinhead_test, https://t.me/pinhead_test<br>Получение: самовывоз из студии');
+});
+
+test('служебные строки оформления — в «Связанные заказы», слова клиента — отдельным блоком, «Проверить» они не включают', async () => {
+  test.skip(!process.env.BITRIX_STUB_LOG, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+
+  const text = await resendStored('ST-9995', {
+    ...LEGACY_ORDER,
+    contacts: {
+      ...LEGACY_ORDER.contacts,
+      comment: 'Отзыв о конструкторе: всё понятно, нужно к пятнице\nОформлено вместе с заказом каталога № 4815\nФайлы для печати от клиента — в заявке № ST-0001',
+    },
+  });
+  expect(text).not.toContain('Проверить</b>');
+  expect(text).toContain('<b>Клиент написал</b><br>Отзыв о конструкторе: всё понятно, нужно к пятнице<br><br><b>Позиция</b>');
+  expect(text).toContain('<b>Связанные заказы</b><br>Оформлено вместе с заказом каталога № 4815<br>Файлы для печати от клиента — в заявке № ST-0001<br><br><b>Клиент</b>');
+});
+
+test('принт крупнее самого большого формата: в «Проверить» — подтвердить цену', async ({ page }) => {
+  test.skip(!process.env.BITRIX_STUB_LOG, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+
+  await page.route(/mc\.yandex\.ru/, (r) => r.abort());
+  await openConstructor(page);
+  await uploadImage(page, 'logo.png', solidPng(900, 900, [230, 20, 20]));
+  // Зона переда REGULAR меньше A3+: размер принта из конструктора подменяем на 50 × 50 см. Сервер берёт больший
+  // из заявленного и посчитанного по файлу печати — как при принте на всю спину OVERSIZE.
+  await page.route('**/api/orders', async (route) => {
+    const body = route.request().postDataBuffer()!.toString('latin1')
+      .replace(/"printSizes":\[[^\]]*\]/, '"printSizes":[{"side":"front","wCm":50,"hCm":50}]');
+    await route.continue({ postData: Buffer.from(body, 'latin1') });
+  });
+  const n = await orderAndSubmit(page, { M: 1 });
+  await delivered(n);
+
+  const calls = (await readFile(process.env.BITRIX_STUB_LOG!, 'utf8')).trim().split('\n')
+    .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
+  const text = String(calls.find((c) => c.method === 'crm.deal.add' && c.body.fields.UF_CRM_1700558521016 === n)!.body.fields.COMMENTS);
+  expect(text).toMatch(/<b>⚠️ Проверить<\/b><br>Перед: принт крупнее формата A3\+ — цену подтвердить с клиентом<br><br><b>Позиция<\/b>/);
+});
+
 test('файлы заявки идут в сделку тремя комментариями: файлы клиента, одна картинка макетов, PDF печати; без JSON и PNG печати', async ({ page }) => {
   const log = process.env.BITRIX_STUB_LOG;
   test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
@@ -67,7 +192,6 @@ test('файлы заявки идут в сделку тремя коммент
     .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
   const deal = calls.filter((c) => c.method === 'crm.deal.add').map((c) => c.body.fields).find((f) => f.UF_CRM_1700558521016 === n)!;
   expect(String(deal.COMMENTS)).toContain('<b>Клиент</b>');
-  expect(String(deal.COMMENTS)).toContain('<b>Служебное</b>');
 
   const comments = calls
     .filter((c) => c.method === 'crm.timeline.comment.add')
@@ -142,7 +266,8 @@ test('файлы для печати, приложенные на оформле
   const calls = (await readFile(log!, 'utf8')).trim().split('\n')
     .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
   const deal = calls.filter((c) => c.method === 'crm.deal.add').map((c) => c.body.fields).find((f) => f.UF_CRM_1700558521016 === n)!;
-  expect(String(deal.COMMENTS)).toContain('Не приняты файлы клиента (формат не распознан): вирус.ai');
+  // Непринятый файл — в блоке «Проверить» сразу под шапкой, до изделий.
+  expect(String(deal.COMMENTS)).toMatch(/^🧩 Заявка № [^<]+ из конструктора<br><br><b>⚠️ Проверить<\/b><br>Не приняты файлы клиента \(формат не распознан\): вирус\.ai/);
   const clientFiles = calls
     .filter((c) => c.method === 'crm.timeline.comment.add' && c.body.fields.COMMENT === 'Файлы клиента')
     .flatMap((c) => (c.body.fields.FILES as string[][]).map(([name]) => name))

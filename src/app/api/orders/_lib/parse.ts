@@ -3,12 +3,13 @@ import { fetchCatalog } from '@/features/constructor/api/catalog';
 import { PROMO_TEXT } from '@/features/constructor/config/promo';
 import { fileExt, PRINT_FILES } from '@/features/constructor/config/print-files';
 import type { SideBounds } from '@/features/constructor/model/pricing';
-import { methodsLabel, mixedMethods, type Garment, type PrintMethod, type Side } from '@/features/constructor/model/types';
+import { methodsLabel, type Garment, type PrintMethod, type Side } from '@/features/constructor/model/types';
 import { newOrderNumber, ORDER_NUMBER } from './number';
 import { priceOrder, type RequestedLine } from './price';
 import { printPdf } from './print-pdf';
 import { findOrder } from './store';
 import { telegramNick } from '@/app/utils/telegram';
+import { isOrderNote } from '@/features/constructor/config/order-notes';
 
 /** Проверенная заявка: всё, что пришло от клиента, обрезано и приведено к типам. */
 export interface Order {
@@ -23,8 +24,15 @@ export interface Order {
   qty: number;
   /** Сумма, посчитанная сервером по каталогу и прайсу (см. price.ts); цена от клиента не принимается. */
   total: number;
-  /** Печать по сторонам — готовые строки для сообщения. */
-  sides: string[];
+  /** Печать по сторонам: формат и габарит, в порядке OrderLine.sides. */
+  prints: Array<{ side: Side; method: PrintMethod; format: string; wCm: number; hCm: number }>;
+  /**
+   * Заявка сохранена до разбивки цены (store.ts, loadOrder): нет prints, warnings и цен изделия и печати в строках.
+   * Печать у неё — готовыми строками прежнего вида, позиция выводится без разбивки.
+   */
+  legacy?: { sides: string[] };
+  /** Что менеджеру проверить до счёта: принт крупнее формата — строки для блока «Проверить». */
+  warnings: string[];
   /** Цена изделия снижена по акции (config/promo.ts) */
   promo: boolean;
   contacts: { name: string; phone: string; email: string; telegram: string; delivery: 'pickup' | 'delivery'; city: string; address: string; comment: string };
@@ -45,6 +53,11 @@ export interface OrderLine {
   color: string;
   sizes: Array<[size: string, qty: number]>;
   qty: number;
+  /** Цена изделия за штуку с учётом акции и без неё. */
+  garment: number;
+  garmentFull: number;
+  /** Цена печати каждой стороны за штуку: у белой ткани своя. */
+  sides: Array<{ side: Side; price: number }>;
   perItem: number;
   total: number;
 }
@@ -82,7 +95,7 @@ export class DuplicateOrder extends Error {
   }
 }
 
-const SIDE_NAME: Record<string, string> = {
+export const SIDE_NAME: Record<string, string> = {
   front: 'перед', back: 'спина', pocket: 'карман', sleeve_left: 'левый рукав', sleeve_right: 'правый рукав',
 };
 /** Превью по цветам: индекс — номер строки заявки. Подпись берётся из цвета строки в parseOrder. */
@@ -112,6 +125,8 @@ const FILE_RULES: Array<{ key: RegExp; types: string[]; maxMb: number; kind: Fil
 ];
 
 const rub = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
+/** Цвета в каталоге со строчной буквы («черный»), в начале строки — с заглавной. */
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const obj = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -314,9 +329,9 @@ export async function parseOrder(req: Request): Promise<Order> {
   if (!priced) throw new BadOrder('bad_product');
   const { lines, qty, total, promo } = priced;
   const printSides = priced.sides.map((x) => x.side);
-  const mixed = mixedMethods(method as PrintMethod, printSides);
-  const sides = priced.sides.map((x) =>
-    `${SIDE_NAME[x.side]} ${x.format}${mixed ? ` ${x.method.toUpperCase()}` : ''}${x.oversize ? ' (крупнее формата)' : ''} ≈${Math.round(x.wCm)}×${Math.round(x.hCm)} см`);
+  const prints = priced.sides.map(({ side, method: m, format, wCm, hCm }) => ({ side, method: m, format, wCm, hCm }));
+  const warnings = priced.sides.filter((x) => x.oversize).map((x) =>
+    `${cap(SIDE_NAME[x.side])}: принт крупнее формата ${x.format} — цену подтвердить с клиентом`);
   // Тот же файл печати в PDF точно в размер принта — для макетчика и печатной машины.
   for (const x of priced.sides) {
     const png = printFiles[x.side];
@@ -339,7 +354,7 @@ export async function parseOrder(req: Request): Promise<Order> {
     fingerprint,
     garment: { name: priced.garmentName },
     // Метод по сторонам («dtg + dtf»): рукава печатаем DTF при любом выборе.
-    method: methodsLabel(method as PrintMethod, printSides).toLowerCase(), lines, qty, total, sides, promo, contacts, utm,
+    method: methodsLabel(method as PrintMethod, printSides).toLowerCase(), lines, qty, total, prints, warnings, promo, contacts, utm,
     clientId: /^\d{5,30}$/.test(str(raw.clientId, 40)) ? str(raw.clientId, 40) : '',
     source: /^[\w.:-]{1,40}$/.test(str(raw.source, 40)) ? str(raw.source, 40) : '',
     page: /^https?:\/\//.test(str(raw.page, 300)) ? str(raw.page, 300) : '',
@@ -352,49 +367,72 @@ export async function parseOrder(req: Request): Promise<Order> {
 /** Блок текста заявки: подзаголовок (у первого блока нет) и строки. */
 export interface OrderSection { title: string; lines: string[] }
 
-/** Текст заявки для менеджера блоками — один для всех каналов; канал сам решает, как выделить подзаголовки. */
+/**
+ * Текст заявки для менеджера блоками — один для всех каналов; канал сам решает, как выделить подзаголовки.
+ * Порядок — как читает менеджер: номер, что проверить, слова клиента, позиции с ценами, итог, связанные заказы, клиент.
+ * Аналитики (UTM, Roistat, Метрика) здесь нет: в сделке Битрикса она в своих полях, для Telegram — orderText.
+ */
 export function orderSections(o: Order): OrderSection[] {
   const c = o.contacts;
-  const utm = Object.entries(o.utm).map(([k, v]) => `${k}=${v}`).join(', ');
+  const method = o.method.toUpperCase();
+  const mixed = new Set(o.prints.map((p) => p.method)).size > 1;
+  const prints = o.prints.map((p) =>
+    `${SIDE_NAME[p.side]}${mixed ? `, ${p.method.toUpperCase()}` : ''}, формат ${p.format} (примерно ${Math.round(p.wCm)} × ${Math.round(p.hCm)} см)`);
+  // Оформление дописывает в комментарий служебные строки: проверять в них нечего, это ссылки на другие заказы.
+  const said = c.comment.split('\n').map((l) => l.trim()).filter(Boolean);
   return [
-    { title: '', lines: [`🧩 Заявка из конструктора № ${o.number}`, o.garment.name] },
+    { title: '', lines: [`🧩 Заявка № ${o.number} из конструктора`] },
     {
-      title: '',
-      lines: o.rejectedFiles.length
-        ? [`⚠️ Не приняты файлы клиента (формат не распознан): ${o.rejectedFiles.join(', ')}. Запросите их у клиента.`]
-        : [],
-    },
-    { title: `Нанесение ${o.method.toUpperCase()}`, lines: o.sides },
-    {
-      title: 'Количество и сумма',
+      title: '⚠️ Проверить',
       lines: [
-        ...o.lines.map((l) => `${l.color}: ${l.sizes.map(([k, n]) => `${k}×${n}`).join(', ')} — ${l.qty} шт × ${rub(l.perItem)} = ${rub(l.total)}`),
-        `Всего: ${o.qty} шт, ${rub(o.total)} по расчёту конструктора`,
-        o.promo ? PROMO_TEXT.order : '',
+        ...o.warnings,
+        o.rejectedFiles.length ? `Не приняты файлы клиента (формат не распознан): ${o.rejectedFiles.join(', ')} — запросить у клиента` : '',
       ],
     },
+    { title: 'Клиент написал', lines: said.filter((l) => !isOrderNote(l)) },
+    // Позиция — цвет изделия: цена изделия, размеры, печать по сторонам со своей ценой (у белой ткани она другая).
+    ...o.lines.map((l, i) => ({
+      title: o.lines.length > 1 ? `Позиция ${i + 1} из ${o.lines.length}` : 'Позиция',
+      lines: [
+        o.legacy
+          ? `${o.garment.name}, ${l.color}`
+          : `${o.garment.name}, ${l.color} — ${rub(l.garment)} за шт${l.garment < l.garmentFull ? ` (по акции, без неё ${rub(l.garmentFull)})` : ''}`,
+        `Размеры: ${l.sizes.map(([k, n]) => `${k} — ${n} шт`).join(', ')}`,
+        ...(o.legacy
+          ? [`Печать ${method}: ${o.legacy.sides.join('; ')}`]
+          : l.sides.length === 1
+            ? [`Печать ${method}: ${prints[0]} — ${rub(l.sides[0].price)} за шт`]
+            : [`Печать ${method}:`, ...l.sides.map((x, j) => `${prints[j]} — ${rub(x.price)} за шт`)]),
+        `Сумма: ${rub(l.perItem)} × ${l.qty} шт = ${rub(l.total)}`,
+      ],
+    })),
+    {
+      title: `Итого: ${o.qty} шт, ${rub(o.total)}`,
+      lines: ['по расчёту конструктора, перед счётом проверить', o.promo ? PROMO_TEXT.order : ''],
+    },
+    { title: 'Связанные заказы', lines: said.filter(isOrderNote) },
     {
       title: 'Клиент',
       lines: [
         c.name, `${c.phone}, ${c.email}`,
-        c.telegram ? `Telegram: ${c.telegram}` : '',
+        c.telegram ? `Telegram: ${c.telegram}, https://t.me/${c.telegram.slice(1)}` : '',
         c.delivery === 'delivery' ? `Доставка: ${c.city}${c.address ? `, ${c.address}` : ''}` : 'Получение: самовывоз из студии',
-        c.comment ? `Комментарий: ${c.comment}` : '',
-      ],
-    },
-    {
-      title: 'Служебное',
-      lines: [
-        o.source ? `Источник входа в конструктор: ${o.source}` : '',
-        o.page ? `Страница: ${o.page}` : '',
-        utm ? `UTM: ${utm}` : '',
-        o.clientId ? `ClientID Метрики: ${o.clientId}` : '',
-        o.roistat ? `Визит Roistat: ${o.roistat}` : '',
       ],
     },
   ].map((x) => ({ ...x, lines: x.lines.filter(Boolean) })).filter((x) => x.lines.length);
 }
 
-/** Текст заявки одной строкой с переносами — для Telegram и лога сервера. */
-export const orderText = (o: Order): string =>
-  orderSections(o).map((x) => [x.title, ...x.lines].filter(Boolean).join('\n')).join('\n\n');
+/** Текст заявки одной строкой с переносами — для Telegram и лога сервера. Аналитика — одной строкой в конце: у чата нет полей сделки. */
+export function orderText(o: Order): string {
+  const service = [
+    o.source && `вход: ${o.source}`,
+    o.page && o.page,
+    ...Object.entries(o.utm).map(([k, v]) => `utm_${k}=${v}`),
+    o.clientId && `Метрика ${o.clientId}`,
+    o.roistat && `Roistat ${o.roistat}`,
+  ].filter(Boolean).join(', ');
+  return [
+    ...orderSections(o).map((x) => [x.title, ...x.lines].filter(Boolean).join('\n')),
+    service && `Служебное: ${service}`,
+  ].filter(Boolean).join('\n\n');
+}

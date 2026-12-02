@@ -12,6 +12,7 @@ import type { CartDesign } from '@/features/constructor/cart/types';
 import { methodsLabel, mixedMethods, SIDE_LABEL, sideMethod } from '@/features/constructor/model/types';
 import { productPhotoSources } from '../utils/product-photos';
 import type { OrderContacts } from '@/features/constructor/model/types';
+import { ORDER_NOTES } from '@/features/constructor/config/order-notes';
 import { PROMO_TEXT, promoAppliesTo } from '@/features/constructor/config/promo';
 import { track } from '@/features/constructor/analytics/events';
 import MainUserData, { type TCheckoutErrors } from '@/components/pages-components/checkout-page/main-user-data/main-user-data';
@@ -224,8 +225,8 @@ const designContacts = (cart: TCartState, catalogOrderId: string | undefined, fe
     // Смешанный заказ — две записи (adr/0001): менеджер связывает их по номеру.
     comment: [
       feedback.trim() && `${PROMO_TEXT.commentLabel}: ${feedback.trim()}`,
-      catalogOrderId && `Оформлено вместе с заказом каталога № ${catalogOrderId}`,
-      filesInOrder && `Файлы для печати от клиента — в заявке № ${filesInOrder}`,
+      catalogOrderId && ORDER_NOTES.withCatalog(catalogOrderId),
+      filesInOrder && ORDER_NOTES.filesIn(filesInOrder),
     ].filter(Boolean).join('\n'),
     consent: true,
   };
