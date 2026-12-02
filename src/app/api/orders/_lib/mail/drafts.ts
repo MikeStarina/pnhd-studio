@@ -39,7 +39,7 @@ export async function saveDraft(o: Order): Promise<void> {
       name: `${o.garment.name} — свой принт`,
       details: [
         ...o.lines.map((l) => `${l.color}: ${l.sizes.map(([size, n]) => `${size}×${n}`).join(', ')}`),
-        `Печать ${o.method.toUpperCase()}: ${o.sides.map((s) => s.replace(/ ≈.*$/, '')).join(', ')}`,
+        `Печать ${o.method.toUpperCase()}: ${o.sides.map((s) => s.replace(/ \(примерно.*$/, '')).join(', ')}`,
       ],
       qty: o.qty,
       total: o.total,

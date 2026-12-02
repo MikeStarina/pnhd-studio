@@ -66,10 +66,14 @@ test('описание сделки: коротко сверху, расчёт �
   const text = String(deal.COMMENTS);
   const rub = '[\\d\\u00a0\\u202f ]+ ₽';
   expect(text).toMatch(new RegExp(`^🧩 Заявка № ${n} из конструктора<br>.+, печать DT[FG]: перед<br>3 шт, итого ${rub}<br><br>`));
-  expect(text).toMatch(/<b>Изделия<\/b><br>[^<]+ — 3 шт: M — 1, L — 2<br><br>/);
-  expect(text).toMatch(/<b>Печать DT[FG]<\/b><br>Перед — формат A\d, примерно \d+ × \d+ см<br><br>/);
-  expect(text).toMatch(new RegExp(`<b>Расчёт</b><br>[^<]+, 3 шт:<br>изделие — ${rub}<br>печать перед — ${rub}<br>за шт — ${rub} × 3 = ${rub}<br><br>`));
-  expect(text).toMatch(new RegExp(`<b>Итого: ${rub}</b><br>по расчёту конструктора, перед счётом проверить`));
+  // Одна позиция — одним блоком: изделие с ценой, размеры, печать по сторонам с ценой, сумма позиции.
+  expect(text).toMatch(new RegExp(
+    `<br><br><b>Футболка [^<]+, цвет [^<]+ — ${rub}</b><br>Размеры: M — 1 шт, L — 2 шт<br>`
+    + `Печать DT[FG]: перед, формат A\\d \\(примерно \\d+ × \\d+ см\\) — ${rub}<br>`
+    + `За шт ${rub} × 3 шт = ${rub}<br><br><b>Итого: ${rub}</b><br>по расчёту конструктора, перед счётом проверить<br><br>`,
+  ));
+  expect(text).not.toMatch(/Изделия|Расчёт/);
+  expect(text).toContain('Telegram: @pinhead_test, https://t.me/pinhead_test');
   expect(text).not.toContain('Проверить</b>');
   expect(text).not.toContain('Служебное');
   expect(text).not.toContain('Источник входа');

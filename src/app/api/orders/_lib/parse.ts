@@ -23,7 +23,7 @@ export interface Order {
   qty: number;
   /** Сумма, посчитанная сервером по каталогу и прайсу (см. price.ts); цена от клиента не принимается. */
   total: number;
-  /** Печать по сторонам — готовые строки для сообщения. */
+  /** Печать по сторонам — готовые строки «перед, формат A5 (примерно 15 × 15 см)», в порядке OrderLine.sides. */
   sides: string[];
   /** Что менеджеру проверить до счёта: принт крупнее формата — строки для блока «Проверить». */
   warnings: string[];
@@ -325,7 +325,7 @@ export async function parseOrder(req: Request): Promise<Order> {
   const printSides = priced.sides.map((x) => x.side);
   const mixed = mixedMethods(method as PrintMethod, printSides);
   const sides = priced.sides.map((x) =>
-    `${cap(SIDE_NAME[x.side])}${mixed ? `, ${x.method.toUpperCase()}` : ''} — формат ${x.format}, примерно ${Math.round(x.wCm)} × ${Math.round(x.hCm)} см`);
+    `${SIDE_NAME[x.side]}${mixed ? `, ${x.method.toUpperCase()}` : ''}, формат ${x.format} (примерно ${Math.round(x.wCm)} × ${Math.round(x.hCm)} см)`);
   const warnings = priced.sides.filter((x) => x.oversize).map((x) =>
     `${cap(SIDE_NAME[x.side])}: принт крупнее формата ${x.format} — цену подтвердить с клиентом`);
   // Тот же файл печати в PDF точно в размер принта — для макетчика и печатной машины.
@@ -365,7 +365,7 @@ export interface OrderSection { title: string; lines: string[] }
 
 /**
  * Текст заявки для менеджера блоками — один для всех каналов; канал сам решает, как выделить подзаголовки.
- * Порядок — как читает менеджер: что и на сколько, что проверить, изделия, печать, расчёт, клиент.
+ * Порядок — как читает менеджер: что и на сколько, что проверить, позиции с ценами, итог, клиент.
  * Аналитики (UTM, Roistat, Метрика) здесь нет: в сделке Битрикса она в своих полях, для Telegram — orderText.
  */
 export function orderSections(o: Order): OrderSection[] {
@@ -388,20 +388,17 @@ export function orderSections(o: Order): OrderSection[] {
         c.comment ? `Комментарий клиента: ${c.comment}` : '',
       ],
     },
-    {
-      title: 'Изделия',
-      lines: o.lines.map((l) => `${cap(l.color)} — ${l.qty} шт: ${l.sizes.map(([k, n]) => `${k} — ${n}`).join(', ')}`),
-    },
-    { title: `Печать ${method}`, lines: o.sides },
-    {
-      title: 'Расчёт',
-      lines: o.lines.flatMap((l) => [
-        `${cap(l.color)}, ${l.qty} шт:`,
-        `изделие — ${rub(l.garment)}${l.garment < l.garmentFull ? ` (по акции, без неё ${rub(l.garmentFull)})` : ''}`,
-        ...l.sides.map((x) => `печать ${SIDE_NAME[x.side]} — ${rub(x.price)}`),
-        `за шт — ${rub(l.perItem)} × ${l.qty} = ${rub(l.total)}`,
-      ]),
-    },
+    // Позиция — цвет изделия: цена изделия, размеры, печать по сторонам со своей ценой (у белой ткани она другая).
+    ...o.lines.map((l) => ({
+      title: `${o.garment.name}, цвет ${l.color} — ${rub(l.garment)}${l.garment < l.garmentFull ? ` (по акции, без неё ${rub(l.garmentFull)})` : ''}`,
+      lines: [
+        `Размеры: ${l.sizes.map(([k, n]) => `${k} — ${n} шт`).join(', ')}`,
+        ...(l.sides.length === 1
+          ? [`Печать ${method}: ${o.sides[0]} — ${rub(l.sides[0].price)}`]
+          : [`Печать ${method}:`, ...l.sides.map((x, i) => `${o.sides[i]} — ${rub(x.price)}`)]),
+        l.qty > 1 || o.lines.length > 1 ? `За шт ${rub(l.perItem)} × ${l.qty} шт = ${rub(l.total)}` : '',
+      ],
+    })),
     {
       title: `Итого: ${rub(o.total)}`,
       lines: ['по расчёту конструктора, перед счётом проверить', o.promo ? PROMO_TEXT.order : ''],
@@ -410,7 +407,7 @@ export function orderSections(o: Order): OrderSection[] {
       title: 'Клиент',
       lines: [
         c.name, `${c.phone}, ${c.email}`,
-        c.telegram ? `Telegram: ${c.telegram}` : '',
+        c.telegram ? `Telegram: ${c.telegram}, https://t.me/${c.telegram.slice(1)}` : '',
         c.delivery === 'delivery' ? `Доставка: ${c.city}${c.address ? `, ${c.address}` : ''}` : 'Получение: самовывоз из студии',
       ],
     },
