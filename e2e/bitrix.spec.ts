@@ -1,6 +1,6 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { acceptedNumber, addToCart, fillCheckout, openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
+import { acceptedNumber, addToCart, fillCheckout, mainButton, openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
 
 /** Клиент получает номер сразу, а в Битрикс заявка уходит в фоне: журнал заглушки читаем после доставки. */
 const delivered = (n: string) => expect.poll(async () =>
@@ -51,26 +51,39 @@ test('изделие из конструктора, оформленное в к
   expect(calls.filter((c) => c.method === 'crm.timeline.comment.add').length).toBeGreaterThan(0);
 });
 
-test('описание сделки: коротко сверху, расчёт по позициям, без служебных строк и без «Проверить», когда проверять нечего', async ({ page }) => {
+test('описание сделки: позиции по цветам с заголовками и ценами, итог; без сводки, служебных строк и «Проверить», когда проверять нечего', async ({ page }) => {
   const log = process.env.BITRIX_STUB_LOG;
   test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
 
   await page.route(/mc\.yandex\.ru/, (r) => r.abort());
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(900, 900, [230, 20, 20]));
-  const n = await orderAndSubmit(page, { M: 1, L: 2 });
+  // Два цвета одной модели: размеры у каждого свои.
+  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
+  await page.getByRole('button', { name: 'Больше M', exact: true }).click();
+  await page.getByRole('button', { name: 'Больше L', exact: true }).click();
+  await page.getByRole('button', { name: 'Больше L', exact: true }).click();
+  await page.getByRole('radiogroup', { name: 'Цвет изделия' }).getByRole('radio', { name: /^бел/i }).first().click();
+  await page.getByRole('button', { name: 'Больше M', exact: true }).click();
+  await page.getByRole('button', { name: 'В корзину', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Добавлено в корзину' })).toBeVisible({ timeout: 90_000 });
+  await fillCheckout(page);
+  const number = await acceptedNumber(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  const n = await number();
 
   const calls = (await readFile(log!, 'utf8')).trim().split('\n')
     .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
   const deal = calls.filter((c) => c.method === 'crm.deal.add').map((c) => c.body.fields).find((f) => f.UF_CRM_1700558521016 === n)!;
   const text = String(deal.COMMENTS);
   const rub = '[\\d\\u00a0\\u202f ]+ ₽';
-  expect(text).toMatch(new RegExp(`^🧩 Заявка № ${n} из конструктора<br>.+, печать DT[FG]: перед<br>3 шт, итого ${rub}<br><br>`));
-  // Одна позиция — одним блоком: изделие с ценой, размеры, печать по сторонам с ценой, сумма позиции.
+  const position = (i: number, color: string, sizes: string, qty: number) =>
+    `<b>Позиция ${i} из 2</b><br>Футболка [^<]+, ${color}[^<]* — ${rub} за шт<br>Размеры: ${sizes}<br>`
+    + `Печать DT[FG]: перед, формат A\\d \\(примерно \\d+ × \\d+ см\\) — ${rub} за шт<br>`
+    + `Сумма: ${rub} × ${qty} шт = ${rub}<br><br>`;
   expect(text).toMatch(new RegExp(
-    `<br><br><b>Футболка [^<]+, цвет [^<]+ — ${rub}</b><br>Размеры: M — 1 шт, L — 2 шт<br>`
-    + `Печать DT[FG]: перед, формат A\\d \\(примерно \\d+ × \\d+ см\\) — ${rub}<br>`
-    + `За шт ${rub} × 3 шт = ${rub}<br><br><b>Итого: ${rub}</b><br>по расчёту конструктора, перед счётом проверить<br><br>`,
+    `^🧩 Заявка № ${n} из конструктора<br><br>${position(1, 'черн', 'M — 1 шт, L — 2 шт', 3)}${position(2, 'бел', 'M — 1 шт', 1)}`
+    + `<b>Итого: 4 шт, ${rub}</b><br>по расчёту конструктора, перед счётом проверить<br><br><b>Клиент</b>`,
   ));
   expect(text).not.toMatch(/Изделия|Расчёт/);
   expect(text).toContain('Telegram: @pinhead_test, https://t.me/pinhead_test');
@@ -170,7 +183,7 @@ test('файлы для печати, приложенные на оформле
     .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
   const deal = calls.filter((c) => c.method === 'crm.deal.add').map((c) => c.body.fields).find((f) => f.UF_CRM_1700558521016 === n)!;
   // Непринятый файл — в блоке «Проверить» сразу под шапкой, до изделий.
-  expect(String(deal.COMMENTS)).toMatch(/^[^<]+<br>[^<]+<br>[^<]+<br><br><b>⚠️ Проверить<\/b><br>Не приняты файлы клиента \(формат не распознан\): вирус\.ai/);
+  expect(String(deal.COMMENTS)).toMatch(/^🧩 Заявка № [^<]+ из конструктора<br><br><b>⚠️ Проверить<\/b><br>Не приняты файлы клиента \(формат не распознан\): вирус\.ai/);
   const clientFiles = calls
     .filter((c) => c.method === 'crm.timeline.comment.add' && c.body.fields.COMMENT === 'Файлы клиента')
     .flatMap((c) => (c.body.fields.FILES as string[][]).map(([name]) => name))

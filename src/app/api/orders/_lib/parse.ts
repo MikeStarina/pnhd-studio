@@ -374,11 +374,7 @@ export function orderSections(o: Order): OrderSection[] {
   return [
     {
       title: '',
-      lines: [
-        `🧩 Заявка № ${o.number} из конструктора`,
-        `${o.garment.name}, печать ${method}: ${o.lines[0].sides.map((x) => SIDE_NAME[x.side]).join(', ')}`,
-        `${o.qty} шт, итого ${rub(o.total)}`,
-      ],
+      lines: [`🧩 Заявка № ${o.number} из конструктора`],
     },
     {
       title: '⚠️ Проверить',
@@ -389,18 +385,19 @@ export function orderSections(o: Order): OrderSection[] {
       ],
     },
     // Позиция — цвет изделия: цена изделия, размеры, печать по сторонам со своей ценой (у белой ткани она другая).
-    ...o.lines.map((l) => ({
-      title: `${o.garment.name}, цвет ${l.color} — ${rub(l.garment)}${l.garment < l.garmentFull ? ` (по акции, без неё ${rub(l.garmentFull)})` : ''}`,
+    ...o.lines.map((l, i) => ({
+      title: o.lines.length > 1 ? `Позиция ${i + 1} из ${o.lines.length}` : 'Позиция',
       lines: [
+        `${o.garment.name}, ${l.color} — ${rub(l.garment)} за шт${l.garment < l.garmentFull ? ` (по акции, без неё ${rub(l.garmentFull)})` : ''}`,
         `Размеры: ${l.sizes.map(([k, n]) => `${k} — ${n} шт`).join(', ')}`,
         ...(l.sides.length === 1
-          ? [`Печать ${method}: ${o.sides[0]} — ${rub(l.sides[0].price)}`]
-          : [`Печать ${method}:`, ...l.sides.map((x, i) => `${o.sides[i]} — ${rub(x.price)}`)]),
-        l.qty > 1 || o.lines.length > 1 ? `За шт ${rub(l.perItem)} × ${l.qty} шт = ${rub(l.total)}` : '',
+          ? [`Печать ${method}: ${o.sides[0]} — ${rub(l.sides[0].price)} за шт`]
+          : [`Печать ${method}:`, ...l.sides.map((x, j) => `${o.sides[j]} — ${rub(x.price)} за шт`)]),
+        `Сумма: ${rub(l.perItem)} × ${l.qty} шт = ${rub(l.total)}`,
       ],
     })),
     {
-      title: `Итого: ${rub(o.total)}`,
+      title: `Итого: ${o.qty} шт, ${rub(o.total)}`,
       lines: ['по расчёту конструктора, перед счётом проверить', o.promo ? PROMO_TEXT.order : ''],
     },
     {
