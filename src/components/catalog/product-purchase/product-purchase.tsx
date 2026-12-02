@@ -203,7 +203,7 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChart | null }>
               <Icon name="close" size={20} stroke={2} />
             </button>
           </div>
-          <div className={styles.chartBody} data-lenis-prevent>
+          <div className={styles.chartBody}>
             <div className={styles.chartTable}>
               <SizeTable chart={sizeChart} caption={`${garmentNames[sizeChart.garment].one} ${sizeChart.model}`} />
             </div>

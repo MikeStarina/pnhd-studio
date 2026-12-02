@@ -138,7 +138,7 @@ const CatalogFilters: React.FC<{
           </button>
         </div>
 
-        <div className={styles.body} data-lenis-prevent>
+        <div className={styles.body}>
           {listGroups.map(({ key, title }) =>
             options[key].length > 0 ? (
               <fieldset key={key} className={styles.group}>
