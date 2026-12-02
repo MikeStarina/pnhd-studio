@@ -268,4 +268,8 @@ const methodsData = [
     },
 ];
 
-export default methodsData;
+/** Порядок вывода везде одинаков: DTF, DTG, термотрансфер, вышивка, шелкография последней. */
+const ORDER = ['dtf-pechat', 'pryamaya-dtg-pechat', 'termotransfernaya-pechat', 'vishivka', 'shelkografiya'];
+const ordered = [...methodsData].sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug));
+
+export default ordered;

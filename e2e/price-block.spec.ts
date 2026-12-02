@@ -8,7 +8,7 @@ test('блок цен показывает цену по методу, ткан�
   const priceOf = (format: string) => table.getByRole('row').filter({ hasText: format }).getByRole('cell');
   const tier = block.getByRole('combobox', { name: 'Тираж' });
 
-  await expect(block.getByRole('tab')).toHaveText(['DTG', 'DTF', 'Термотрансфер', 'Вышивка']);
+  await expect(block.getByRole('tab')).toHaveText(['DTF', 'DTG', 'Термотрансфер', 'Вышивка']);
 
   // DTF, 1–9 шт
   await block.getByRole('tab', { name: 'DTF' }).click();

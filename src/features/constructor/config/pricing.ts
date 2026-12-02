@@ -104,12 +104,12 @@ export const DTF_METER = {
 export const WHITE_MIN_CHANNEL = 240;
 
 export const METHOD_INFO: Record<PrintMethod, { title: string; hint: string }> = {
-  dtg: {
-    title: 'DTG — прямая печать',
-    hint: 'Мягкий принт, лучше всего на белом и светлом хлопке. Фотографии и градиенты.',
-  },
   dtf: {
     title: 'DTF — плёнка',
     hint: 'Яркие насыщенные цвета на любом цвете ткани. Чёткие контуры и мелкие детали.',
+  },
+  dtg: {
+    title: 'DTG — прямая печать',
+    hint: 'Мягкий принт, лучше всего на белом и светлом хлопке. Фотографии и градиенты.',
   },
 };

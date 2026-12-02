@@ -18,16 +18,9 @@ export type MethodPanelData = {
   image: (typeof methodsData)[number]['images']['main'];
 };
 
+// Порядок ключей — порядок вывода: DTF, DTG, термотрансфер, вышивка, шелкография последней.
 // Факты — из pros/cons страниц методов (method-options-data) и текстов страниц методов (print-methods-data).
 const panelSettings: Record<string, Omit<MethodPanelData, 'slug' | 'image'>> = {
-  'pryamaya-dtg-pechat': {
-    name: 'DTG',
-    tone: 'lime',
-    best: 'Фото и\u00a0сложные рисунки поштучно',
-    minRun: 'от\u00a01\u00a0шт.',
-    facts: ['Полноцветная печать', 'Супербыстрая печать'],
-    limits: ['Сложнее на\u00a0цветной ткани', 'Бережная стирка'],
-  },
   'dtf-pechat': {
     name: 'DTF',
     tone: 'blue',
@@ -36,14 +29,13 @@ const panelSettings: Record<string, Omit<MethodPanelData, 'slug' | 'image'>> = {
     facts: ['Любой материал', 'Полноцветная печать'],
     limits: ['Срок 1–2\u00a0дня', 'Бережная стирка'],
   },
-  shelkografiya: {
-    name: 'Шелкография',
-    tone: 'ink',
-    longName: true,
-    best: 'Одежда для\u00a0команд и\u00a0форма большими тиражами',
-    minRun: 'от\u00a050\u00a0шт.',
-    facts: ['Долговечно', 'Низкая стоимость', 'Цвета по\u00a0Пантону', 'Яркий белый'],
-    limits: ['Срок от\u00a03\u00a0недель'],
+  'pryamaya-dtg-pechat': {
+    name: 'DTG',
+    tone: 'lime',
+    best: 'Фото и\u00a0сложные рисунки поштучно',
+    minRun: 'от\u00a01\u00a0шт.',
+    facts: ['Полноцветная печать', 'Супербыстрая печать'],
+    limits: ['Сложнее на\u00a0цветной ткани', 'Бережная стирка'],
   },
   'termotransfernaya-pechat': {
     name: 'Термотрансфер',
@@ -61,6 +53,15 @@ const panelSettings: Record<string, Omit<MethodPanelData, 'slug' | 'image'>> = {
     minRun: 'от\u00a020\u00a0шт.',
     facts: ['Многоцветные логотипы', 'Шевроны', 'Простые\u00a0— за\u00a0несколько часов'],
     limits: [],
+  },
+  shelkografiya: {
+    name: 'Шелкография',
+    tone: 'ink',
+    longName: true,
+    best: 'Одежда для\u00a0команд и\u00a0форма большими тиражами',
+    minRun: 'от\u00a050\u00a0шт.',
+    facts: ['Долговечно', 'Низкая стоимость', 'Цвета по\u00a0Пантону', 'Яркий белый'],
+    limits: ['Срок от\u00a03\u00a0недель'],
   },
 };
 
