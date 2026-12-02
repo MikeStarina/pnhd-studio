@@ -14,7 +14,10 @@
 .head {
   grid-column: 1 / -1;
   display: grid;
+  /* Запасной вариант для браузеров без subgrid: те же три колонки, что у статьи */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-columns: subgrid;
+  column-gap: var(--tile-gap);
   align-items: end;
 }
 
@@ -154,7 +157,7 @@
 
 }
 
-/* Планшет и телефон: одна колонка, карточка с призывом — после текста */
+/* Планшет и телефон: одна колонка */
 @media (max-width: 1023px) {
   .article,
   .head {
