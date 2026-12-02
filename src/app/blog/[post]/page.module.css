@@ -2,12 +2,11 @@
   margin: 0 0 var(--header-gap);
 }
 
-/* Заголовок и текст — колонкой для чтения (--prose-width) по центру; обложка — шире, на всю сетку */
+/* Одна левая линия: крошки, мета, заголовок, обложка и текст начинаются от края сетки.
+   Заголовок и текст — колонкой для чтения (--prose-width), обложка — на всю ширину сетки */
 .head,
 .prose {
   max-width: var(--prose-width);
-  margin-right: auto;
-  margin-left: auto;
 }
 
 .head {
@@ -85,6 +84,19 @@
   font-size: var(--display-s-compact);
 }
 
+/* Админка может вставить картинку или список — не выходят за колонку */
+.prose img,
+.prose iframe {
+  max-width: 100%;
+  height: auto;
+}
+
+.prose ul,
+.prose ol {
+  margin: 0 0 1em;
+  padding-left: 1.25em;
+}
+
 .prose a {
   color: var(--accent);
   text-decoration: underline;
@@ -109,7 +121,7 @@
   justify-content: space-between;
   gap: 24px;
   max-width: var(--prose-width);
-  margin: 56px auto 0;
+  margin: 56px 0 0;
   padding-top: 40px;
   border-top: 1px solid var(--color-line);
 }
@@ -123,7 +135,7 @@
 .list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 40px 16px;
+  gap: 40px var(--tile-gap);
   margin: 0;
   padding: 0;
   list-style: none;
