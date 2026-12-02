@@ -29,6 +29,15 @@ test('?product=<slug> открывает конструктор с этим из
   expect(url.searchParams.get('utm_source')).toBe('ad');
 });
 
+test('?sizes= со страницы товара: выбранные размеры уже стоят в конструкторе, параметр уходит из адреса', async ({ page }) => {
+  await openWithQuery(page, '?product=tee-black&sizes=M%3A2%2CXXL%3A4');
+  await expect(page.getByRole('radio', { name: /черная/i, checked: true })).toBeVisible();
+  // Размера XXL у модели нет — он не появляется, M переезжает
+  await expect(page.getByLabel('Количество M')).toHaveValue('2');
+  await expect(page.getByLabel('Количество XXL')).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.get('sizes')).toBeNull();
+});
+
 test('?product с неизвестным slug — обычный старт, параметр уходит из адреса', async ({ page }) => {
   await openWithQuery(page, '?product=no-such-product');
   await expect(page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio', { checked: true })).toContainText('REGULAR');

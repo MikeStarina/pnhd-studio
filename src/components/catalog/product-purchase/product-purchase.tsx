@@ -170,7 +170,7 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChart | null }>
           {totalQty === 0 ? 'Выбери размер' : editing ? 'Сохранить' : 'В\u00a0корзину'}
         </button>
         {item.isForPrinting && (
-          <Link href={`/constructor?product=${encodeURIComponent(item.slug)}`} className={styles.secondary}>
+          <Link href={constructorHref(item.slug, rows)} className={styles.secondary}>
             Нанести свой принт
           </Link>
         )}
@@ -227,3 +227,9 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChart | null }>
 };
 
 export default ProductPurchase;
+
+/** Ссылка в конструктор на эту вещь: выбранные размеры едут с ней, чтобы не выбирать их второй раз. */
+function constructorHref(slug: string, rows: Array<{ name: string; userQty: number }>) {
+  const sizes = rows.filter((row) => row.userQty > 0).map((row) => `${row.name}:${row.userQty}`).join(',');
+  return `/constructor?product=${encodeURIComponent(slug)}${sizes ? `&sizes=${encodeURIComponent(sizes)}` : ''}`;
+}
