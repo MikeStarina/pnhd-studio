@@ -80,9 +80,6 @@ const Hero: React.FC = () => {
                 <Link href={garmentHref} className={styles.dropzone}>
                   <Icon name="upload" size={24} />
                   Загрузить принт
-                  <span className={styles.dropArrow} aria-hidden="true">
-                    <Icon name="arrowRight" size={16} stroke={2} />
-                  </span>
                 </Link>
               </div>
             </div>
