@@ -132,7 +132,8 @@ jobs:
             done
 
       # Сообщение в тему «Релизы» группы мониторинга: что выложено (текст коммита ветки выкладки) или что выкладка не удалась.
-      # Без секрета RELEASES_TELEGRAM_TOKEN шаг ничего не делает.
+      # Без секрета RELEASES_TELEGRAM_TOKEN шаг ничего не делает. Метка [без релиза] в тексте выложенного коммита
+      # убирает сообщение об успешной выкладке (мелкие правки); о неудачной выкладке сообщение уходит всегда.
       - name: Notify releases topic
         if: always()
         env:
@@ -143,6 +144,9 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           [ -n "$TG_TOKEN" ] && [ -n "$TG_CHAT" ] || exit 0
+          if [ "$JOB_STATUS" = "success" ] && git log -1 --format=%B | grep -qF '[без релиза]'; then
+            echo "telegram: пропуск, метка [без релиза]"; exit 0
+          fi
           esc() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
           SHA="${GITHUB_SHA::7}"
           WHEN="$(TZ=Europe/Moscow date '+%d.%m %H:%M') МСК"
