@@ -19,6 +19,7 @@ export type MethodPanelData = {
 };
 
 // Порядок ключей — порядок вывода: DTF, DTG, термотрансфер, вышивка, шелкография последней.
+// Цвета чередуются по месту в ряду (салатовый и синий поровну), поэтому при перестановке их раздают заново.
 // Факты — из pros/cons страниц методов (method-options-data) и текстов страниц методов (print-methods-data).
 const panelSettings: Record<string, Omit<MethodPanelData, 'slug' | 'image'>> = {
   'dtf-pechat': {
@@ -39,7 +40,7 @@ const panelSettings: Record<string, Omit<MethodPanelData, 'slug' | 'image'>> = {
   },
   'termotransfernaya-pechat': {
     name: 'Термотрансфер',
-    tone: 'lime',
+    tone: 'blue',
     longName: true,
     best: 'Срочные надписи и\u00a0спецэффекты',
     minRun: 'от\u00a01\u00a0шт.',
@@ -48,7 +49,7 @@ const panelSettings: Record<string, Omit<MethodPanelData, 'slug' | 'image'>> = {
   },
   vishivka: {
     name: 'Вышивка',
-    tone: 'blue',
+    tone: 'lime',
     best: 'Логотипы на\u00a0худи, поло и\u00a0кепках',
     minRun: 'от\u00a020\u00a0шт.',
     facts: ['Многоцветные логотипы', 'Шевроны', 'Простые\u00a0— за\u00a0несколько часов'],
