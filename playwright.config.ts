@@ -9,6 +9,8 @@ import { defineConfig, devices } from '@playwright/test';
 // E2E_PORT разводит параллельные прогоны: у каждого свой сервер, своя сборка и своё хранилище заявок.
 const PORT = Number(process.env.E2E_PORT ?? 3111);
 const SUFFIX = process.env.E2E_PORT ? `-${PORT}` : '';
+/** Папка сборки сервера тестов; прогон на своём порту удаляет её вместе с заявками и письмами (e2e/global-teardown.ts). */
+export const DIST_DIR = `.next-e2e${SUFFIX}`;
 export const ORDERS_DIR = `data/e2e-orders${SUFFIX}`;
 /** Письма покупателю в тестах не уходят по SMTP, а ложатся сюда JSON-файлами (api/orders/_lib/mail/send.ts). */
 export const MAIL_DIR = `data/e2e-mail${SUFFIX}`;
@@ -20,6 +22,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],
+  globalTeardown: './e2e/global-teardown.ts',
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', locale: 'ru-RU' },
   projects: [
     { name: 'desktop-1440', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
@@ -36,7 +39,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 120_000,
     env: {
-      NEXT_DIST_DIR: `.next-e2e${SUFFIX}`,
+      NEXT_DIST_DIR: DIST_DIR,
       ORDER_STORE_DIR: ORDERS_DIR,
       MAIL_TEST_DIR: MAIL_DIR,
       MAIL_LOGIN: '',
