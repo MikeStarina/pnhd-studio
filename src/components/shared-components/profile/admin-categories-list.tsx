@@ -6,23 +6,27 @@ import {
   useGetCategoriesQuery,
 } from "@/api/api";
 import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
-import styles from "@/app/profile/profile.module.css";
+import {
+  AdminButton,
+  AdminCell,
+  AdminEmpty,
+  AdminError,
+  AdminHead,
+  AdminLoading,
+  AdminNotice,
+  AdminTable,
+} from "@/components/shared-components/admin-ui/admin-ui";
 import { ICategory } from "@/app/utils/types";
 
 const AdminCategoriesList: React.FC = () => {
-  const { data, isLoading, error } = useGetCategoriesQuery();
+  const { data, isLoading, error, refetch } = useGetCategoriesQuery();
   const [deleteCategory, { isLoading: isDeleting, error: deleteError }] =
     useDeleteCategoryMutation();
 
-  const categories = data?.data ?? [];
+  const items = data?.data ?? [];
 
   const deleteHandler = async (item: ICategory) => {
-    if (
-      !window.confirm(
-        `Удалить категорию «${item.label}»? Она будет убрана из всех товаров.`
-      )
-    )
-      return;
+    if (!window.confirm(`Удалить категорию «${item.label}»? Она будет убрана из\u00A0всех товаров.`)) return;
     try {
       await deleteCategory(item._id).unwrap();
     } catch {
@@ -30,76 +34,57 @@ const AdminCategoriesList: React.FC = () => {
     }
   };
 
-  if (isLoading) {
-    return <p className={styles.admin_status}>Загружаем категории...</p>;
-  }
-
-  if (error) {
-    return <p className={styles.admin_error}>{getErrorMessage(error)}</p>;
-  }
+  const create = <AdminButton href="/profile/categories/new">Создать категорию</AdminButton>;
 
   return (
-    <div>
-      <div className={styles.admin_header}>
-        <h1 className={styles.admin_title}>Категории</h1>
-        <Link href="/profile/categories/new" className={styles.admin_button}>
-          Создать
-        </Link>
-      </div>
+    <>
+      <AdminHead
+        title="Категории"
+        count={isLoading || error ? undefined : items.length}
+        lead="Разделы каталога. Порядок задаёт, какая категория идёт раньше."
+        actions={items.length > 0 ? create : undefined}
+      />
 
-      {deleteError && (
-        <p className={styles.admin_error}>{getErrorMessage(deleteError)}</p>
-      )}
+      {deleteError && <AdminNotice tone="error">{getErrorMessage(deleteError)}</AdminNotice>}
 
-      {categories.length === 0 ? (
-        <p className={styles.admin_status}>Категорий пока нет.</p>
+      {isLoading ? (
+        <AdminLoading label="Загружаем категории" />
+      ) : error ? (
+        <AdminError error={error} onRetry={refetch} />
+      ) : items.length === 0 ? (
+        <AdminEmpty
+          title="Категорий пока нет"
+          text="Создай первую: название, slug и порядок в&nbsp;списке."
+          action={create}
+        />
       ) : (
-        <table className={styles.admin_table}>
-          <thead>
-            <tr>
-              <th>Название</th>
-              <th>Slug</th>
-              <th>Порядок</th>
-              <th />
+        <AdminTable columns={["Название", "Slug", "Порядок", ""]}>
+          {items.map((item) => (
+            <tr key={item._id}>
+              <AdminCell kind="main">
+                <Link href={`/profile/categories/${item._id}`}>{item.label}</Link>
+              </AdminCell>
+              <AdminCell label="Slug" kind="muted">
+                {item.slug}
+              </AdminCell>
+              <AdminCell label="Порядок">{item.order}</AdminCell>
+              <AdminCell kind="actions">
+                <AdminButton variant="secondary" href={`/profile/categories/${item._id}`}>
+                  Изменить
+                </AdminButton>
+                <AdminButton
+                  variant="danger"
+                  disabled={isDeleting}
+                  onClick={() => deleteHandler(item)}
+                >
+                  Удалить
+                </AdminButton>
+              </AdminCell>
             </tr>
-          </thead>
-          <tbody>
-            {categories.map((item) => (
-              <tr key={item._id}>
-                <td>
-                  <Link
-                    href={`/profile/categories/${item._id}`}
-                    className={styles.admin_rowLink}
-                  >
-                    {item.label}
-                  </Link>
-                </td>
-                <td>{item.slug}</td>
-                <td>{item.order}</td>
-                <td>
-                  <div className={styles.admin_actions}>
-                    <Link
-                      href={`/profile/categories/${item._id}`}
-                      className={styles.admin_buttonSecondary}
-                    >
-                      Изменить
-                    </Link>
-                    <button
-                      type="button"
-                      className={styles.admin_buttonDanger}
-                      disabled={isDeleting}
-                      onClick={() => deleteHandler(item)}
-                    >
-                      Удалить
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          ))}
+        </AdminTable>
       )}
-    </div>
+    </>
   );
 };
 

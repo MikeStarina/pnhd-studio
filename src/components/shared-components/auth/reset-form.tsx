@@ -1,9 +1,9 @@
 "use client";
-import React, { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import React, { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import TextField from "@mui/material/TextField";
-import styles from "./auth.module.css";
-import { textFieldSx, getErrorMessage } from "./auth-utils";
+import AuthFormFrame from "./auth-form-frame";
+import { AdminTextButton } from "@/components/shared-components/admin-ui/admin-ui";
+import { TextField } from "@/components/shared-components/admin-ui/fields";
 import { useAppDispatch, useAppSelector } from "@/redux/redux-hooks";
 import { actions as authActions } from "@/redux/auth-slice/auth.slice";
 import { useResetPasswordMutation, useResendOtpMutation } from "@/api/api";
@@ -18,7 +18,7 @@ const ResetForm: React.FC = () => {
   const [newPassword, setNewPassword] = useState("");
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN);
   const [resetPassword, { isLoading, error }] = useResetPasswordMutation();
-  const [resendOtp, { isLoading: isResending }] = useResendOtpMutation();
+  const [resendOtp, { isLoading: isResending, error: resendError }] = useResendOtpMutation();
 
   useEffect(() => {
     if (!pendingEmail) router.replace("/auth/forgot");
@@ -33,13 +33,9 @@ const ResetForm: React.FC = () => {
   const submitHandler = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     try {
-      await resetPassword({
-        email: pendingEmail,
-        code,
-        newPassword,
-      }).unwrap();
+      await resetPassword({ email: pendingEmail, code, newPassword }).unwrap();
       dispatch(authActions.resetAuthFlow());
-      router.push("/auth/login");
+      router.push("/auth/login?done=reset");
     } catch {
       /* error is rendered from the mutation state */
     }
@@ -50,70 +46,53 @@ const ResetForm: React.FC = () => {
       await resendOtp({ email: pendingEmail, purpose: "reset" }).unwrap();
       setCooldown(RESEND_COOLDOWN);
     } catch {
-      /* ignore */
+      /* error is rendered from the mutation state */
     }
   };
 
   return (
-    <form className={styles.auth_form} onSubmit={submitHandler}>
-      <p className={styles.auth_title}>Новый пароль</p>
-      <p className={styles.auth_subtitle}>
-        Введите код из письма ({pendingEmail}) и новый пароль.
-      </p>
+    <AuthFormFrame
+      title="Новый пароль"
+      lead={
+        <>
+          Код отправлен на&nbsp;<b>{pendingEmail}</b>. Введи его и&nbsp;придумай новый пароль.
+        </>
+      }
+      onSubmit={submitHandler}
+      busy={isLoading}
+      submitLabel="Сохранить пароль"
+      busyLabel="Сохраняем…"
+      submitDisabled={code.length !== 6 || newPassword.length < 6}
+      error={error || resendError}
+      footer={
+        <>
+          <AdminTextButton onClick={resendHandler} disabled={cooldown > 0 || isResending}>
+            {cooldown > 0 ? `Новый код через ${cooldown} с` : "Прислать код ещё раз"}
+          </AdminTextButton>
+          <AdminTextButton href="/auth/login">Назад ко&nbsp;входу</AdminTextButton>
+        </>
+      }
+    >
       <TextField
         label="Код из письма"
         required
-        fullWidth
-        size="small"
         autoComplete="one-time-code"
-        inputProps={{ inputMode: "numeric", maxLength: 6 }}
-        sx={textFieldSx}
+        inputMode="numeric"
+        maxLength={6}
+        placeholder="000000"
         value={code}
-        onChange={(e: ChangeEvent<HTMLInputElement>) =>
-          setCode(e.target.value.replace(/\D/g, ""))
-        }
+        onChange={(value) => setCode(value.replace(/\D/g, ""))}
       />
       <TextField
         type="password"
-        label="Новый пароль (минимум 6 символов)"
+        label="Новый пароль"
         required
-        fullWidth
-        size="small"
         autoComplete="new-password"
-        sx={textFieldSx}
+        hint="Не&nbsp;короче 6&nbsp;символов"
         value={newPassword}
-        onChange={(e: ChangeEvent<HTMLInputElement>) =>
-          setNewPassword(e.target.value)
-        }
+        onChange={setNewPassword}
       />
-      {error && <p className={styles.auth_errorText}>{getErrorMessage(error)}</p>}
-      <button
-        type="submit"
-        className={styles.auth_submitButton}
-        disabled={isLoading || code.length !== 6 || newPassword.length < 6}
-      >
-        {isLoading ? "Сохраняем..." : "Сохранить пароль"}
-      </button>
-      <div className={styles.auth_linkRow}>
-        <button
-          type="button"
-          className={styles.auth_linkButton}
-          onClick={resendHandler}
-          disabled={cooldown > 0 || isResending}
-        >
-          {cooldown > 0
-            ? `Отправить код повторно (${cooldown})`
-            : "Отправить код повторно"}
-        </button>
-        <button
-          type="button"
-          className={styles.auth_linkButton}
-          onClick={() => router.push("/auth/login")}
-        >
-          Назад ко входу
-        </button>
-      </div>
-    </form>
+    </AuthFormFrame>
   );
 };
 

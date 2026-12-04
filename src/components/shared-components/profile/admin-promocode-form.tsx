@@ -1,10 +1,6 @@
 "use client";
-import React, { ChangeEvent, FormEvent, useState } from "react";
-import Link from "next/link";
+import React, { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import TextField from "@mui/material/TextField";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import Checkbox from "@mui/material/Checkbox";
 import {
   useCreatePromocodeMutation,
   useDeletePromocodeMutation,
@@ -21,11 +17,21 @@ import {
   ratioToPercent,
   toMoscowDay,
 } from "@/app/utils/promocode";
+import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
 import {
-  getErrorMessage,
-  textFieldSx,
-} from "@/components/shared-components/auth/auth-utils";
-import styles from "@/app/profile/profile.module.css";
+  AdminButton,
+  AdminForm,
+  AdminFormActions,
+  AdminGrid,
+  AdminHead,
+  AdminNotice,
+  AdminSection,
+} from "@/components/shared-components/admin-ui/admin-ui";
+import {
+  CheckField,
+  SelectField,
+  TextField,
+} from "@/components/shared-components/admin-ui/fields";
 
 type FormState = {
   name: string;
@@ -105,6 +111,7 @@ const AdminPromocodeForm: React.FC<AdminPromocodeFormProps> = ({
 
   const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    setSuccessMessage("");
   };
 
   const submitHandler = async (e: FormEvent<HTMLFormElement>) => {
@@ -134,7 +141,7 @@ const AdminPromocodeForm: React.FC<AdminPromocodeFormProps> = ({
     if (!promocode?._id) return;
     if (
       !window.confirm(
-        `Удалить промокод «${promocode.name}»? Это нельзя отменить. Чтобы только остановить действие, выключите\u00A0его.`
+        `Удалить промокод «${promocode.name}»? Это нельзя отменить. Чтобы только остановить действие, выключи\u00A0его.`
       )
     )
       return;
@@ -151,145 +158,91 @@ const AdminPromocodeForm: React.FC<AdminPromocodeFormProps> = ({
   const isBusy = isSaving || isDeleting;
 
   return (
-    <div>
-      <div className={styles.admin_header}>
-        <h1 className={styles.admin_title}>
-          {mode === "create" ? "Новый промокод" : "Редактирование промокода"}
-        </h1>
-        <Link
-          href="/profile/promocodes"
-          className={styles.admin_buttonSecondary}
-        >
-          К списку
-        </Link>
-      </div>
+    <>
+      <AdminHead
+        back={{ href: "/profile/promocodes", label: "Промокоды" }}
+        title={mode === "create" ? "Новый промокод" : promocode?.name ?? "Промокод"}
+      />
 
-      <form className={styles.admin_form} onSubmit={submitHandler} noValidate>
-        <div className={styles.admin_formGrid}>
-          <TextField
-            label="Код"
-            required
-            fullWidth
-            size="small"
-            sx={textFieldSx}
-            value={form.name}
-            error={Boolean(fieldErrors.name)}
-            helperText={fieldErrors.name ?? "Без пробелов, заглавными\u00A0буквами"}
-            onChange={(e: ChangeEvent<HTMLInputElement>) =>
-              setField("name", e.target.value.replace(/\s+/g, "").toUpperCase())
-            }
-          />
-          <TextField
-            select
-            label="Тип"
-            fullWidth
-            size="small"
-            sx={textFieldSx}
-            SelectProps={{ native: true }}
-            value={form.mechanic}
-            onChange={(e: ChangeEvent<HTMLInputElement>) =>
-              setField("mechanic", e.target.value as TPromocodeMechanic)
-            }
-          >
-            <option value="discount">Скидка в процентах</option>
-            <option value="freeShipping">Бесплатная доставка</option>
-          </TextField>
-          {form.mechanic === "discount" && (
+      <AdminForm onSubmit={submitHandler} busy={isSaving}>
+        <AdminSection title="Код и скидка">
+          <AdminGrid>
             <TextField
-              label="Размер скидки, %"
-              type="number"
+              label="Код"
               required
-              fullWidth
-              size="small"
-              sx={textFieldSx}
-              inputProps={{ min: 1, max: 99, step: 1 }}
-              value={form.percent}
-              error={Boolean(fieldErrors.percent)}
-              helperText={fieldErrors.percent ?? "От\u00A01 до\u00A099"}
-              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                setField("percent", e.target.value)
-              }
+              autoCapitalize="characters"
+              spellCheck={false}
+              value={form.name}
+              error={fieldErrors.name}
+              hint="Без пробелов, заглавными&nbsp;буквами"
+              onChange={(value) => setField("name", value.replace(/\s+/g, "").toUpperCase())}
             />
-          )}
-          <TextField
-            label="Действует до"
-            type="date"
-            fullWidth
-            size="small"
-            sx={textFieldSx}
-            InputLabelProps={{ shrink: true }}
-            value={form.expiresDay}
-            helperText="Включительно. Пусто\u00A0— бессрочно"
-            onChange={(e: ChangeEvent<HTMLInputElement>) =>
-              setField("expiresDay", e.target.value)
-            }
-          />
-          <TextField
-            label="Сообщение"
-            fullWidth
-            size="small"
-            sx={textFieldSx}
-            value={form.message}
-            helperText="Необязательно"
-            onChange={(e: ChangeEvent<HTMLInputElement>) =>
-              setField("message", e.target.value)
-            }
-          />
-          <div className={styles.admin_checks}>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={form.isActive}
-                  onChange={(e) => setField("isActive", e.target.checked)}
-                />
-              }
-              label="Включён"
+            <SelectField
+              label="Что даёт"
+              value={form.mechanic}
+              options={[
+                { value: "discount", label: "Скидка в\u00A0процентах" },
+                { value: "freeShipping", label: "Бесплатная доставка" },
+              ]}
+              onChange={(value) => setField("mechanic", value as TPromocodeMechanic)}
             />
-          </div>
-        </div>
+            {form.mechanic === "discount" && (
+              <TextField
+                label="Размер скидки"
+                type="number"
+                inputMode="numeric"
+                required
+                min={1}
+                max={99}
+                step={1}
+                suffix="%"
+                value={form.percent}
+                error={fieldErrors.percent}
+                hint="От&nbsp;1 до&nbsp;99"
+                onChange={(value) => setField("percent", value)}
+              />
+            )}
+            <TextField
+              label="Сообщение покупателю"
+              value={form.message}
+              hint="Необязательно"
+              onChange={(value) => setField("message", value)}
+            />
+          </AdminGrid>
+        </AdminSection>
 
-        {mutationError && (
-          <p className={styles.admin_error} role="alert">
-            {getErrorMessage(mutationError)}
-          </p>
-        )}
-        {successMessage && (
-          <p className={styles.admin_status} role="status">
-            {successMessage}
-          </p>
-        )}
+        <AdminSection title="Срок и&nbsp;статус">
+          <AdminGrid>
+            <TextField
+              label="Действует до"
+              type="date"
+              value={form.expiresDay}
+              hint="Включительно. Пусто&nbsp;— бессрочно"
+              onChange={(value) => setField("expiresDay", value)}
+            />
+          </AdminGrid>
+          <CheckField
+            label="Включён"
+            hint="Выключенный код в&nbsp;корзине не&nbsp;принимается"
+            checked={form.isActive}
+            onChange={(checked) => setField("isActive", checked)}
+          />
+        </AdminSection>
 
-        <div className={styles.admin_formActions}>
-          <button
-            type="submit"
-            className={styles.admin_button}
-            disabled={isBusy}
-          >
-            {isSaving
-              ? "Сохраняем..."
-              : mode === "create"
-                ? "Создать"
-                : "Сохранить"}
-          </button>
-          <Link
-            href="/profile/promocodes"
-            className={styles.admin_buttonSecondary}
-          >
-            Отмена
-          </Link>
-          {mode === "edit" && (
-            <button
-              type="button"
-              className={styles.admin_buttonDanger}
-              disabled={isBusy}
-              onClick={deleteHandler}
-            >
-              {isDeleting ? "Удаляем..." : "Удалить"}
-            </button>
-          )}
-        </div>
-      </form>
-    </div>
+        {mutationError && <AdminNotice tone="error">{getErrorMessage(mutationError)}</AdminNotice>}
+        {successMessage && <AdminNotice tone="success">{successMessage}</AdminNotice>}
+
+        <AdminFormActions
+          onDelete={mode === "edit" ? deleteHandler : undefined}
+          deleting={isDeleting}
+          disabled={isBusy}
+        >
+          <AdminButton type="submit" disabled={isBusy}>
+            {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
+          </AdminButton>
+        </AdminFormActions>
+      </AdminForm>
+    </>
   );
 };
 

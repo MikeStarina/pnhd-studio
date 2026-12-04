@@ -1,28 +1,75 @@
-.auth_screen {
-    box-sizing: border-box;
-    width: 100%;
-    height: 100vh;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 40px 20px 80px 20px;
+/* Экраны входа: шапки и подвала сайта нет (ChromeGate), сверху — логотип на главную, по центру — карточка */
+.screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  width: 100%;
+  min-height: 100svh;
+  padding: var(--header-offset) var(--page-gutter) var(--section-gap);
+  box-sizing: border-box;
+  background: var(--color-page);
 }
 
-.auth_card {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 420px;
-    border: 1px solid black;
-    border-radius: 20px;
-    padding: 32px 28px;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
+.top {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: var(--page-max);
+  min-height: var(--header-bar-height);
 }
 
-@media (max-width: 500px) {
-    .auth_card {
-        padding: 24px 18px;
-        border-radius: 14px;
-    }
+.logo {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+}
+
+.logo img {
+  display: block;
+  width: auto;
+  height: 28px;
+}
+
+.logo:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 4px;
+}
+
+.card {
+  width: 100%;
+  max-width: var(--auth-card-width);
+  margin-block: auto;
+  padding: 48px 40px 40px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-sizing: border-box;
+}
+
+@media (max-width: 599px) {
+  .screen {
+    gap: 16px;
+  }
+
+  .logo img {
+    height: 22px;
+  }
+
+  .card {
+    margin-block: 0 auto;
+    padding: 32px 20px 24px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    animation: rise var(--duration-reveal) var(--ease-out-soft);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--reveal-shift));
+  }
 }

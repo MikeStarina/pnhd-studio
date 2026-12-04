@@ -3,33 +3,33 @@ import React from "react";
 import { useParams } from "next/navigation";
 import AdminProductForm from "@/components/shared-components/profile/admin-product-form";
 import { useGetProductByIdQuery } from "@/api/api";
-import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
-import styles from "@/app/profile/profile.module.css";
+import {
+  AdminError,
+  AdminHead,
+  AdminLoading,
+} from "@/components/shared-components/admin-ui/admin-ui";
+
+const back = { href: "/profile/products", label: "Товары" };
 
 const AdminProductEditPage = () => {
   const params = useParams();
   const id = typeof params?.id === "string" ? params.id : "";
-  const { data, isLoading, error } = useGetProductByIdQuery(id, {
+  const { data, isLoading, error, refetch } = useGetProductByIdQuery(id, {
     skip: !id,
   });
 
-  if (!id) {
-    return <p className={styles.admin_error}>Некорректный id товара</p>;
-  }
+  if (data?.data) return <AdminProductForm mode="edit" product={data.data} />;
 
-  if (isLoading) {
-    return <p className={styles.admin_status}>Загружаем товар...</p>;
-  }
-
-  if (error || !data?.data) {
-    return (
-      <p className={styles.admin_error}>
-        {getErrorMessage(error, "Товар не найден")}
-      </p>
-    );
-  }
-
-  return <AdminProductForm mode="edit" product={data.data} />;
+  return (
+    <>
+      <AdminHead back={back} title="Товар" />
+      {isLoading ? (
+        <AdminLoading label="Загружаем товар" rows={4} />
+      ) : (
+        <AdminError error={error} fallback="Товар не найден" onRetry={id ? refetch : undefined} />
+      )}
+    </>
+  );
 };
 
 export default AdminProductEditPage;

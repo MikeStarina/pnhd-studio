@@ -1,18 +1,23 @@
 "use client";
-import React, { ChangeEvent, FormEvent, useState } from "react";
-import Link from "next/link";
+import React, { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import TextField from "@mui/material/TextField";
 import {
   useCreateTagMutation,
+  useDeleteTagMutation,
   useUpdateTagMutation,
 } from "@/api/api";
 import { ITag, TTagInput } from "@/app/utils/types";
+import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
 import {
-  getErrorMessage,
-  textFieldSx,
-} from "@/components/shared-components/auth/auth-utils";
-import styles from "@/app/profile/profile.module.css";
+  AdminButton,
+  AdminForm,
+  AdminFormActions,
+  AdminGrid,
+  AdminHead,
+  AdminNotice,
+  AdminSection,
+} from "@/components/shared-components/admin-ui/admin-ui";
+import { TextField } from "@/components/shared-components/admin-ui/fields";
 
 const slugify = (value: string): string =>
   value
@@ -26,6 +31,8 @@ type FormState = {
   slug: string;
   order: string;
 };
+
+type FieldErrors = Partial<Record<"label" | "slug", string>>;
 
 const emptyForm = (): FormState => ({ label: "", slug: "", order: "0" });
 
@@ -53,39 +60,38 @@ const AdminTagForm: React.FC<AdminTagFormProps> = ({ mode, tag }) => {
   );
   const [slugTouched, setSlugTouched] = useState(mode === "edit");
   const [successMessage, setSuccessMessage] = useState("");
-  const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const [createTag, { isLoading: isCreating, error: createError }] =
     useCreateTagMutation();
   const [updateTag, { isLoading: isUpdating, error: updateError }] =
     useUpdateTagMutation();
+  const [deleteTag, { isLoading: isDeleting, error: deleteError }] =
+    useDeleteTagMutation();
 
   const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    setSuccessMessage("");
   };
 
-  const onLabelChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
+  const labelHandler = (value: string) => {
     setForm((prev) => ({
       ...prev,
       label: value,
       slug: slugTouched ? prev.slug : slugify(value),
     }));
+    setSuccessMessage("");
   };
 
   const submitHandler = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSuccessMessage("");
-    setFormError("");
 
-    if (!form.label.trim()) {
-      setFormError("Название обязательно");
-      return;
-    }
-    if (!slugify(form.slug || form.label)) {
-      setFormError("Slug обязателен");
-      return;
-    }
+    const errors: FieldErrors = {};
+    if (!form.label.trim()) errors.label = "Название обязательно";
+    else if (!slugify(form.slug || form.label)) errors.slug = "Slug обязателен";
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
 
     const body = formToPayload(form);
     try {
@@ -102,84 +108,74 @@ const AdminTagForm: React.FC<AdminTagFormProps> = ({ mode, tag }) => {
     }
   };
 
-  const mutationError = createError || updateError;
+  const deleteHandler = async () => {
+    if (!tag?._id) return;
+    if (!window.confirm(`Удалить тег «${tag.label}»? Он будет убран из\u00A0всех товаров.`)) return;
+    try {
+      await deleteTag(tag._id).unwrap();
+      router.push("/profile/tags");
+    } catch {
+      /* error from mutation state */
+    }
+  };
+
+  const mutationError = createError || updateError || deleteError;
   const isSaving = isCreating || isUpdating;
 
   return (
-    <div>
-      <div className={styles.admin_header}>
-        <h1 className={styles.admin_title}>
-          {mode === "create" ? "Новый тег" : "Редактирование тега"}
-        </h1>
-        <Link href="/profile/tags" className={styles.admin_buttonSecondary}>
-          К списку
-        </Link>
-      </div>
+    <>
+      <AdminHead
+        back={{ href: "/profile/tags", label: "Теги" }}
+        title={mode === "create" ? "Новый тег" : tag?.label ?? "Тег"}
+      />
 
-      <form className={styles.admin_form} onSubmit={submitHandler}>
-        <div className={styles.admin_formGrid}>
-          <TextField
-            label="Название"
-            required
-            fullWidth
-            size="small"
-            sx={textFieldSx}
-            value={form.label}
-            onChange={onLabelChange}
-          />
-          <TextField
-            label="Slug"
-            required
-            fullWidth
-            size="small"
-            sx={textFieldSx}
-            value={form.slug}
-            helperText="Используется для URL/фильтров, латиницей"
-            onChange={(e: ChangeEvent<HTMLInputElement>) => {
-              setSlugTouched(true);
-              setField("slug", e.target.value);
-            }}
-          />
-          <TextField
-            label="Порядок"
-            type="number"
-            fullWidth
-            size="small"
-            sx={textFieldSx}
-            value={form.order}
-            helperText="Меньше — раньше в списке"
-            onChange={(e: ChangeEvent<HTMLInputElement>) =>
-              setField("order", e.target.value)
-            }
-          />
-        </div>
+      <AdminForm onSubmit={submitHandler} busy={isSaving}>
+        <AdminSection title="Основное">
+          <AdminGrid columns={3}>
+            <TextField
+              label="Название"
+              required
+              value={form.label}
+              error={fieldErrors.label}
+              onChange={labelHandler}
+            />
+            <TextField
+              label="Slug"
+              required
+              spellCheck={false}
+              value={form.slug}
+              error={fieldErrors.slug}
+              hint="Для&nbsp;URL и&nbsp;фильтров, латиницей"
+              onChange={(value) => {
+                setSlugTouched(true);
+                setField("slug", value);
+              }}
+            />
+            <TextField
+              label="Порядок"
+              type="number"
+              inputMode="numeric"
+              value={form.order}
+              hint="Меньше&nbsp;— раньше в&nbsp;списке"
+              onChange={(value) => setField("order", value)}
+            />
+          </AdminGrid>
+        </AdminSection>
 
-        {formError && <p className={styles.admin_error}>{formError}</p>}
-        {mutationError && (
-          <p className={styles.admin_error}>{getErrorMessage(mutationError)}</p>
-        )}
-        {successMessage && (
-          <p className={styles.admin_status}>{successMessage}</p>
-        )}
+        {mutationError && <AdminNotice tone="error">{getErrorMessage(mutationError)}</AdminNotice>}
+        {successMessage && <AdminNotice tone="success">{successMessage}</AdminNotice>}
 
-        <div className={styles.admin_formActions}>
-          <button
-            type="submit"
-            className={styles.admin_button}
-            disabled={isSaving}
-          >
-            {isSaving
-              ? "Сохраняем..."
-              : mode === "create"
-                ? "Создать"
-                : "Сохранить"}
-          </button>
-          <Link href="/profile/tags" className={styles.admin_buttonSecondary}>
-            Отмена
-          </Link>
-        </div>
-      </form>
-    </div>
+        <AdminFormActions
+          onDelete={mode === "edit" ? deleteHandler : undefined}
+          deleting={isDeleting}
+          disabled={isSaving || isDeleting}
+        >
+          <AdminButton type="submit" disabled={isSaving || isDeleting}>
+            {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
+          </AdminButton>
+        </AdminFormActions>
+      </AdminForm>
+    </>
   );
 };
 

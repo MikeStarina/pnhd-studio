@@ -22,6 +22,8 @@
   /* Фон страницы и светлых секций — белый; светлые карточки на нём — --color-surface */
   --color-page: var(--color-white);
   --color-error: #c2410c;
+  /* Подложка ошибки: плашка «Истёк», сообщение об ошибке в админке, наведение на «Удалить» */
+  --color-error-tint: color-mix(in srgb, var(--color-error) 12%, transparent);
   --color-wall: #ecece6;
   --color-wall-2: #dadad2;
   --color-line: #cfcfcf;
@@ -84,6 +86,20 @@
   --card-inset: 16px;
   --border-control: 1.5px;
   --control-height: 40px;
+  /* Мелкая кнопка внутри строки (админка: действия у фото и строк размеров) */
+  --control-height-s: 32px;
+  /* Галочка и радиокнопка в формах (оформление заказа, админка): квадрат/круг и точка выбранной радиокнопки */
+  --check-size: 20px;
+  --check-dot: 10px;
+  /* Кабинет и админка: ширина бокового меню на компьютере, ширина колонки формы и экрана входа */
+  --admin-nav-width: 232px;
+  --admin-form-width: 880px;
+  /* Заголовок раздела формы админки: заметно меньше имени записи (--display-m) и на телефоне */
+  --admin-section-title: var(--display-s-compact);
+  --auth-card-width: 440px;
+  /* Превью загруженной картинки в админке: широкое (баннер, обложка) и узкое (баннер для телефона) */
+  --admin-preview-width: 720px;
+  --admin-preview-narrow: 320px;
   /* Минимальная область касания на телефоне (рекомендация Google/Apple ≥ 44 px): внешний вид не меняет, растёт только зона нажатия */
   --tap-target: 44px;
   /* Главная кнопка формы во всю ширину: «Передать менеджеру» в «Цене», «Оформить заказ» в корзине и оформлении */
@@ -367,6 +383,7 @@
     --tile-row-gap: 24px;
     --tile-title: 17px;
     --tile-title-l: 20px;
+    --admin-section-title: 22px;
     --tile-bar: 80px;
     --tile-chip-inset: 8px;
     --card-inset: 8px;

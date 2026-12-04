@@ -1,10 +1,6 @@
 "use client";
-import React, { ChangeEvent, FormEvent, useState } from "react";
+import React, { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import TextField from "@mui/material/TextField";
-import styles from "./auth.module.css";
-import adminStyles from "@/app/profile/profile.module.css";
-import { textFieldSx, getErrorMessage } from "./auth-utils";
 import { useAppDispatch, useAppSelector } from "@/redux/redux-hooks";
 import { actions as authActions } from "@/redux/auth-slice/auth.slice";
 import {
@@ -12,6 +8,18 @@ import {
   useRequestChangePasswordMutation,
   useChangePasswordMutation,
 } from "@/api/api";
+import { getErrorMessage } from "./auth-utils";
+import {
+  AdminButton,
+  AdminFacts,
+  AdminForm,
+  AdminFormActions,
+  AdminHead,
+  AdminNotice,
+  AdminSection,
+  AdminTextButton,
+} from "@/components/shared-components/admin-ui/admin-ui";
+import { TextField } from "@/components/shared-components/admin-ui/fields";
 
 const AccountView: React.FC = () => {
   const router = useRouter();
@@ -23,10 +31,9 @@ const AccountView: React.FC = () => {
   const [successMessage, setSuccessMessage] = useState("");
 
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
-  const [requestChange, { isLoading: isRequesting }] =
+  const [requestChange, { isLoading: isRequesting, error: requestError }] =
     useRequestChangePasswordMutation();
-  const [changePassword, { isLoading: isSaving, error }] =
-    useChangePasswordMutation();
+  const [changePassword, { isLoading: isSaving, error }] = useChangePasswordMutation();
 
   const logoutHandler = async () => {
     try {
@@ -44,7 +51,6 @@ const AccountView: React.FC = () => {
     try {
       await requestChange().unwrap();
       setIsChanging(true);
-      setSuccessMessage("Код отправлен на вашу почту.");
     } catch {
       /* error rendered below */
     }
@@ -58,7 +64,7 @@ const AccountView: React.FC = () => {
       setIsChanging(false);
       setCode("");
       setNewPassword("");
-      setSuccessMessage("Пароль успешно изменён.");
+      setSuccessMessage("Пароль сменён.");
     } catch {
       /* error rendered below */
     }
@@ -67,101 +73,78 @@ const AccountView: React.FC = () => {
   if (!user) return null;
 
   return (
-    <div>
-      <h1 className={adminStyles.admin_title}>Профиль</h1>
-      <p className={adminStyles.admin_status}>
-        Данные аккаунта и смена пароля.
-      </p>
-      <p className={styles.auth_accountRow}>
-        <span>Имя: </span>
-        {user.name}
-      </p>
-      <p className={styles.auth_accountRow}>
-        <span>Почта: </span>
-        {user.email}
-      </p>
-      <p className={styles.auth_accountRow}>
-        <span>Телефон: </span>
-        {user.phone}
-      </p>
-      {user.role === "admin" && (
-        <p className={styles.auth_accountRow}>
-          <span>Роль: </span>
-          администратор
-        </p>
-      )}
+    <>
+      <AdminHead
+        title="Профиль"
+        actions={
+          <AdminButton variant="secondary" onClick={logoutHandler} disabled={isLoggingOut}>
+            {isLoggingOut ? "Выходим…" : "Выйти"}
+          </AdminButton>
+        }
+      />
 
-      {successMessage && (
-        <p className={styles.auth_statusText}>{successMessage}</p>
-      )}
+      <AdminFacts
+        items={[
+          { label: "Имя", value: user.name },
+          { label: "Почта", value: user.email },
+          { label: "Телефон", value: user.phone },
+          ...(user.role === "admin" ? [{ label: "Роль", value: "администратор" }] : []),
+        ]}
+      />
 
       {!isChanging ? (
-        <div className={adminStyles.admin_formActions}>
-          <button
-            type="button"
-            className={styles.auth_submitButton}
-            onClick={requestChangeHandler}
-            disabled={isRequesting}
-          >
-            {isRequesting ? "Отправляем код..." : "Сменить пароль"}
-          </button>
-          <button
-            type="button"
-            className={styles.auth_linkButton}
-            onClick={logoutHandler}
-            disabled={isLoggingOut}
-          >
-            {isLoggingOut ? "Выходим..." : "Выйти"}
-          </button>
-        </div>
+        <AdminSection title="Пароль" note="Пришлём код на&nbsp;почту, с&nbsp;ним задашь новый пароль.">
+          {successMessage && <AdminNotice tone="success">{successMessage}</AdminNotice>}
+          {requestError && <AdminNotice tone="error">{getErrorMessage(requestError)}</AdminNotice>}
+          <div>
+            <AdminButton onClick={requestChangeHandler} disabled={isRequesting}>
+              {isRequesting ? "Отправляем код…" : "Сменить пароль"}
+            </AdminButton>
+          </div>
+        </AdminSection>
       ) : (
-        <form className={styles.auth_form} onSubmit={changeSubmitHandler}>
-          <TextField
-            label="Код из письма"
-            required
-            fullWidth
-            size="small"
-            autoComplete="one-time-code"
-            inputProps={{ inputMode: "numeric", maxLength: 6 }}
-            sx={textFieldSx}
-            value={code}
-            onChange={(e: ChangeEvent<HTMLInputElement>) =>
-              setCode(e.target.value.replace(/\D/g, ""))
+        <AdminForm onSubmit={changeSubmitHandler} busy={isSaving}>
+          <AdminSection
+            title="Новый пароль"
+            note={
+              <>
+                Код отправлен на&nbsp;<b>{user.email}</b>.
+              </>
             }
-          />
-          <TextField
-            type="password"
-            label="Новый пароль (минимум 6 символов)"
-            required
-            fullWidth
-            size="small"
-            autoComplete="new-password"
-            sx={textFieldSx}
-            value={newPassword}
-            onChange={(e: ChangeEvent<HTMLInputElement>) =>
-              setNewPassword(e.target.value)
-            }
-          />
-          {error && (
-            <p className={styles.auth_errorText}>{getErrorMessage(error)}</p>
-          )}
-          <button
-            type="submit"
-            className={styles.auth_submitButton}
-            disabled={isSaving || code.length !== 6 || newPassword.length < 6}
           >
-            {isSaving ? "Сохраняем..." : "Сохранить пароль"}
-          </button>
-          <button
-            type="button"
-            className={styles.auth_linkButton}
-            onClick={() => setIsChanging(false)}
-          >
-            Отмена
-          </button>
-        </form>
+            <TextField
+              label="Код из письма"
+              required
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="000000"
+              value={code}
+              onChange={(value) => setCode(value.replace(/\D/g, ""))}
+            />
+            <TextField
+              type="password"
+              label="Новый пароль"
+              required
+              autoComplete="new-password"
+              hint="Не&nbsp;короче 6&nbsp;символов"
+              value={newPassword}
+              onChange={setNewPassword}
+            />
+          </AdminSection>
+          {error && <AdminNotice tone="error">{getErrorMessage(error)}</AdminNotice>}
+          <AdminFormActions>
+            <AdminButton
+              type="submit"
+              disabled={isSaving || code.length !== 6 || newPassword.length < 6}
+            >
+              {isSaving ? "Сохраняем…" : "Сохранить пароль"}
+            </AdminButton>
+            <AdminTextButton onClick={() => setIsChanging(false)}>Отмена</AdminTextButton>
+          </AdminFormActions>
+        </AdminForm>
       )}
-    </div>
+    </>
   );
 };
 

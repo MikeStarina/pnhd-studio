@@ -3,7 +3,7 @@ import React, { useEffect } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
-import styles from "@/app/profile/profile.module.css";
+import styles from "./admin-blog-editor.module.css";
 
 type AdminBlogEditorProps = {
   value: string;
@@ -51,7 +51,7 @@ const AdminBlogEditor: React.FC<AdminBlogEditorProps> = ({
 
   const setLink = () => {
     const prev = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt("URL ссылки", prev ?? "https://");
+    const url = window.prompt("Адрес ссылки", prev ?? "https://");
     if (url === null) return;
     if (!url.trim()) {
       editor.chain().focus().extendMarkRange("link").unsetLink().run();
@@ -66,11 +66,11 @@ const AdminBlogEditor: React.FC<AdminBlogEditorProps> = ({
   };
 
   return (
-    <div className={styles.admin_editor}>
-      <div className={styles.admin_editorToolbar}>
+    <div className={styles.editor}>
+      <div className={styles.toolbar}>
         <button
           type="button"
-          className={styles.admin_editorBtn}
+          className={styles.button}
           disabled={disabled}
           onClick={() => editor.chain().focus().toggleBold().run()}
           data-active={editor.isActive("bold") || undefined}
@@ -79,7 +79,7 @@ const AdminBlogEditor: React.FC<AdminBlogEditorProps> = ({
         </button>
         <button
           type="button"
-          className={styles.admin_editorBtn}
+          className={styles.button}
           disabled={disabled}
           onClick={() => editor.chain().focus().toggleItalic().run()}
           data-active={editor.isActive("italic") || undefined}
@@ -88,7 +88,7 @@ const AdminBlogEditor: React.FC<AdminBlogEditorProps> = ({
         </button>
         <button
           type="button"
-          className={styles.admin_editorBtn}
+          className={styles.button}
           disabled={disabled}
           onClick={() =>
             editor.chain().focus().toggleHeading({ level: 2 }).run()
@@ -99,7 +99,7 @@ const AdminBlogEditor: React.FC<AdminBlogEditorProps> = ({
         </button>
         <button
           type="button"
-          className={styles.admin_editorBtn}
+          className={styles.button}
           disabled={disabled}
           onClick={() =>
             editor.chain().focus().toggleHeading({ level: 3 }).run()
@@ -110,7 +110,7 @@ const AdminBlogEditor: React.FC<AdminBlogEditorProps> = ({
         </button>
         <button
           type="button"
-          className={styles.admin_editorBtn}
+          className={styles.button}
           disabled={disabled}
           onClick={() => editor.chain().focus().toggleBulletList().run()}
           data-active={editor.isActive("bulletList") || undefined}
@@ -119,7 +119,7 @@ const AdminBlogEditor: React.FC<AdminBlogEditorProps> = ({
         </button>
         <button
           type="button"
-          className={styles.admin_editorBtn}
+          className={styles.button}
           disabled={disabled}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
           data-active={editor.isActive("orderedList") || undefined}
@@ -128,7 +128,7 @@ const AdminBlogEditor: React.FC<AdminBlogEditorProps> = ({
         </button>
         <button
           type="button"
-          className={styles.admin_editorBtn}
+          className={styles.button}
           disabled={disabled}
           onClick={setLink}
           data-active={editor.isActive("link") || undefined}
@@ -136,7 +136,7 @@ const AdminBlogEditor: React.FC<AdminBlogEditorProps> = ({
           Ссылка
         </button>
       </div>
-      <EditorContent editor={editor} className={styles.admin_editorContent} />
+      <EditorContent editor={editor} className={styles.content} />
     </div>
   );
 };
