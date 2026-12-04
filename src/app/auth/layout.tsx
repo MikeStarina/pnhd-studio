@@ -6,7 +6,7 @@ export default function AuthLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <section className={styles.screen}>
+    <section className={styles.screen} data-layout="wide">
       <div className={styles.top}>
         <Link href="/" className={styles.logo} aria-label="Пинхэд Студия — на главную">
           {/* eslint-disable-next-line @next/next/no-img-element -- векторный логотип, как в шапке сайта */}

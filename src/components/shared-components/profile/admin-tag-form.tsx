@@ -3,6 +3,7 @@ import React, { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   useCreateTagMutation,
+  useDeleteTagMutation,
   useUpdateTagMutation,
 } from "@/api/api";
 import { ITag, TTagInput } from "@/app/utils/types";
@@ -65,6 +66,8 @@ const AdminTagForm: React.FC<AdminTagFormProps> = ({ mode, tag }) => {
     useCreateTagMutation();
   const [updateTag, { isLoading: isUpdating, error: updateError }] =
     useUpdateTagMutation();
+  const [deleteTag, { isLoading: isDeleting, error: deleteError }] =
+    useDeleteTagMutation();
 
   const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -105,7 +108,18 @@ const AdminTagForm: React.FC<AdminTagFormProps> = ({ mode, tag }) => {
     }
   };
 
-  const mutationError = createError || updateError;
+  const deleteHandler = async () => {
+    if (!tag?._id) return;
+    if (!window.confirm(`Удалить тег «${tag.label}»? Он будет убран из\u00A0всех товаров.`)) return;
+    try {
+      await deleteTag(tag._id).unwrap();
+      router.push("/profile/tags");
+    } catch {
+      /* error from mutation state */
+    }
+  };
+
+  const mutationError = createError || updateError || deleteError;
   const isSaving = isCreating || isUpdating;
 
   return (
@@ -151,8 +165,12 @@ const AdminTagForm: React.FC<AdminTagFormProps> = ({ mode, tag }) => {
         {mutationError && <AdminNotice tone="error">{getErrorMessage(mutationError)}</AdminNotice>}
         {successMessage && <AdminNotice tone="success">{successMessage}</AdminNotice>}
 
-        <AdminFormActions>
-          <AdminButton type="submit" disabled={isSaving}>
+        <AdminFormActions
+          onDelete={mode === "edit" ? deleteHandler : undefined}
+          deleting={isDeleting}
+          disabled={isSaving || isDeleting}
+        >
+          <AdminButton type="submit" disabled={isSaving || isDeleting}>
             {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
           </AdminButton>
         </AdminFormActions>

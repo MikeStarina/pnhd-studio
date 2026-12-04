@@ -32,7 +32,7 @@ const AccountShell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   }, [pathname, isAdmin]);
 
   return (
-    <section className={styles.shell}>
+    <section className={styles.shell} data-layout="wide">
       <nav ref={navRef} className={styles.nav} aria-label="Кабинет">
         <p className={styles.navTitle}>Кабинет</p>
         <Link

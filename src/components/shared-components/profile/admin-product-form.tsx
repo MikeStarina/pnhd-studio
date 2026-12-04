@@ -4,6 +4,7 @@ import { Icon } from "@/features/constructor/ui/icons";
 import { useRouter } from "next/navigation";
 import {
   useCreateProductMutation,
+  useDeleteProductMutation,
   useDeleteProductPhotoMutation,
   useGetCategoriesQuery,
   useGetTagsQuery,
@@ -211,6 +212,8 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
     useCreateProductMutation();
   const [updateProduct, { isLoading: isUpdating, error: updateError }] =
     useUpdateProductMutation();
+  const [deleteProduct, { isLoading: isDeleting, error: deleteError }] =
+    useDeleteProductMutation();
   const [uploadProductPhoto, { isLoading: isUploading }] =
     useUploadProductPhotoMutation();
   const [deleteProductPhoto, { isLoading: isDeletingPhoto }] =
@@ -353,7 +356,19 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
     }
   };
 
-  const mutationError = createError || updateError;
+  const deleteHandler = async () => {
+    if (!product?._id) return;
+    if (!window.confirm(`Удалить товар «${product.name}»? Это нельзя отменить.`)) return;
+    try {
+      await deleteProduct(product._id).unwrap();
+      await revalidateShopData(product.slug);
+      router.push("/profile/products");
+    } catch {
+      /* error from mutation state */
+    }
+  };
+
+  const mutationError = createError || updateError || deleteError;
   const isSaving = isCreating || isUpdating;
   const isPhotoBusy = isUploading || isDeletingPhoto || isUpdating;
 
@@ -636,8 +651,12 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
         {mutationError && <AdminNotice tone="error">{getErrorMessage(mutationError)}</AdminNotice>}
         {successMessage && <AdminNotice tone="success">{successMessage}</AdminNotice>}
 
-        <AdminFormActions>
-          <AdminButton type="submit" disabled={isSaving}>
+        <AdminFormActions
+          onDelete={mode === "edit" ? deleteHandler : undefined}
+          deleting={isDeleting}
+          disabled={isSaving || isDeleting}
+        >
+          <AdminButton type="submit" disabled={isSaving || isDeleting}>
             {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
           </AdminButton>
         </AdminFormActions>

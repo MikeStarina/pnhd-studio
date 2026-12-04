@@ -949,6 +949,12 @@
     display: none;
   }
 
+  /* Липкая полоса кнопок — от края до края экрана, как лента меню */
+  .formActions {
+    margin-inline: calc(var(--page-gutter) * -1);
+    padding-inline: var(--page-gutter);
+  }
+
   .grid3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

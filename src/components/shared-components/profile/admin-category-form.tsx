@@ -3,6 +3,7 @@ import React, { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   useCreateCategoryMutation,
+  useDeleteCategoryMutation,
   useUpdateCategoryMutation,
 } from "@/api/api";
 import { ICategory, TCategoryInput } from "@/app/utils/types";
@@ -65,6 +66,8 @@ const AdminCategoryForm: React.FC<AdminCategoryFormProps> = ({ mode, category })
     useCreateCategoryMutation();
   const [updateCategory, { isLoading: isUpdating, error: updateError }] =
     useUpdateCategoryMutation();
+  const [deleteCategory, { isLoading: isDeleting, error: deleteError }] =
+    useDeleteCategoryMutation();
 
   const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -105,7 +108,18 @@ const AdminCategoryForm: React.FC<AdminCategoryFormProps> = ({ mode, category })
     }
   };
 
-  const mutationError = createError || updateError;
+  const deleteHandler = async () => {
+    if (!category?._id) return;
+    if (!window.confirm(`Удалить категорию «${category.label}»? Она будет убрана из\u00A0всех товаров.`)) return;
+    try {
+      await deleteCategory(category._id).unwrap();
+      router.push("/profile/categories");
+    } catch {
+      /* error from mutation state */
+    }
+  };
+
+  const mutationError = createError || updateError || deleteError;
   const isSaving = isCreating || isUpdating;
 
   return (
@@ -151,8 +165,12 @@ const AdminCategoryForm: React.FC<AdminCategoryFormProps> = ({ mode, category })
         {mutationError && <AdminNotice tone="error">{getErrorMessage(mutationError)}</AdminNotice>}
         {successMessage && <AdminNotice tone="success">{successMessage}</AdminNotice>}
 
-        <AdminFormActions>
-          <AdminButton type="submit" disabled={isSaving}>
+        <AdminFormActions
+          onDelete={mode === "edit" ? deleteHandler : undefined}
+          deleting={isDeleting}
+          disabled={isSaving || isDeleting}
+        >
+          <AdminButton type="submit" disabled={isSaving || isDeleting}>
             {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
           </AdminButton>
         </AdminFormActions>

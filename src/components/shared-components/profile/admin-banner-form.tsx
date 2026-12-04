@@ -3,6 +3,7 @@ import React, { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   useCreateBannerMutation,
+  useDeleteBannerMutation,
   useUpdateBannerMutation,
   useUploadBannerImageMutation,
 } from "@/api/api";
@@ -76,6 +77,8 @@ const AdminBannerForm: React.FC<AdminBannerFormProps> = ({ mode, banner }) => {
     useCreateBannerMutation();
   const [updateBanner, { isLoading: isUpdating, error: updateError }] =
     useUpdateBannerMutation();
+  const [deleteBanner, { isLoading: isDeleting, error: deleteError }] =
+    useDeleteBannerMutation();
   const [uploadBannerImage, { isLoading: isUploading, error: uploadError }] =
     useUploadBannerImageMutation();
 
@@ -145,7 +148,18 @@ const AdminBannerForm: React.FC<AdminBannerFormProps> = ({ mode, banner }) => {
     }
   };
 
-  const mutationError = createError || updateError || uploadError;
+  const deleteHandler = async () => {
+    if (!banner?._id) return;
+    if (!window.confirm("Удалить этот баннер? Это нельзя отменить.")) return;
+    try {
+      await deleteBanner(banner._id).unwrap();
+      router.push("/profile/banners");
+    } catch {
+      /* error from mutation state */
+    }
+  };
+
+  const mutationError = createError || updateError || uploadError || deleteError;
   const isSaving = isCreating || isUpdating;
   const isBusy = isSaving || isUploading;
 
@@ -208,8 +222,12 @@ const AdminBannerForm: React.FC<AdminBannerFormProps> = ({ mode, banner }) => {
         {mutationError && <AdminNotice tone="error">{getErrorMessage(mutationError)}</AdminNotice>}
         {successMessage && <AdminNotice tone="success">{successMessage}</AdminNotice>}
 
-        <AdminFormActions>
-          <AdminButton type="submit" disabled={isBusy}>
+        <AdminFormActions
+          onDelete={mode === "edit" ? deleteHandler : undefined}
+          deleting={isDeleting}
+          disabled={isBusy || isDeleting}
+        >
+          <AdminButton type="submit" disabled={isBusy || isDeleting}>
             {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
           </AdminButton>
         </AdminFormActions>
