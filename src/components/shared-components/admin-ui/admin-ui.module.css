@@ -11,6 +11,7 @@
   width: 100%;
   max-width: var(--page-max);
   margin: 0 auto;
+  min-height: var(--account-min-height);
   padding: var(--header-gap) var(--page-gutter) var(--section-gap);
   box-sizing: border-box;
 }
@@ -296,6 +297,7 @@
 
 .cellMain {
   font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
 }
 
 .cellMain a {

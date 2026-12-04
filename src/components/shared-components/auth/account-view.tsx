@@ -15,6 +15,7 @@ import {
   AdminForm,
   AdminFormActions,
   AdminHead,
+  AdminLoading,
   AdminNotice,
   AdminSection,
   AdminTextButton,
@@ -70,7 +71,14 @@ const AccountView: React.FC = () => {
     }
   };
 
-  if (!user) return null;
+  if (!user) {
+    return (
+      <>
+        <AdminHead title="Профиль" />
+        <AdminLoading label="Загружаем профиль" rows={3} />
+      </>
+    );
+  }
 
   return (
     <>
