@@ -118,6 +118,10 @@ const nextConfig = {
                 hostname: 'api-stage.pnhd.ru',
                 pathname: '/**',
             },
+            // Local backend (NEXT_PUBLIC_API_URL=http://localhost:8100) builds image URLs from its own host.
+            ...(process.env.NODE_ENV === 'development'
+                ? [{ protocol: 'http', hostname: 'localhost', pathname: '/**' }]
+                : []),
         ],
     },
 };

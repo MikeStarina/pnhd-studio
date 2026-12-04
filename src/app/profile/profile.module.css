@@ -180,7 +180,8 @@
 }
 
 .admin_badgeOn,
-.admin_badgeOff {
+.admin_badgeOff,
+.admin_badgeExpired {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 4px;
@@ -196,6 +197,11 @@
 .admin_badgeOff {
   background: #eee;
   color: #666;
+}
+
+.admin_badgeExpired {
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+  color: var(--color-error);
 }
 
 .admin_rowLink {

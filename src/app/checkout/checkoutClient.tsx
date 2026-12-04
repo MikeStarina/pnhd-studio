@@ -301,6 +301,16 @@ const CheckoutPage: React.FC = () => {
     }
     sending.current = true;
     setPending(true);
+    // The cart keeps an applied code for days; the backend drops one switched off or expired since then.
+    // Check it again so the customer sees the real total before the order goes out, not after.
+    if (validPromoCode.name && order.length && !(await promoStillValid())) {
+      sending.current = false;
+      setPending(false);
+      dispatch(cartActions.resetValidPromocode());
+      setPromo('invalid');
+      document.getElementById(FIELD_IDS.promo)?.focus();
+      return;
+    }
     setFailed('none');
     const done = (sent.current ??= readSent(cart.order));
     // Цель воронки конструктора: заявка на изделие с принтом оформляется здесь.
@@ -391,6 +401,13 @@ const CheckoutPage: React.FC = () => {
     dispatch(cartActions.resetCart());
     dispatch(designActions.clear());
     window.location.replace('/thanks?from=checkout');
+  };
+
+  /** A failed check does not block the order: the backend checks the code again anyway. */
+  const promoStillValid = async (): Promise<boolean> => {
+    const response = await validatePromocode({ user_promocode: validPromoCode.name });
+    if ('error' in response) return true;
+    return Boolean((response.data as { promocode?: unknown[] }).promocode?.length);
   };
 
   const applyPromo = async () => {
@@ -561,7 +578,7 @@ const CheckoutPage: React.FC = () => {
                   )}
                   {validPromoCode.name && designs.length > 0 && <span>. На&nbsp;изделия со&nbsp;своим принтом он&nbsp;не&nbsp;действует</span>}
                   {errors.promo && <span className={form.error}>{errors.promo}</span>}
-                  {promo === 'invalid' && <span className={form.error}>Такого промокода нет</span>}
+                  {promo === 'invalid' && <span className={form.error}>Такого промокода нет или он уже не&nbsp;действует</span>}
                   {promo === 'error' && <span className={form.error}>Не&nbsp;удалось проверить промокод, попробуй ещё раз</span>}
                 </p>
               </div>

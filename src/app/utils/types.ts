@@ -93,6 +93,31 @@ export type TTagInput = {
   order: number;
 };
 
+export type TPromocodeMechanic = "discount" | "freeShipping";
+
+export interface IPromocode {
+  _id: string;
+  name: string;
+  mechanic: TPromocodeMechanic;
+  discount_ratio: number;
+  discounted_item: string;
+  qty: number;
+  message: string;
+  isActive: boolean;
+  expiresAt: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type TPromocodeInput = {
+  name: string;
+  mechanic: TPromocodeMechanic;
+  discount_ratio: number;
+  isActive?: boolean;
+  expiresAt?: string | null;
+  message?: string;
+};
+
 export interface IPrintFile {
   id?: string,
   file?: { name: string, url: string, width: number, height: number, message?: string },

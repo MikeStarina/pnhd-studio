@@ -21,6 +21,8 @@ import {
   TCategoryInput,
   ITag,
   TTagInput,
+  IPromocode,
+  TPromocodeInput,
 } from "@/app/utils/types";
 
 const rawBaseQuery = fetchBaseQuery({
@@ -79,7 +81,7 @@ export type TOtpPurpose = "register" | "reset" | "change";
 export const api = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithAuth,
-  tagTypes: ["Auth", "Products", "Banners", "Blog", "Categories", "Tags"],
+  tagTypes: ["Auth", "Products", "Banners", "Blog", "Categories", "Tags", "Promocodes"],
   endpoints: (builder) => ({
     register: builder.mutation<
       { message: string; email: string },
@@ -615,6 +617,60 @@ export const api = createApi({
       }),
       invalidatesTags: [{ type: "Tags", id: "LIST" }],
     }),
+    getAdminPromocodes: builder.query<{ data: IPromocode[] }, void>({
+      query: () => ({
+        url: "/api/promocodes/admin",
+        method: "GET",
+      }),
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.data.map(({ _id }) => ({
+                type: "Promocodes" as const,
+                id: _id,
+              })),
+              { type: "Promocodes", id: "LIST" },
+            ]
+          : [{ type: "Promocodes", id: "LIST" }],
+    }),
+    getPromocodeById: builder.query<{ data: IPromocode }, string>({
+      query: (id) => ({
+        url: `/api/promocodes/admin/${id}`,
+        method: "GET",
+      }),
+      providesTags: (_result, _error, id) => [{ type: "Promocodes", id }],
+    }),
+    createPromocode: builder.mutation<{ data: IPromocode }, TPromocodeInput>({
+      query: (body) => ({
+        url: "/api/promocodes/admin",
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json" },
+      }),
+      invalidatesTags: [{ type: "Promocodes", id: "LIST" }],
+    }),
+    updatePromocode: builder.mutation<
+      { data: IPromocode },
+      { id: string; body: Partial<TPromocodeInput> }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/promocodes/admin/${id}`,
+        method: "PATCH",
+        body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json" },
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: "Promocodes", id },
+        { type: "Promocodes", id: "LIST" },
+      ],
+    }),
+    deletePromocode: builder.mutation<{ data: IPromocode }, string>({
+      query: (id) => ({
+        url: `/api/promocodes/admin/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: [{ type: "Promocodes", id: "LIST" }],
+    }),
   }),
 });
 
@@ -664,4 +720,9 @@ export const {
   useCreateTagMutation,
   useUpdateTagMutation,
   useDeleteTagMutation,
+  useGetAdminPromocodesQuery,
+  useGetPromocodeByIdQuery,
+  useCreatePromocodeMutation,
+  useUpdatePromocodeMutation,
+  useDeletePromocodeMutation,
 } = api;
