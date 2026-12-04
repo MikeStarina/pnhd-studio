@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useGetMeQuery } from "@/api/api";
 import { useAppDispatch, useAppSelector } from "@/redux/redux-hooks";
 import { actions as authActions } from "@/redux/auth-slice/auth.slice";
-import styles from "@/components/shared-components/admin-ui/admin-ui.module.css";
 
 type AuthGuardProps = {
   children: React.ReactNode;
@@ -18,9 +17,9 @@ const isUnauthorizedError = (error: unknown) =>
   (error as { status?: unknown }).status === 401;
 
 /**
- * Blocks protected client pages until the session is resolved.
- * Redirects unauthenticated users to the login page.
- * With requireAdmin, non-admins are sent to the account page.
+ * Renders the cabinet at once: sections show their own placeholders while data loads,
+ * and the API refuses data without a session or rights. Once /me answers,
+ * unauthenticated users go to the login page and, with requireAdmin, non-admins to the account page.
  */
 const AuthGuard: React.FC<AuthGuardProps> = ({
   children,
@@ -48,11 +47,7 @@ const AuthGuard: React.FC<AuthGuardProps> = ({
     }
   }, [isLoading, user, sessionExpired, requireAdmin, router, dispatch]);
 
-  // Пока проверяем вход, держим высоту экрана, чтобы подвал не поднимался к шапке.
-  if ((isLoading && !user && !sessionExpired) || !user || sessionExpired) {
-    return <div className={styles.shellPending} aria-busy="true" />;
-  }
-  if (requireAdmin && user.role !== "admin") return null;
+  if (requireAdmin && user && !sessionExpired && user.role !== "admin") return null;
 
   return <>{children}</>;
 };

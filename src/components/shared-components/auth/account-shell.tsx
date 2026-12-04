@@ -20,7 +20,11 @@ const AccountShell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   const pathname = usePathname() ?? "";
   const reduxUser = useAppSelector((store) => store.auth.user);
   const { data } = useGetMeQuery();
-  const isAdmin = (reduxUser ?? data?.user)?.role === "admin";
+  const user = reduxUser ?? data?.user;
+  // Until /me answers, an admin address means an admin: the menu does not jump when the role arrives.
+  const isAdmin = user
+    ? user.role === "admin"
+    : ADMIN_SECTIONS.some((section) => pathname.startsWith(section.href));
   const profileActive = pathname === "/profile" || pathname === "/profile/";
   const navRef = useRef<HTMLElement>(null);
 
