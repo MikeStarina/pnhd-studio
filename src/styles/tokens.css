@@ -94,6 +94,8 @@
   /* Кабинет и админка: ширина бокового меню на компьютере, ширина колонки формы и экрана входа */
   --admin-nav-width: 232px;
   --admin-form-width: 880px;
+  /* Заголовок раздела формы админки: заметно меньше имени записи (--display-m) и на телефоне */
+  --admin-section-title: var(--display-s-compact);
   --auth-card-width: 440px;
   /* Превью загруженной картинки в админке: широкое (баннер, обложка) и узкое (баннер для телефона) */
   --admin-preview-width: 720px;
@@ -381,6 +383,7 @@
     --tile-row-gap: 24px;
     --tile-title: 17px;
     --tile-title-l: 20px;
+    --admin-section-title: 22px;
     --tile-bar: 80px;
     --tile-chip-inset: 8px;
     --card-inset: 8px;

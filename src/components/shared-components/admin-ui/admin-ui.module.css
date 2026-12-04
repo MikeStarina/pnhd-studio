@@ -442,7 +442,7 @@
 .stateTitle {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--display-s-compact);
+  font-size: var(--admin-section-title);
   font-weight: var(--weight-black);
   line-height: var(--display-leading);
   text-transform: uppercase;
@@ -529,7 +529,7 @@
   margin: 0;
   padding: 0;
   font-family: var(--font-display);
-  font-size: var(--display-s-compact);
+  font-size: var(--admin-section-title);
   font-weight: var(--weight-black);
   line-height: var(--display-leading);
   text-transform: uppercase;
