@@ -6,20 +6,31 @@ import {
   useGetAdminBlogsQuery,
 } from "@/api/api";
 import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
-import styles from "@/app/profile/profile.module.css";
+import {
+  AdminBadge,
+  AdminButton,
+  AdminCell,
+  AdminEmpty,
+  AdminError,
+  AdminHead,
+  AdminLoading,
+  AdminNotice,
+  AdminTable,
+  AdminThumb,
+} from "@/components/shared-components/admin-ui/admin-ui";
 import { IBlogPost } from "@/app/utils/types";
 import { resolveMediaUrl } from "@/app/utils/product-photos";
 import { revalidateBlogData } from "@/app/utils/server-actions";
 
 const AdminBlogList: React.FC = () => {
-  const { data, isLoading, error } = useGetAdminBlogsQuery();
+  const { data, isLoading, error, refetch } = useGetAdminBlogsQuery();
   const [deleteBlog, { isLoading: isDeleting, error: deleteError }] =
     useDeleteBlogMutation();
 
   const posts = data?.data ?? [];
 
   const deleteHandler = async (post: IBlogPost) => {
-    if (!window.confirm(`Удалить пост «${post.title}»?`)) return;
+    if (!window.confirm(`Удалить пост «${post.title}»? Это нельзя отменить.`)) return;
     try {
       await deleteBlog(post._id).unwrap();
       await revalidateBlogData(post.slug);
@@ -28,97 +39,67 @@ const AdminBlogList: React.FC = () => {
     }
   };
 
-  if (isLoading) {
-    return <p className={styles.admin_status}>Загружаем посты...</p>;
-  }
-
-  if (error) {
-    return <p className={styles.admin_error}>{getErrorMessage(error)}</p>;
-  }
+  const create = <AdminButton href="/profile/blog/new">Создать пост</AdminButton>;
 
   return (
-    <div>
-      <div className={styles.admin_header}>
-        <h1 className={styles.admin_title}>Блог</h1>
-        <Link href="/profile/blog/new" className={styles.admin_button}>
-          Создать
-        </Link>
-      </div>
+    <>
+      <AdminHead
+        title="Блог"
+        count={isLoading || error ? undefined : posts.length}
+        lead="Статьи на&nbsp;сайте. Выключенный пост читателям не&nbsp;виден."
+        actions={posts.length > 0 ? create : undefined}
+      />
 
-      {deleteError && (
-        <p className={styles.admin_error}>{getErrorMessage(deleteError)}</p>
-      )}
+      {deleteError && <AdminNotice tone="error">{getErrorMessage(deleteError)}</AdminNotice>}
 
-      {posts.length === 0 ? (
-        <p className={styles.admin_status}>Постов пока нет.</p>
+      {isLoading ? (
+        <AdminLoading label="Загружаем посты" />
+      ) : error ? (
+        <AdminError error={error} onRetry={refetch} />
+      ) : posts.length === 0 ? (
+        <AdminEmpty
+          title="Постов пока нет"
+          text="Создай первый: обложка, название и&nbsp;текст."
+          action={create}
+        />
       ) : (
-        <table className={styles.admin_table}>
-          <thead>
-            <tr>
-              <th>Обложка</th>
-              <th>Название</th>
-              <th>Slug</th>
-              <th>Дата</th>
-              <th>Статус</th>
-              <th />
+        <AdminTable columns={["Обложка", "Название", "Адрес", "Дата", "Статус", ""]}>
+          {posts.map((post) => (
+            <tr key={post._id}>
+              <AdminCell kind="thumb">
+                <AdminThumb src={resolveMediaUrl(post.cover)} />
+              </AdminCell>
+              <AdminCell kind="main">
+                <Link href={`/profile/blog/${post._id}`}>{post.title}</Link>
+              </AdminCell>
+              <AdminCell label="Адрес" kind="muted">
+                {post.slug}
+              </AdminCell>
+              <AdminCell label="Дата" kind="muted">
+                {post.createdAt}
+              </AdminCell>
+              <AdminCell label="Статус">
+                <AdminBadge tone={post.isActive !== false ? "on" : "off"}>
+                  {post.isActive !== false ? "Включён" : "Выключен"}
+                </AdminBadge>
+              </AdminCell>
+              <AdminCell kind="actions">
+                <AdminButton variant="secondary" href={`/profile/blog/${post._id}`}>
+                  Изменить
+                </AdminButton>
+                <AdminButton
+                  variant="danger"
+                  disabled={isDeleting}
+                  onClick={() => deleteHandler(post)}
+                >
+                  Удалить
+                </AdminButton>
+              </AdminCell>
             </tr>
-          </thead>
-          <tbody>
-            {posts.map((post) => (
-              <tr key={post._id}>
-                <td>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    className={styles.admin_thumb}
-                    src={resolveMediaUrl(post.cover)}
-                    alt=""
-                  />
-                </td>
-                <td>
-                  <Link
-                    href={`/profile/blog/${post._id}`}
-                    className={styles.admin_rowLink}
-                  >
-                    {post.title}
-                  </Link>
-                </td>
-                <td>{post.slug}</td>
-                <td>{post.createdAt}</td>
-                <td>
-                  <span
-                    className={
-                      post.isActive !== false
-                        ? styles.admin_badgeOn
-                        : styles.admin_badgeOff
-                    }
-                  >
-                    {post.isActive !== false ? "Вкл" : "Выкл"}
-                  </span>
-                </td>
-                <td>
-                  <div className={styles.admin_actions}>
-                    <Link
-                      href={`/profile/blog/${post._id}`}
-                      className={styles.admin_buttonSecondary}
-                    >
-                      Изменить
-                    </Link>
-                    <button
-                      type="button"
-                      className={styles.admin_buttonDanger}
-                      disabled={isDeleting}
-                      onClick={() => deleteHandler(post)}
-                    >
-                      Удалить
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          ))}
+        </AdminTable>
       )}
-    </div>
+    </>
   );
 };
 

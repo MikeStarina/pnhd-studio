@@ -1,98 +1,61 @@
 "use client";
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAppSelector } from "@/redux/redux-hooks";
 import { useGetMeQuery } from "@/api/api";
-import styles from "@/app/profile/profile.module.css";
+import styles from "@/components/shared-components/admin-ui/admin-ui.module.css";
 
+const ADMIN_SECTIONS = [
+  { href: "/profile/products", label: "Товары" },
+  { href: "/profile/categories", label: "Категории" },
+  { href: "/profile/tags", label: "Теги" },
+  { href: "/profile/promocodes", label: "Промокоды" },
+  { href: "/profile/banners", label: "Баннеры" },
+  { href: "/profile/blog", label: "Блог" },
+];
+
+/** Кабинет: меню слева (на телефоне — лента таблеток сверху) и раздел справа. */
 const AccountShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
   const reduxUser = useAppSelector((store) => store.auth.user);
   const { data } = useGetMeQuery();
-  const user = reduxUser ?? data?.user ?? null;
-  const isAdmin = user?.role === "admin";
-
+  const isAdmin = (reduxUser ?? data?.user)?.role === "admin";
   const profileActive = pathname === "/profile" || pathname === "/profile/";
+  const navRef = useRef<HTMLElement>(null);
+
+  // On narrow screens the menu is a horizontal strip: keep the current section in view.
+  useEffect(() => {
+    navRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [pathname, isAdmin]);
 
   return (
-    <section className={styles.admin_shell}>
-      <aside className={styles.admin_nav}>
-        <p className={styles.admin_navTitle}>Кабинет</p>
+    <section className={styles.shell}>
+      <nav ref={navRef} className={styles.nav} aria-label="Кабинет">
+        <p className={styles.navTitle}>Кабинет</p>
         <Link
           href="/profile"
-          className={
-            profileActive ? styles.admin_navLinkActive : styles.admin_navLink
-          }
+          className={styles.navLink}
+          aria-current={profileActive ? "page" : undefined}
         >
           Профиль
         </Link>
-        {isAdmin && (
-          <>
+        {isAdmin && <span className={styles.navSplit} aria-hidden />}
+        {isAdmin &&
+          ADMIN_SECTIONS.map((section) => (
             <Link
-              href="/profile/products"
-              className={
-                pathname?.startsWith("/profile/products")
-                  ? styles.admin_navLinkActive
-                  : styles.admin_navLink
-              }
+              key={section.href}
+              href={section.href}
+              className={styles.navLink}
+              aria-current={pathname.startsWith(section.href) ? "page" : undefined}
             >
-              Товары
+              {section.label}
             </Link>
-            <Link
-              href="/profile/categories"
-              className={
-                pathname?.startsWith("/profile/categories")
-                  ? styles.admin_navLinkActive
-                  : styles.admin_navLink
-              }
-            >
-              Категории
-            </Link>
-            <Link
-              href="/profile/tags"
-              className={
-                pathname?.startsWith("/profile/tags")
-                  ? styles.admin_navLinkActive
-                  : styles.admin_navLink
-              }
-            >
-              Теги
-            </Link>
-            <Link
-              href="/profile/promocodes"
-              className={
-                pathname?.startsWith("/profile/promocodes")
-                  ? styles.admin_navLinkActive
-                  : styles.admin_navLink
-              }
-            >
-              Промокоды
-            </Link>
-            <Link
-              href="/profile/banners"
-              className={
-                pathname?.startsWith("/profile/banners")
-                  ? styles.admin_navLinkActive
-                  : styles.admin_navLink
-              }
-            >
-              Баннеры
-            </Link>
-            <Link
-              href="/profile/blog"
-              className={
-                pathname?.startsWith("/profile/blog")
-                  ? styles.admin_navLinkActive
-                  : styles.admin_navLink
-              }
-            >
-              Блог
-            </Link>
-          </>
-        )}
-      </aside>
-      <div className={styles.admin_content}>{children}</div>
+          ))}
+      </nav>
+      <div className={styles.content}>{children}</div>
     </section>
   );
 };

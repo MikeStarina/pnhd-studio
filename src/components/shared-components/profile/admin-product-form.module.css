@@ -1,0 +1,84 @@
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Подпись и поле выравниваются по низу, чтобы «Убрать» стояла на одной линии с вводом */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 12rem) auto;
+  align-items: end;
+  gap: 16px;
+}
+
+.photoGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photoCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card-s);
+  background: var(--color-page);
+}
+
+.photoImg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  object-fit: cover;
+}
+
+.photoBadge {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-lime);
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+}
+
+.photoActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.listThumb {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  object-fit: cover;
+}
+
+@media (max-width: 599px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .row > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .listThumb {
+    width: 64px;
+    height: 64px;
+  }
+}

@@ -1,10 +1,6 @@
 "use client";
-import React, { ChangeEvent, FormEvent, useEffect, useState } from "react";
-import Link from "next/link";
+import React, { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import TextField from "@mui/material/TextField";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import Checkbox from "@mui/material/Checkbox";
 import {
   useCreateBlogMutation,
   useUpdateBlogMutation,
@@ -12,12 +8,23 @@ import {
 } from "@/api/api";
 import { IBlogPost, TBlogPostInput } from "@/app/utils/types";
 import { resolveMediaUrl } from "@/app/utils/product-photos";
-import {
-  getErrorMessage,
-  textFieldSx,
-} from "@/components/shared-components/auth/auth-utils";
+import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
 import { revalidateBlogData } from "@/app/utils/server-actions";
-import styles from "@/app/profile/profile.module.css";
+import {
+  AdminPreview,
+  AdminButton,
+  AdminForm,
+  AdminFormActions,
+  AdminGrid,
+  AdminHead,
+  AdminNotice,
+  AdminSection,
+} from "@/components/shared-components/admin-ui/admin-ui";
+import {
+  CheckField,
+  FileField,
+  TextField,
+} from "@/components/shared-components/admin-ui/fields";
 import AdminBlogEditor from "./admin-blog-editor";
 
 type FormState = {
@@ -93,11 +100,11 @@ const AdminBlogForm: React.FC<AdminBlogFormProps> = ({ mode, post }) => {
 
   const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    setSuccessMessage("");
   };
 
-  const onCoverChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
+  const onFiles = async (files: File[]) => {
+    const file = files[0];
     if (!file) return;
 
     setFormError("");
@@ -107,7 +114,7 @@ const AdminBlogForm: React.FC<AdminBlogFormProps> = ({ mode, post }) => {
       const res = await uploadBlogCover(data).unwrap();
       const url = res.data?.url;
       if (url) setField("cover", url);
-      else setFormError("Сервер не вернул URL обложки");
+      else setFormError("Сервер не\u00A0вернул адрес обложки");
     } catch {
       /* error from mutation */
     }
@@ -119,20 +126,20 @@ const AdminBlogForm: React.FC<AdminBlogFormProps> = ({ mode, post }) => {
     setFormError("");
 
     if (!form.title.trim()) {
-      setFormError("Укажите название");
+      setFormError("Укажи название");
       return;
     }
     if (!form.slug.trim()) {
-      setFormError("Укажите slug");
+      setFormError("Укажи адрес статьи");
       return;
     }
     if (!form.cover.trim()) {
-      setFormError("Загрузите обложку");
+      setFormError("Загрузи обложку");
       return;
     }
     const plain = form.html.replace(/<[^>]*>/g, "").trim();
     if (!plain) {
-      setFormError("Добавьте текст поста");
+      setFormError("Добавь текст поста");
       return;
     }
 
@@ -155,132 +162,95 @@ const AdminBlogForm: React.FC<AdminBlogFormProps> = ({ mode, post }) => {
 
   const mutationError = createError || updateError || uploadError;
   const isSaving = isCreating || isUpdating;
+  const isBusy = isSaving || isUploading;
 
   return (
-    <div>
-      <div className={styles.admin_header}>
-        <h1 className={styles.admin_title}>
-          {mode === "create" ? "Новый пост" : "Редактирование поста"}
-        </h1>
-        <Link href="/profile/blog" className={styles.admin_buttonSecondary}>
-          К списку
-        </Link>
-      </div>
+    <>
+      <AdminHead
+        back={{ href: "/profile/blog", label: "Блог" }}
+        title={mode === "create" ? "Новый пост" : post?.title || "Пост"}
+      />
 
-      <form className={styles.admin_form} onSubmit={submitHandler}>
-        <div className={styles.admin_formSection}>
-          <p className={styles.admin_formSectionTitle}>Обложка</p>
-          <input
-            type="file"
+      <AdminForm onSubmit={submitHandler} busy={isSaving}>
+        <AdminSection title="Обложка">
+          <FileField
+            title={isUploading ? "Загружаем…" : "Выбрать обложку"}
+            hint="JPG, PNG или&nbsp;WebP"
             accept="image/jpeg,image/png,image/webp"
-            className={styles.admin_fileInput}
-            disabled={isUploading || isSaving}
-            onChange={onCoverChange}
+            disabled={isBusy}
+            onFiles={onFiles}
           />
-          {isUploading && (
-            <p className={styles.admin_status}>Загружаем в хранилище...</p>
-          )}
-          {form.cover ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              className={styles.admin_bannerPreview}
-              src={resolveMediaUrl(form.cover)}
-              alt="Обложка"
+          <AdminPreview
+            src={form.cover ? resolveMediaUrl(form.cover) : undefined}
+            alt="Обложка"
+            empty="Обложка ещё не&nbsp;загружена"
+          />
+        </AdminSection>
+
+        <AdminSection title="О статье">
+          <AdminGrid>
+            <TextField
+              label="Название"
+              required
+              value={form.title}
+              onChange={(value) => setField("title", value)}
             />
-          ) : (
-            <p className={styles.admin_status}>Обложка ещё не загружена</p>
-          )}
-        </div>
-
-        <div className={styles.admin_formGrid}>
+            <TextField
+              label="Адрес статьи"
+              required
+              value={form.slug}
+              hint="Ссылка: /blog/адрес"
+              onChange={(value) => setField("slug", value)}
+            />
+          </AdminGrid>
           <TextField
-            label="Название"
-            value={form.title}
-            onChange={(e) => setField("title", e.target.value)}
-            fullWidth
-            required
-            sx={textFieldSx}
+            label="Подзаголовок"
+            value={form.subtitle}
+            onChange={(value) => setField("subtitle", value)}
           />
-          <TextField
-            label="Slug"
-            value={form.slug}
-            onChange={(e) => setField("slug", e.target.value)}
-            fullWidth
-            required
-            helperText="URL: /blog/slug"
-            sx={textFieldSx}
-          />
-        </div>
+          <AdminGrid>
+            <TextField
+              label="Автор"
+              value={form.author}
+              onChange={(value) => setField("author", value)}
+            />
+            <TextField
+              label="Хэштеги"
+              value={form.hashtags}
+              hint="Через запятую"
+              onChange={(value) => setField("hashtags", value)}
+            />
+          </AdminGrid>
+        </AdminSection>
 
-        <TextField
-          label="Подзаголовок"
-          value={form.subtitle}
-          onChange={(e) => setField("subtitle", e.target.value)}
-          fullWidth
-          sx={textFieldSx}
-        />
-
-        <div className={styles.admin_formGrid}>
-          <TextField
-            label="Автор"
-            value={form.author}
-            onChange={(e) => setField("author", e.target.value)}
-            fullWidth
-            sx={textFieldSx}
-          />
-          <TextField
-            label="Хэштеги"
-            value={form.hashtags}
-            onChange={(e) => setField("hashtags", e.target.value)}
-            fullWidth
-            helperText="Через запятую"
-            sx={textFieldSx}
-          />
-        </div>
-
-        <div className={styles.admin_formSection}>
-          <p className={styles.admin_formSectionTitle}>Текст</p>
+        <AdminSection title="Текст">
           <AdminBlogEditor
             value={form.html}
             onChange={(html) => setField("html", html)}
             disabled={isSaving}
           />
-        </div>
-
-        <div className={styles.admin_checks}>
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={form.isActive}
-                onChange={(e) => setField("isActive", e.target.checked)}
-              />
-            }
-            label="Активен"
+          <CheckField
+            label="Включён"
+            hint="Выключенный пост читателям не&nbsp;виден"
+            checked={form.isActive}
+            onChange={(checked) => setField("isActive", checked)}
           />
-        </div>
+        </AdminSection>
 
-        {formError && <p className={styles.admin_error}>{formError}</p>}
-        {mutationError && (
-          <p className={styles.admin_error}>{getErrorMessage(mutationError)}</p>
-        )}
-        {successMessage && (
-          <p className={styles.admin_status}>{successMessage}</p>
-        )}
+        {formError && <AdminNotice tone="error">{formError}</AdminNotice>}
+        {mutationError && <AdminNotice tone="error">{getErrorMessage(mutationError)}</AdminNotice>}
+        {successMessage && <AdminNotice tone="success">{successMessage}</AdminNotice>}
 
-        <div className={styles.admin_formActions}>
-          <button
-            type="submit"
-            className={styles.admin_button}
-            disabled={isSaving || isUploading}
-          >
-            {isSaving ? "Сохраняем..." : "Сохранить"}
-          </button>
-          <Link href="/profile/blog" className={styles.admin_buttonSecondary}>
-            Отмена
-          </Link>
-        </div>
-      </form>
-    </div>
+        <AdminFormActions>
+          <AdminButton type="submit" disabled={isBusy}>
+            {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
+          </AdminButton>
+          <AdminButton variant="secondary" href="/profile/blog">
+            К списку
+          </AdminButton>
+        </AdminFormActions>
+      </AdminForm>
+    </>
   );
 };
 

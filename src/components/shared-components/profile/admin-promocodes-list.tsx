@@ -7,7 +7,17 @@ import {
   useUpdatePromocodeMutation,
 } from "@/api/api";
 import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
-import styles from "@/app/profile/profile.module.css";
+import {
+  AdminBadge,
+  AdminButton,
+  AdminCell,
+  AdminEmpty,
+  AdminError,
+  AdminHead,
+  AdminLoading,
+  AdminNotice,
+  AdminTable,
+} from "@/components/shared-components/admin-ui/admin-ui";
 import { IPromocode } from "@/app/utils/types";
 import {
   formatDay,
@@ -16,10 +26,10 @@ import {
 } from "@/app/utils/promocode";
 
 const statusView = {
-  active: { label: "Действует", className: styles.admin_badgeOn },
-  off: { label: "Выключен", className: styles.admin_badgeOff },
-  expired: { label: "Истёк", className: styles.admin_badgeExpired },
-};
+  active: { label: "Действует", tone: "on" },
+  off: { label: "Выключен", tone: "off" },
+  expired: { label: "Истёк", tone: "error" },
+} as const;
 
 const AdminPromocodesList: React.FC = () => {
   const { data, isLoading, error, refetch } = useGetAdminPromocodesQuery();
@@ -30,6 +40,7 @@ const AdminPromocodesList: React.FC = () => {
 
   const items = data?.data ?? [];
   const isBusy = isUpdating || isDeleting;
+  const actionError = updateError || deleteError;
 
   const toggleHandler = async (item: IPromocode) => {
     try {
@@ -45,7 +56,7 @@ const AdminPromocodesList: React.FC = () => {
   const deleteHandler = async (item: IPromocode) => {
     if (
       !window.confirm(
-        `Удалить промокод «${item.name}»? Это нельзя отменить. Чтобы только остановить действие, выключите\u00a0его.`
+        `Удалить промокод «${item.name}»? Это нельзя отменить. Чтобы только остановить действие, выключи его.`
       )
     )
       return;
@@ -56,128 +67,82 @@ const AdminPromocodesList: React.FC = () => {
     }
   };
 
-  if (isLoading) {
-    return <p className={styles.admin_status}>Загружаем промокоды...</p>;
-  }
-
-  if (error) {
-    return (
-      <div>
-        <p className={styles.admin_error}>{getErrorMessage(error)}</p>
-        <button
-          type="button"
-          className={styles.admin_buttonSecondary}
-          onClick={refetch}
-        >
-          Повторить
-        </button>
-      </div>
-    );
-  }
-
-  const actionError = updateError || deleteError;
+  const create = <AdminButton href="/profile/promocodes/new">Создать промокод</AdminButton>;
 
   return (
-    <div>
-      <div className={styles.admin_header}>
-        <h1 className={styles.admin_title}>Промокоды</h1>
-        <Link href="/profile/promocodes/new" className={styles.admin_button}>
-          Создать
-        </Link>
-      </div>
+    <>
+      <AdminHead
+        title="Промокоды"
+        count={isLoading || error ? undefined : items.length}
+        lead="Скидка в&nbsp;корзине по&nbsp;коду. Выключенный или истёкший код покупатель ввести не&nbsp;сможет."
+        actions={items.length > 0 ? create : undefined}
+      />
 
-      {actionError && (
-        <p className={styles.admin_error}>{getErrorMessage(actionError)}</p>
-      )}
+      {actionError && <AdminNotice tone="error">{getErrorMessage(actionError)}</AdminNotice>}
 
-      {items.length === 0 ? (
-        <div>
-          <p className={styles.admin_status}>Промокодов пока нет</p>
-          <Link href="/profile/promocodes/new" className={styles.admin_button}>
-            Создать промокод
-          </Link>
-        </div>
+      {isLoading ? (
+        <AdminLoading label="Загружаем промокоды" />
+      ) : error ? (
+        <AdminError error={error} onRetry={refetch} />
+      ) : items.length === 0 ? (
+        <AdminEmpty
+          title="Промокодов пока нет"
+          text="Создай первый: код, размер скидки и&nbsp;срок действия."
+          action={create}
+        />
       ) : (
-        <table className={styles.admin_table}>
-          <thead>
-            <tr>
-              <th>Код</th>
-              <th>Что даёт</th>
-              <th>Срок</th>
-              <th>Статус</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => {
-              const statusKey = getPromocodeStatus(item);
-              const status = statusView[statusKey];
-              return (
-                <tr key={item._id}>
-                  <td>
-                    <Link
-                      href={`/profile/promocodes/${item._id}`}
-                      className={styles.admin_rowLink}
+        <AdminTable columns={["Код", "Что даёт", "Срок", "Статус", ""]}>
+          {items.map((item) => {
+            const statusKey = getPromocodeStatus(item);
+            const status = statusView[statusKey];
+            return (
+              <tr key={item._id}>
+                <AdminCell kind="main">
+                  <Link href={`/profile/promocodes/${item._id}`}>{item.name}</Link>
+                </AdminCell>
+                <AdminCell label="Что даёт">
+                  {item.mechanic === "freeShipping"
+                    ? "Бесплатная доставка"
+                    : `−${ratioToPercent(item.discount_ratio)} %`}
+                </AdminCell>
+                <AdminCell label="Срок" kind="muted">
+                  {item.expiresAt ? `до ${formatDay(item.expiresAt)}` : "бессрочно"}
+                </AdminCell>
+                <AdminCell label="Статус">
+                  <AdminBadge tone={status.tone}>{status.label}</AdminBadge>
+                </AdminCell>
+                <AdminCell kind="actions">
+                  {statusKey === "expired" ? (
+                    // Switching an expired code on or off changes nothing for customers: the date has to move.
+                    <AdminButton variant="secondary" href={`/profile/promocodes/${item._id}`}>
+                      Продлить
+                    </AdminButton>
+                  ) : (
+                    <AdminButton
+                      variant="secondary"
+                      disabled={isBusy}
+                      onClick={() => toggleHandler(item)}
                     >
-                      {item.name}
-                    </Link>
-                  </td>
-                  <td>
-                    {item.mechanic === "freeShipping"
-                      ? "Бесплатная доставка"
-                      : `−${ratioToPercent(item.discount_ratio)}%`}
-                  </td>
-                  <td>
-                    {item.expiresAt
-                      ? `до ${formatDay(item.expiresAt)}`
-                      : "бессрочно"}
-                  </td>
-                  <td>
-                    <span className={status.className}>{status.label}</span>
-                  </td>
-                  <td>
-                    <div className={styles.admin_actions}>
-                      {statusKey === "expired" ? (
-                        // Switching an expired code on or off changes nothing for customers: the date has to move.
-                        <Link
-                          href={`/profile/promocodes/${item._id}`}
-                          className={styles.admin_buttonSecondary}
-                        >
-                          Продлить
-                        </Link>
-                      ) : (
-                        <button
-                          type="button"
-                          className={styles.admin_buttonSecondary}
-                          disabled={isBusy}
-                          onClick={() => toggleHandler(item)}
-                        >
-                          {item.isActive ? "Выключить" : "Включить"}
-                        </button>
-                      )}
-                      <Link
-                        href={`/profile/promocodes/${item._id}`}
-                        className={styles.admin_buttonSecondary}
-                      >
-                        Изменить
-                      </Link>
-                      <button
-                        type="button"
-                        className={styles.admin_buttonDanger}
-                        disabled={isBusy}
-                        onClick={() => deleteHandler(item)}
-                      >
-                        Удалить
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                      {item.isActive ? "Выключить" : "Включить"}
+                    </AdminButton>
+                  )}
+                  <AdminButton variant="secondary" href={`/profile/promocodes/${item._id}`}>
+                    Изменить
+                  </AdminButton>
+                  <AdminButton
+                    variant="danger"
+                    disabled={isBusy}
+                    onClick={() => deleteHandler(item)}
+                  >
+                    Удалить
+                  </AdminButton>
+                </AdminCell>
+              </tr>
+            );
+          })}
+        </AdminTable>
       )}
-    </div>
+    </>
   );
 };
 

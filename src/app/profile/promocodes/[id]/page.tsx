@@ -3,8 +3,13 @@ import React from "react";
 import { useParams } from "next/navigation";
 import AdminPromocodeForm from "@/components/shared-components/profile/admin-promocode-form";
 import { useGetPromocodeByIdQuery } from "@/api/api";
-import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
-import styles from "@/app/profile/profile.module.css";
+import {
+  AdminError,
+  AdminHead,
+  AdminLoading,
+} from "@/components/shared-components/admin-ui/admin-ui";
+
+const back = { href: "/profile/promocodes", label: "Промокоды" };
 
 const AdminPromocodeEditPage = () => {
   const params = useParams();
@@ -13,32 +18,18 @@ const AdminPromocodeEditPage = () => {
     skip: !id,
   });
 
-  if (!id) {
-    return <p className={styles.admin_error}>Некорректный id промокода</p>;
-  }
+  if (data?.data) return <AdminPromocodeForm mode="edit" promocode={data.data} />;
 
-  if (isLoading) {
-    return <p className={styles.admin_status}>Загружаем промокод...</p>;
-  }
-
-  if (error || !data?.data) {
-    return (
-      <div>
-        <p className={styles.admin_error}>
-          {getErrorMessage(error, "Промокод не найден")}
-        </p>
-        <button
-          type="button"
-          className={styles.admin_buttonSecondary}
-          onClick={refetch}
-        >
-          Повторить
-        </button>
-      </div>
-    );
-  }
-
-  return <AdminPromocodeForm mode="edit" promocode={data.data} />;
+  return (
+    <>
+      <AdminHead back={back} title="Промокод" />
+      {isLoading ? (
+        <AdminLoading label="Загружаем промокод" rows={4} />
+      ) : (
+        <AdminError error={error} fallback="Промокод не найден" onRetry={id ? refetch : undefined} />
+      )}
+    </>
+  );
 };
 
 export default AdminPromocodeEditPage;

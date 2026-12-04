@@ -3,33 +3,33 @@ import React from "react";
 import { useParams } from "next/navigation";
 import AdminBannerForm from "@/components/shared-components/profile/admin-banner-form";
 import { useGetBannerByIdQuery } from "@/api/api";
-import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
-import styles from "@/app/profile/profile.module.css";
+import {
+  AdminError,
+  AdminHead,
+  AdminLoading,
+} from "@/components/shared-components/admin-ui/admin-ui";
+
+const back = { href: "/profile/banners", label: "Баннеры" };
 
 const AdminBannerEditPage = () => {
   const params = useParams();
   const id = typeof params?.id === "string" ? params.id : "";
-  const { data, isLoading, error } = useGetBannerByIdQuery(id, {
+  const { data, isLoading, error, refetch } = useGetBannerByIdQuery(id, {
     skip: !id,
   });
 
-  if (!id) {
-    return <p className={styles.admin_error}>Некорректный id баннера</p>;
-  }
+  if (data?.data) return <AdminBannerForm mode="edit" banner={data.data} />;
 
-  if (isLoading) {
-    return <p className={styles.admin_status}>Загружаем баннер...</p>;
-  }
-
-  if (error || !data?.data) {
-    return (
-      <p className={styles.admin_error}>
-        {getErrorMessage(error, "Баннер не найден")}
-      </p>
-    );
-  }
-
-  return <AdminBannerForm mode="edit" banner={data.data} />;
+  return (
+    <>
+      <AdminHead back={back} title="Баннер" />
+      {isLoading ? (
+        <AdminLoading label="Загружаем баннер" rows={4} />
+      ) : (
+        <AdminError error={error} fallback="Баннер не найден" onRetry={id ? refetch : undefined} />
+      )}
+    </>
+  );
 };
 
 export default AdminBannerEditPage;

@@ -1,14 +1,20 @@
 "use client";
-import React, { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import React, { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import TextField from "@mui/material/TextField";
-import styles from "./auth.module.css";
-import { textFieldSx, getErrorMessage, getPostAuthPath } from "./auth-utils";
+import { getPostAuthPath } from "./auth-utils";
+import AuthFormFrame from "./auth-form-frame";
+import { AdminTextButton } from "@/components/shared-components/admin-ui/admin-ui";
+import { TextField } from "@/components/shared-components/admin-ui/fields";
 import { useAppDispatch, useAppSelector } from "@/redux/redux-hooks";
 import { actions as authActions } from "@/redux/auth-slice/auth.slice";
 import { useLoginMutation } from "@/api/api";
 
-const LoginForm: React.FC = () => {
+const notices = {
+  verified: "Почта подтверждена. Теперь войди с паролем.",
+  reset: "Пароль сменён. Войди с новым паролем.",
+};
+
+const LoginForm: React.FC<{ done?: string }> = ({ done }) => {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const user = useAppSelector((store) => store.auth.user);
@@ -32,57 +38,41 @@ const LoginForm: React.FC = () => {
   };
 
   return (
-    <form className={styles.auth_form} onSubmit={submitHandler}>
-      <p className={styles.auth_title}>Вход</p>
+    <AuthFormFrame
+      title="Вход"
+      lead="Личный кабинет Пинхэд Студии."
+      notice={done && done in notices ? notices[done as keyof typeof notices] : undefined}
+      onSubmit={submitHandler}
+      busy={isLoading}
+      submitLabel="Войти"
+      busyLabel="Входим…"
+      error={error}
+      footer={
+        <>
+          <AdminTextButton href="/auth/register">Регистрация</AdminTextButton>
+          <AdminTextButton href="/auth/forgot">Забыл пароль?</AdminTextButton>
+        </>
+      }
+    >
       <TextField
         type="email"
         label="Почта"
         required
-        fullWidth
-        size="small"
         autoComplete="email"
-        sx={textFieldSx}
+        inputMode="email"
+        placeholder="name@example.ru"
         value={email}
-        onChange={(e: ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
+        onChange={setEmail}
       />
       <TextField
         type="password"
         label="Пароль"
         required
-        fullWidth
-        size="small"
         autoComplete="current-password"
-        sx={textFieldSx}
         value={password}
-        onChange={(e: ChangeEvent<HTMLInputElement>) =>
-          setPassword(e.target.value)
-        }
+        onChange={setPassword}
       />
-      {error && <p className={styles.auth_errorText}>{getErrorMessage(error)}</p>}
-      <button
-        type="submit"
-        className={styles.auth_submitButton}
-        disabled={isLoading}
-      >
-        {isLoading ? "Входим..." : "Войти"}
-      </button>
-      <div className={styles.auth_linkRow}>
-        <button
-          type="button"
-          className={styles.auth_linkButton}
-          onClick={() => router.push("/auth/register")}
-        >
-          Регистрация
-        </button>
-        <button
-          type="button"
-          className={styles.auth_linkButton}
-          onClick={() => router.push("/auth/forgot")}
-        >
-          Забыли пароль?
-        </button>
-      </div>
-    </form>
+    </AuthFormFrame>
   );
 };
 

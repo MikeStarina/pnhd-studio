@@ -9,10 +9,20 @@ import {
 import { productPhotoSources } from "@/app/utils/product-photos";
 import { revalidateShopData } from "@/app/utils/server-actions";
 import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
-import styles from "@/app/profile/profile.module.css";
+import {
+  AdminButton,
+  AdminCell,
+  AdminEmpty,
+  AdminError,
+  AdminHead,
+  AdminLoading,
+  AdminNotice,
+  AdminTable,
+} from "@/components/shared-components/admin-ui/admin-ui";
 import { IProduct } from "@/app/utils/types";
 import { toCategoryArray } from "@/app/utils/product-categories";
 import { ImageComponent } from "@/components/pages-components/shop-page/product-photos/imageComponent";
+import styles from "./admin-product-form.module.css";
 
 const categoryLabels = (
   category: unknown,
@@ -23,7 +33,7 @@ const categoryLabels = (
     .join(", ");
 
 const AdminProductsList: React.FC = () => {
-  const { data, isLoading, error } = useGetProductsQuery();
+  const { data, isLoading, error, refetch } = useGetProductsQuery();
   const { data: categoriesData } = useGetCategoriesQuery();
   const [deleteProduct, { isLoading: isDeleting, error: deleteError }] =
     useDeleteProductMutation();
@@ -45,7 +55,7 @@ const AdminProductsList: React.FC = () => {
   );
 
   const deleteHandler = async (product: IProduct) => {
-    if (!window.confirm(`Удалить товар «${product.name}»?`)) return;
+    if (!window.confirm(`Удалить товар «${product.name}»? Это нельзя отменить.`)) return;
     try {
       await deleteProduct(product._id).unwrap();
       await revalidateShopData(product.slug);
@@ -54,112 +64,47 @@ const AdminProductsList: React.FC = () => {
     }
   };
 
-  if (isLoading) {
-    return <p className={styles.admin_status}>Загружаем товары...</p>;
-  }
-
-  if (error) {
-    return (
-      <p className={styles.admin_error}>{getErrorMessage(error)}</p>
-    );
-  }
+  const create = <AdminButton href="/profile/products/new">Создать товар</AdminButton>;
 
   return (
-    <div>
-      <div className={styles.admin_header}>
-        <h1 className={styles.admin_title}>Товары</h1>
-        <Link href="/profile/products/new" className={styles.admin_button}>
-          Создать
-        </Link>
-      </div>
+    <>
+      <AdminHead
+        title="Товары"
+        count={isLoading || error ? undefined : products.length}
+        lead="Каталог магазина. Порядок задаёт выдачу: меньше число&nbsp;— раньше на&nbsp;сайте."
+        actions={products.length > 0 ? create : undefined}
+      />
 
-      {deleteError && (
-        <p className={styles.admin_error}>{getErrorMessage(deleteError)}</p>
-      )}
+      {deleteError && <AdminNotice tone="error">{getErrorMessage(deleteError)}</AdminNotice>}
 
-      {products.length === 0 ? (
-        <p className={styles.admin_status}>Товаров пока нет.</p>
+      {isLoading ? (
+        <AdminLoading label="Загружаем товары" />
+      ) : error ? (
+        <AdminError error={error} onRetry={refetch} />
+      ) : products.length === 0 ? (
+        <AdminEmpty
+          title="Товаров пока нет"
+          text="Создай первый: название, цену, размеры и&nbsp;категорию."
+          action={create}
+        />
       ) : (
-        <table className={styles.admin_table}>
-          <thead>
-            <tr>
-              <th />
-              <th>Название</th>
-              <th>Порядок</th>
-              <th>Тип</th>
-              <th>Категория</th>
-              <th>Цвет</th>
-              <th>Артикул</th>
-              <th>Цена</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {products.map((product) => (
-              <ListItem
-                key={product._id}
-                product={product}
-                categoryMap={categoryMap}
-                isDeleting={isDeleting}
-                deleteHandler={deleteHandler}
-              />
-              // <tr key={product._id}>
-              //   <td>
-              //     {/* eslint-disable-next-line @next/next/no-img-element */}
-              //     <img
-              //       className={styles.admin_thumb}
-              //       src={imageSrc(product.image_url)}
-              //       alt=""
-              //       onError={(e) => {
-              //         const el = e.currentTarget;
-              //         if (!product.image_url) return;
-              //         if (!el.src.startsWith(apiBaseUrl)) {
-              //           el.src = `${apiBaseUrl}${product.image_url}`;
-              //         }
-              //       }}
-              //     />
-              //   </td>
-              //   <td>
-              //     <Link
-              //       href={`/profile/products/${product._id}`}
-              //       className={styles.admin_rowLink}
-              //     >
-              //       {product.name}
-              //     </Link>
-              //   </td>
-              //   <td>{product.type}</td>
-              //   <td>{product.category}</td>
-              //   <td>{product.color}</td>
-              //   <td>{product.price}</td>
-              //   <td>
-              //     <div className={styles.admin_actions}>
-              //       <Link
-              //         href={`/profile/products/${product._id}`}
-              //         className={styles.admin_buttonSecondary}
-              //       >
-              //         Изменить
-              //       </Link>
-              //       <button
-              //         type="button"
-              //         className={styles.admin_buttonDanger}
-              //         disabled={isDeleting}
-              //         onClick={() =>
-              //           deleteHandler(product._id, product.name)
-              //         }
-              //       >
-              //         Удалить
-              //       </button>
-              //     </div>
-              //   </td>
-              // </tr>
-            ))}
-          </tbody>
-        </table>
+        <AdminTable
+          columns={["", "Название", "Порядок", "Тип", "Категория", "Цвет", "Артикул", "Цена", ""]}
+        >
+          {products.map((product) => (
+            <ListItem
+              key={product._id}
+              product={product}
+              categoryMap={categoryMap}
+              isDeleting={isDeleting}
+              deleteHandler={deleteHandler}
+            />
+          ))}
+        </AdminTable>
       )}
-    </div>
+    </>
   );
 };
-
 
 interface IListItemProps {
   product: IProduct;
@@ -174,50 +119,34 @@ const ListItem: React.FC<IListItemProps> = ({
   isDeleting,
   deleteHandler,
 }) => {
-
   const photo = useMemo(() => productPhotoSources(product, 0), [product]);
+  const href = `/profile/products/${product._id}`;
   return (
-    <tr key={product._id}>
-      <td>
-        <ImageComponent
-          src={photo}
-          className={styles.admin_thumb}
-          width={100}
-          height={100}
-        />
-      </td>
-      <td>
-        <Link
-          href={`/profile/products/${product._id}`}
-          className={styles.admin_rowLink}
-        >
-          {product.name}
-        </Link>
-      </td>
-      <td>{product.order ?? 0}</td>
-      <td>{product.type}</td>
-      <td>{categoryLabels(product.category, categoryMap)}</td>
-      <td>{product.color}</td>
-      <td>{product.internal_id ?? ""}</td>
-      <td>{product.price}</td>
-      <td>
-        <div className={styles.admin_actions}>
-          <Link
-            href={`/profile/products/${product._id}`}
-            className={styles.admin_buttonSecondary}
-          >
-            Изменить
-          </Link>
-          <button
-            type="button"
-            className={styles.admin_buttonDanger}
-            disabled={isDeleting}
-            onClick={() => deleteHandler(product)}
-          >
-            Удалить
-          </button>
-        </div>
-      </td>
+    <tr>
+      <AdminCell kind="thumb">
+        <ImageComponent src={photo} className={styles.listThumb} width={100} height={100} />
+      </AdminCell>
+      <AdminCell kind="main">
+        <Link href={href}>{product.name}</Link>
+      </AdminCell>
+      <AdminCell label="Порядок" kind="muted">
+        {product.order ?? 0}
+      </AdminCell>
+      <AdminCell label="Тип">{product.type}</AdminCell>
+      <AdminCell label="Категория">{categoryLabels(product.category, categoryMap)}</AdminCell>
+      <AdminCell label="Цвет">{product.color}</AdminCell>
+      <AdminCell label="Артикул" kind="muted">
+        {product.internal_id ?? ""}
+      </AdminCell>
+      <AdminCell label="Цена">{product.price}&nbsp;₽</AdminCell>
+      <AdminCell kind="actions">
+        <AdminButton variant="secondary" href={href}>
+          Изменить
+        </AdminButton>
+        <AdminButton variant="danger" disabled={isDeleting} onClick={() => deleteHandler(product)}>
+          Удалить
+        </AdminButton>
+      </AdminCell>
     </tr>
   );
 };

@@ -1,21 +1,28 @@
 "use client";
-import React, { ChangeEvent, FormEvent, useEffect, useState } from "react";
-import Link from "next/link";
+import React, { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import TextField from "@mui/material/TextField";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import Checkbox from "@mui/material/Checkbox";
 import {
   useCreateBannerMutation,
   useUpdateBannerMutation,
   useUploadBannerImageMutation,
 } from "@/api/api";
 import { IBanner, TBannerInput } from "@/app/utils/types";
+import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
 import {
-  getErrorMessage,
-  textFieldSx,
-} from "@/components/shared-components/auth/auth-utils";
-import styles from "@/app/profile/profile.module.css";
+  AdminPreview,
+  AdminButton,
+  AdminForm,
+  AdminFormActions,
+  AdminGrid,
+  AdminHead,
+  AdminNotice,
+  AdminSection,
+} from "@/components/shared-components/admin-ui/admin-ui";
+import {
+  CheckField,
+  FileField,
+  TextField,
+} from "@/components/shared-components/admin-ui/fields";
 
 type FormState = {
   imageUrl: string;
@@ -78,14 +85,11 @@ const AdminBannerForm: React.FC<AdminBannerFormProps> = ({ mode, banner }) => {
 
   const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    setSuccessMessage("");
   };
 
-  const onFileChange = async (
-    e: ChangeEvent<HTMLInputElement>,
-    field: ImageField
-  ) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
+  const onFiles = async (files: File[], field: ImageField) => {
+    const file = files[0];
     if (!file) return;
 
     setFormError("");
@@ -96,7 +100,7 @@ const AdminBannerForm: React.FC<AdminBannerFormProps> = ({ mode, banner }) => {
       const res = await uploadBannerImage(data).unwrap();
       const url = res.data?.url;
       if (url) setField(field, url);
-      else setFormError("Сервер не вернул URL изображения");
+      else setFormError("Сервер не\u00A0вернул адрес изображения");
     } catch {
       /* error from mutation */
     } finally {
@@ -110,15 +114,15 @@ const AdminBannerForm: React.FC<AdminBannerFormProps> = ({ mode, banner }) => {
     setFormError("");
 
     if (!form.imageUrl.trim()) {
-      setFormError("Загрузите desktop-изображение");
+      setFormError("Загрузи изображение для\u00A0компьютера");
       return;
     }
     if (!form.mobileImageUrl.trim()) {
-      setFormError("Загрузите mobile-изображение");
+      setFormError("Загрузи изображение для\u00A0телефона");
       return;
     }
     if (!form.link.trim()) {
-      setFormError("Укажите ссылку");
+      setFormError("Укажи ссылку");
       return;
     }
     if (!Number.isFinite(Number(form.order))) {
@@ -143,116 +147,77 @@ const AdminBannerForm: React.FC<AdminBannerFormProps> = ({ mode, banner }) => {
 
   const mutationError = createError || updateError || uploadError;
   const isSaving = isCreating || isUpdating;
+  const isBusy = isSaving || isUploading;
 
-  const renderImageSection = (
+  const renderImage = (
     title: string,
     field: ImageField,
-    emptyLabel: string
+    emptyLabel: string,
+    mobile: boolean
   ) => (
-    <div className={styles.admin_formSection}>
-      <p className={styles.admin_formSectionTitle}>{title}</p>
-      <input
-        type="file"
+    <AdminSection title={title}>
+      <FileField
+        title={uploadingField === field ? "Загружаем…" : "Выбрать изображение"}
+        hint="JPG, PNG или&nbsp;WebP"
         accept="image/jpeg,image/png,image/webp"
-        className={styles.admin_fileInput}
-        disabled={isUploading || isSaving}
-        onChange={(e) => onFileChange(e, field)}
+        disabled={isBusy}
+        onFiles={(files) => onFiles(files, field)}
       />
-      {uploadingField === field && (
-        <p className={styles.admin_status}>Загружаем в хранилище...</p>
-      )}
-      {form[field] ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          className={styles.admin_bannerPreview}
-          src={form[field]}
-          alt={`Превью ${title}`}
-        />
-      ) : (
-        <p className={styles.admin_status}>{emptyLabel}</p>
-      )}
-    </div>
+      <AdminPreview src={form[field]} alt={`Превью: ${title}`} empty={emptyLabel} narrow={mobile} />
+    </AdminSection>
   );
 
   return (
-    <div>
-      <div className={styles.admin_header}>
-        <h1 className={styles.admin_title}>
-          {mode === "create" ? "Новый баннер" : "Редактирование баннера"}
-        </h1>
-        <Link href="/profile/banners" className={styles.admin_buttonSecondary}>
-          К списку
-        </Link>
-      </div>
+    <>
+      <AdminHead
+        back={{ href: "/profile/banners", label: "Баннеры" }}
+        title={mode === "create" ? "Новый баннер" : "Баннер"}
+      />
 
-      <form className={styles.admin_form} onSubmit={submitHandler}>
-        {renderImageSection(
-          "Desktop",
-          "imageUrl",
-          "Desktop-изображение ещё не загружено"
-        )}
-        {renderImageSection(
-          "Mobile",
-          "mobileImageUrl",
-          "Mobile-изображение ещё не загружено"
-        )}
+      <AdminForm onSubmit={submitHandler} busy={isSaving}>
+        {renderImage("Для компьютера", "imageUrl", "Изображение ещё не\u00A0загружено", false)}
+        {renderImage("Для телефона", "mobileImageUrl", "Изображение ещё не\u00A0загружено", true)}
 
-        <TextField
-          label="Ссылка"
-          value={form.link}
-          onChange={(e) => setField("link", e.target.value)}
-          fullWidth
-          required
-          placeholder="/shop или https://..."
-          sx={textFieldSx}
-        />
-
-        <div className={styles.admin_formGrid}>
-          <TextField
-            label="Порядок"
-            type="number"
-            value={form.order}
-            onChange={(e) => setField("order", e.target.value)}
-            fullWidth
-            required
-            helperText="Меньше — раньше в карусели"
-            sx={textFieldSx}
-          />
-          <div className={styles.admin_checks}>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={form.isActive}
-                  onChange={(e) => setField("isActive", e.target.checked)}
-                />
-              }
-              label="Активен"
+        <AdminSection title="Ссылка и порядок">
+          <AdminGrid>
+            <TextField
+              label="Ссылка"
+              required
+              placeholder="/shop или https://…"
+              value={form.link}
+              onChange={(value) => setField("link", value)}
             />
-          </div>
-        </div>
+            <TextField
+              label="Порядок"
+              type="number"
+              required
+              value={form.order}
+              hint="Чем меньше, тем раньше в&nbsp;карусели"
+              onChange={(value) => setField("order", value)}
+            />
+          </AdminGrid>
+          <CheckField
+            label="Включён"
+            hint="Выключенный баннер на&nbsp;сайте не&nbsp;показывается"
+            checked={form.isActive}
+            onChange={(checked) => setField("isActive", checked)}
+          />
+        </AdminSection>
 
-        {formError && <p className={styles.admin_error}>{formError}</p>}
-        {mutationError && (
-          <p className={styles.admin_error}>{getErrorMessage(mutationError)}</p>
-        )}
-        {successMessage && (
-          <p className={styles.admin_status}>{successMessage}</p>
-        )}
+        {formError && <AdminNotice tone="error">{formError}</AdminNotice>}
+        {mutationError && <AdminNotice tone="error">{getErrorMessage(mutationError)}</AdminNotice>}
+        {successMessage && <AdminNotice tone="success">{successMessage}</AdminNotice>}
 
-        <div className={styles.admin_formActions}>
-          <button
-            type="submit"
-            className={styles.admin_button}
-            disabled={isSaving || isUploading}
-          >
-            {isSaving ? "Сохраняем..." : "Сохранить"}
-          </button>
-          <Link href="/profile/banners" className={styles.admin_buttonSecondary}>
-            Отмена
-          </Link>
-        </div>
-      </form>
-    </div>
+        <AdminFormActions>
+          <AdminButton type="submit" disabled={isBusy}>
+            {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
+          </AdminButton>
+          <AdminButton variant="secondary" href="/profile/banners">
+            К списку
+          </AdminButton>
+        </AdminFormActions>
+      </AdminForm>
+    </>
   );
 };
 

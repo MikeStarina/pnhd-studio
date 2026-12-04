@@ -1,9 +1,9 @@
 "use client";
-import React, { ChangeEvent, FormEvent, useState } from "react";
+import React, { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import TextField from "@mui/material/TextField";
-import styles from "./auth.module.css";
-import { textFieldSx, getErrorMessage } from "./auth-utils";
+import AuthFormFrame from "./auth-form-frame";
+import { AdminTextButton } from "@/components/shared-components/admin-ui/admin-ui";
+import { TextField } from "@/components/shared-components/admin-ui/fields";
 import { useAppDispatch } from "@/redux/redux-hooks";
 import { actions as authActions } from "@/redux/auth-slice/auth.slice";
 import { useForgotPasswordMutation } from "@/api/api";
@@ -27,40 +27,27 @@ const ForgotForm: React.FC = () => {
   };
 
   return (
-    <form className={styles.auth_form} onSubmit={submitHandler}>
-      <p className={styles.auth_title}>Восстановление пароля</p>
-      <p className={styles.auth_subtitle}>
-        Укажите почту — мы отправим код для сброса пароля.
-      </p>
+    <AuthFormFrame
+      title="Восстановление пароля"
+      lead="Укажи почту, на&nbsp;неё придёт код для&nbsp;нового пароля."
+      onSubmit={submitHandler}
+      busy={isLoading}
+      submitLabel="Отправить код"
+      busyLabel="Отправляем код…"
+      error={error}
+      footer={<AdminTextButton href="/auth/login">Назад ко&nbsp;входу</AdminTextButton>}
+    >
       <TextField
         type="email"
         label="Почта"
         required
-        fullWidth
-        size="small"
         autoComplete="email"
-        sx={textFieldSx}
+        inputMode="email"
+        placeholder="name@example.ru"
         value={email}
-        onChange={(e: ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
+        onChange={setEmail}
       />
-      {error && <p className={styles.auth_errorText}>{getErrorMessage(error)}</p>}
-      <button
-        type="submit"
-        className={styles.auth_submitButton}
-        disabled={isLoading}
-      >
-        {isLoading ? "Отправляем код..." : "Отправить код"}
-      </button>
-      <div className={styles.auth_linkRow}>
-        <button
-          type="button"
-          className={styles.auth_linkButton}
-          onClick={() => router.push("/auth/login")}
-        >
-          Назад ко входу
-        </button>
-      </div>
-    </form>
+    </AuthFormFrame>
   );
 };
 

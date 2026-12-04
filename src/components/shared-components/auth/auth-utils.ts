@@ -1,24 +1,15 @@
 import type { IAuthUser } from "@/api/api";
 
-export const textFieldSx = {
-  "& .MuiInputLabel-root": { fontFamily: "Neue_machina" },
-  "& .MuiInputLabel-root.Mui-focused": { color: "rgb(57,57,57)" },
-  "& .MuiOutlinedInput-root.Mui-focused": {
-    "& > fieldset": { borderColor: "rgb(57,57,57)" },
-  },
-};
-
 export const getPostAuthPath = (_user?: Pick<IAuthUser, "role">) =>
   "/profile";
 
-
 export const getErrorMessage = (
   error: unknown,
-  fallback = "Что-то пошло не так. Попробуйте снова."
+  fallback = "Что-то пошло не\u00a0так. Попробуй ещё раз."
 ): string => {
   if (error && typeof error === "object") {
     if ("status" in error && (error as { status?: unknown }).status === "FETCH_ERROR") {
-      return "Нет связи с сервером. Проверьте, что API запущен.";
+      return "Нет связи с\u00a0сервером. Проверь интернет и\u00a0попробуй ещё раз.";
     }
     if ("data" in error) {
       const data = (error as { data?: unknown }).data;

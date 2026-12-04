@@ -1,0 +1,91 @@
+.editor {
+  border: var(--border-control) solid var(--color-line);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--color-white);
+}
+
+.editor:focus-within {
+  border-color: var(--color-ink);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: var(--border-control) solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.button {
+  min-height: var(--control-height);
+  padding: 0 16px;
+  border: var(--border-control) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-s);
+  cursor: pointer;
+  transition: background var(--duration) var(--ease), border-color var(--duration) var(--ease), color var(--duration) var(--ease);
+}
+
+.button[data-active] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-white);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .button:hover:not(:disabled):not([data-active]) {
+    border-color: var(--color-ink);
+  }
+}
+
+.content {
+  min-height: 240px;
+  padding: 16px 20px;
+  font-size: var(--text-m);
+  line-height: 1.5;
+}
+
+.content :global(.tiptap) {
+  outline: none;
+  min-height: 220px;
+}
+
+.content :global(.tiptap h2) {
+  font-size: var(--text-l);
+  margin: 0.8em 0 0.4em;
+}
+
+.content :global(.tiptap h3) {
+  font-size: var(--text-m);
+  margin: 0.7em 0 0.35em;
+}
+
+.content :global(.tiptap p) {
+  margin: 0 0 0.75em;
+}
+
+.content :global(.tiptap ul),
+.content :global(.tiptap ol) {
+  margin: 0 0 0.75em;
+  padding-left: 1.4em;
+}
+
+.content :global(.tiptap a) {
+  color: var(--color-blue);
+  text-decoration: underline;
+}

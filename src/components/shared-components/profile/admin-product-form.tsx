@@ -1,12 +1,7 @@
 "use client";
-import React, { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import React, { FormEvent, useEffect, useState } from "react";
+import { Icon } from "@/features/constructor/ui/icons";
 import { useRouter } from "next/navigation";
-import TextField from "@mui/material/TextField";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import Checkbox from "@mui/material/Checkbox";
-import MenuItem from "@mui/material/MenuItem";
-import ListItemText from "@mui/material/ListItemText";
-import Link from "next/link";
 import {
   useCreateProductMutation,
   useDeleteProductPhotoMutation,
@@ -18,12 +13,26 @@ import {
 import { IProduct, TProductInput } from "@/app/utils/types";
 import { toCategoryArray } from "@/app/utils/product-categories";
 import { toTagArray } from "@/app/utils/product-tags";
-import {
-  getErrorMessage,
-  textFieldSx,
-} from "@/components/shared-components/auth/auth-utils";
+import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
 import { revalidateShopData } from "@/app/utils/server-actions";
-import styles from "@/app/profile/profile.module.css";
+import {
+  AdminButton,
+  AdminForm,
+  AdminFormActions,
+  AdminGrid,
+  AdminHead,
+  AdminNotice,
+  AdminSection,
+  AdminTextButton,
+} from "@/components/shared-components/admin-ui/admin-ui";
+import {
+  CheckField,
+  ChipsField,
+  FileField,
+  SelectField,
+  TextField,
+} from "@/components/shared-components/admin-ui/fields";
+import styles from "./admin-product-form.module.css";
 
 const PRODUCT_TYPES = [
   { label: "Футболка", value: "tshirt" },
@@ -221,6 +230,8 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
 
   const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    setSuccessMessage("");
+    setFormError("");
   };
 
   const uploadToCdn = async (file: File): Promise<string | null> => {
@@ -243,12 +254,12 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
     await revalidateShopData(product.slug);
   };
 
-  const addPhotosHandler = async (files: FileList) => {
+  const addPhotosHandler = async (files: File[]) => {
     setPhotoError("");
     setUploadField("photos");
     try {
       const uploaded: string[] = [];
-      for (const file of Array.from(files)) {
+      for (const file of files) {
         const url = await uploadToCdn(file);
         if (url) uploaded.push(url);
       }
@@ -312,16 +323,16 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
     setFormError("");
 
     if (!form.slug.trim()) {
-      setFormError("Slug обязателен");
+      setFormError("Slug\u00A0обязателен");
       return;
     }
     const namedSizes = form.sizes.filter((s) => s.name.trim());
     if (namedSizes.length < 1) {
-      setFormError("Добавьте хотя бы один размер");
+      setFormError("Добавь хотя бы один\u00A0размер");
       return;
     }
     if (form.category.length < 1) {
-      setFormError("Выберите хотя бы одну категорию");
+      setFormError("Выбери хотя бы одну\u00A0категорию");
       return;
     }
 
@@ -346,515 +357,295 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
   const isSaving = isCreating || isUpdating;
   const isPhotoBusy = isUploading || isDeletingPhoto || isUpdating;
 
+  const updateSize = (index: number, patch: Partial<FormState["sizes"][number]>) =>
+    setField(
+      "sizes",
+      form.sizes.map((size, i) => (i === index ? { ...size, ...patch } : size))
+    );
+
   return (
-    <form className={styles.admin_form} onSubmit={submitHandler}>
-      <div className={styles.admin_header}>
-        <h1 className={styles.admin_title}>
-          {mode === "create" ? "Новый товар" : "Редактирование товара"}
-        </h1>
-        <Link href="/profile/categories" className={styles.admin_buttonSecondary}>
-          Управление категориями
-        </Link>
-        <Link href="/profile/tags" className={styles.admin_buttonSecondary}>
-          Управление тегами
-        </Link>
-      </div>
-
-      {successMessage && (
-        <p className={styles.admin_status}>{successMessage}</p>
-      )}
-      {formError && <p className={styles.admin_error}>{formError}</p>}
-      {mutationError && (
-        <p className={styles.admin_error}>{getErrorMessage(mutationError)}</p>
-      )}
-
-      <div className={styles.admin_formGrid}>
-        <TextField
-          label="Название"
-          required
-          fullWidth
-          size="small"
-          sx={textFieldSx}
-          value={form.name}
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setField("name", e.target.value)
-          }
-        />
-        <TextField
-          label="Slug"
-          required
-          fullWidth
-          size="small"
-          sx={textFieldSx}
-          value={form.slug}
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setField("slug", e.target.value)
-          }
-          helperText="Уникальный идентификатор в URL"
-        />
-        <TextField
-          select
-          label="Тип"
-          required
-          fullWidth
-          size="small"
-          sx={textFieldSx}
-          value={form.type}
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setField("type", e.target.value)
-          }
-        >
-          {PRODUCT_TYPES.map((opt) => (
-            <MenuItem key={opt.value} value={opt.value}>
-              {opt.label}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          select
-          label="Категории"
-          required
-          fullWidth
-          size="small"
-          sx={textFieldSx}
-          value={form.category}
-          disabled={isCategoriesLoading}
-          helperText={
-            categories.length === 0 && !isCategoriesLoading
-              ? "Категорий пока нет — создайте их в разделе «Категории»"
-              : undefined
-          }
-          SelectProps={{
-            multiple: true,
-            renderValue: (selected) =>
-              (selected as string[])
-                .map(
-                  (value) =>
-                    categories.find((opt) => opt._id === value)?.label ??
-                    value
-                )
-                .join(", "),
-          }}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => {
-            setField("category", e.target.value as unknown as string[]);
-          }}
-        >
-          {categories.map((opt) => (
-            <MenuItem key={opt._id} value={opt._id}>
-              <Checkbox checked={form.category.includes(opt._id)} />
-              <ListItemText primary={opt.label} />
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          select
-          label="Теги"
-          fullWidth
-          size="small"
-          sx={textFieldSx}
-          value={form.tags}
-          disabled={isTagsLoading}
-          helperText={
-            tags.length === 0 && !isTagsLoading
-              ? "Тегов пока нет — создайте их в разделе «Теги»"
-              : undefined
-          }
-          SelectProps={{
-            multiple: true,
-            renderValue: (selected) =>
-              (selected as string[])
-                .map(
-                  (value) =>
-                    tags.find((opt) => opt._id === value)?.label ?? value
-                )
-                .join(", "),
-          }}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => {
-            setField("tags", e.target.value as unknown as string[]);
-          }}
-        >
-          {tags.map((opt) => (
-            <MenuItem key={opt._id} value={opt._id}>
-              <Checkbox checked={form.tags.includes(opt._id)} />
-              <ListItemText primary={opt.label} />
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          label="Цвет"
-          required
-          fullWidth
-          size="small"
-          sx={textFieldSx}
-          value={form.color}
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setField("color", e.target.value)
-          }
-        />
-        <TextField
-          label="Цена"
-          required
-          type="number"
-          fullWidth
-          size="small"
-          sx={textFieldSx}
-          value={form.price}
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setField("price", e.target.value)
-          }
-        />
-        <TextField
-          label="Порядок"
-          type="number"
-          fullWidth
-          size="small"
-          sx={textFieldSx}
-          value={form.order}
-          helperText="Меньше — раньше в выдаче магазина"
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setField("order", e.target.value)
-          }
-        />
-        <TextField
-          label="Код 1С"
-          fullWidth
-          size="small"
-          sx={textFieldSx}
-          value={form.oneCCode}
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setField("oneCCode", e.target.value)
-          }
-        />
-        <TextField
-          label="Внутренний артикул"
-          fullWidth
-          size="small"
-          sx={textFieldSx}
-          value={form.internal_id}
-          helperText="Общий ключ для группировки товаров, например по цвету"
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setField("internal_id", e.target.value)
-          }
-        />
-        <TextField
-          label="Склад (stock)"
-          fullWidth
-          size="small"
-          sx={textFieldSx}
-          value={form.stock}
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setField("stock", e.target.value)
-          }
-        />
-        {/* <TextField
-          label="Friends"
-          fullWidth
-          size="small"
-          sx={textFieldSx}
-          value={form.friends}
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setField("friends", e.target.value)
-          }
-        /> */}
-      </div>
-
-      <TextField
-        label="Описание"
-        required
-        fullWidth
-        multiline
-        minRows={3}
-        size="small"
-        sx={textFieldSx}
-        value={form.description}
-        onChange={(e: ChangeEvent<HTMLInputElement>) =>
-          setField("description", e.target.value)
+    <>
+      <AdminHead
+        back={{ href: "/profile/products", label: "Товары" }}
+        title={mode === "create" ? "Новый товар" : product?.name || "Товар"}
+        actions={
+          <>
+            <AdminButton variant="secondary" href="/profile/categories">
+              Категории
+            </AdminButton>
+            <AdminButton variant="secondary" href="/profile/tags">
+              Теги
+            </AdminButton>
+          </>
         }
       />
 
-      <div className={styles.admin_checks}>
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={form.isForPrinting}
-              onChange={(e) => setField("isForPrinting", e.target.checked)}
-            />
-          }
-          label="Для печати"
-        />
-      </div>
-
-      <div className={styles.admin_formSection}>
-        <p className={styles.admin_formSectionTitle}>Габариты доставки</p>
-        <div className={styles.admin_formGrid}>
-          {(
-            [
-              ["weight", "Вес"],
-              ["width", "Ширина"],
-              ["length", "Длина"],
-              ["depth", "Глубина"],
-            ] as const
-          ).map(([key, label]) => (
+      <AdminForm onSubmit={submitHandler} busy={isSaving}>
+        <AdminSection title="Основное">
+          <AdminGrid>
             <TextField
-              key={key}
-              label={label}
-              type="number"
-              fullWidth
-              size="small"
-              sx={textFieldSx}
-              value={form.shippingParams[key]}
-              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                setField("shippingParams", {
-                  ...form.shippingParams,
-                  [key]: e.target.value,
-                })
-              }
+              label="Название"
+              required
+              value={form.name}
+              onChange={(value) => setField("name", value)}
             />
-          ))}
-        </div>
-      </div>
+            <TextField
+              label="Slug"
+              required
+              spellCheck={false}
+              value={form.slug}
+              hint="Уникальный идентификатор в&nbsp;адресе страницы"
+              onChange={(value) => setField("slug", value)}
+            />
+            <SelectField
+              label="Тип"
+              required
+              value={form.type}
+              options={PRODUCT_TYPES}
+              onChange={(value) => setField("type", value)}
+            />
+            <TextField
+              label="Цвет"
+              required
+              value={form.color}
+              onChange={(value) => setField("color", value)}
+            />
+          </AdminGrid>
+          <TextField
+            label="Описание"
+            required
+            multiline
+            value={form.description}
+            onChange={(value) => setField("description", value)}
+          />
+          <AdminGrid>
+            <TextField
+              label="Код 1С"
+              value={form.oneCCode}
+              onChange={(value) => setField("oneCCode", value)}
+            />
+            <TextField
+              label="Внутренний артикул"
+              value={form.internal_id}
+              hint="Общий ключ для&nbsp;группировки товаров, например по&nbsp;цвету"
+              onChange={(value) => setField("internal_id", value)}
+            />
+            <TextField
+              label="Склад"
+              value={form.stock}
+              onChange={(value) => setField("stock", value)}
+            />
+          </AdminGrid>
+        </AdminSection>
 
-      <div className={styles.admin_formSection}>
-        <p className={styles.admin_formSectionTitle}>Фото товара</p>
-        {photoError && <p className={styles.admin_error}>{photoError}</p>}
+        <AdminSection title="Цена и&nbsp;порядок">
+          <AdminGrid>
+            <TextField
+              label="Цена"
+              type="number"
+              inputMode="decimal"
+              required
+              suffix="₽"
+              value={form.price}
+              onChange={(value) => setField("price", value)}
+            />
+            <TextField
+              label="Порядок"
+              type="number"
+              inputMode="numeric"
+              value={form.order}
+              hint="Меньше&nbsp;— раньше в&nbsp;выдаче магазина"
+              onChange={(value) => setField("order", value)}
+            />
+          </AdminGrid>
+        </AdminSection>
 
-        {mode === "create" ? (
-          <p className={styles.admin_hint}>
-            Сохраните товар, затем добавьте фото.
-          </p>
-        ) : (
-          <>
-            {form.photos.length === 0 && (
-              <p className={styles.admin_hint}>
-                Фото не загружены. Добавьте их — они попадут на CDN и станут
-                источником изображений в каталоге.
-              </p>
-            )}
+        <AdminSection title="Размеры и&nbsp;остатки">
+          <div className={styles.rows}>
+            {form.sizes.map((size, index) => (
+              <div key={`size-${index}`} className={styles.row}>
+                <TextField
+                  label="Размер"
+                  required={index === 0}
+                  value={size.name}
+                  onChange={(value) => updateSize(index, { name: value })}
+                />
+                <TextField
+                  label="Количество"
+                  type="number"
+                  inputMode="numeric"
+                  suffix="шт."
+                  value={size.qty}
+                  onChange={(value) => updateSize(index, { qty: value })}
+                />
+                <AdminButton
+                  variant="secondary"
+                  disabled={form.sizes.length <= 1}
+                  onClick={() =>
+                    setField(
+                      "sizes",
+                      form.sizes.filter((_, i) => i !== index)
+                    )
+                  }
+                >
+                  Убрать
+                </AdminButton>
+              </div>
+            ))}
+          </div>
+          <div>
+            <AdminButton
+              variant="secondary"
+              onClick={() => setField("sizes", [...form.sizes, { name: "", qty: "0" }])}
+            >
+              Добавить размер
+            </AdminButton>
+          </div>
+        </AdminSection>
 
-            <div className={styles.admin_photoGrid}>
-              {form.photos.map((photo, index) => (
-                <div key={photo} className={styles.admin_photoCard}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img className={styles.admin_photoImg} src={photo} alt="" />
-                  {index === 0 && (
-                    <p className={styles.admin_photoBadge}>Главное фото</p>
-                  )}
-                  <div className={styles.admin_photoActions}>
-                    <button
-                      type="button"
-                      className={styles.admin_buttonSecondary}
-                      disabled={index === 0 || isPhotoBusy}
-                      onClick={() => void movePhotoHandler(index, -1)}
-                      aria-label="Сдвинуть влево"
-                    >
-                      ←
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.admin_buttonSecondary}
-                      disabled={index === form.photos.length - 1 || isPhotoBusy}
-                      onClick={() => void movePhotoHandler(index, 1)}
-                      aria-label="Сдвинуть вправо"
-                    >
-                      →
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.admin_buttonDanger}
-                      disabled={isPhotoBusy}
-                      onClick={() => void removePhotoHandler(photo)}
-                      aria-label="Удалить фото"
-                    >
-                      ×
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <label>
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                hidden
-                disabled={isPhotoBusy}
-                onChange={(e) => {
-                  const files = e.target.files;
-                  if (!files?.length) return;
-                  void addPhotosHandler(files);
-                  e.target.value = "";
-                }}
-              />
-              <span className={styles.admin_buttonSecondary}>
-                {isUploading && uploadField === "photos"
-                  ? "Загружаем..."
-                  : "+ фото"}
-              </span>
-            </label>
-          </>
-        )}
-      </div>
-
-      <div className={styles.admin_formSection}>
-        {/* <p className={styles.admin_formSectionTitle}>
-          Изображения для конструктора
-        </p> */}
-        {/* {mode === "create" ? (
-          <p className={styles.admin_hint}>
-            Сохраните товар, затем загрузите виды для конструктора.
-          </p>
-        ) : (
-          EDITOR_VIEWS.map(([key, label]) => (
-            <div key={key} className={styles.admin_arrayRow}>
+        <AdminSection title="Габариты доставки">
+          <AdminGrid columns={3}>
+            {(
+              [
+                ["weight", "Вес"],
+                ["width", "Ширина"],
+                ["length", "Длина"],
+                ["depth", "Глубина"],
+              ] as const
+            ).map(([key, label]) => (
               <TextField
+                key={key}
                 label={label}
-                fullWidth
-                size="small"
-                sx={textFieldSx}
-                value={form[key]}
-                onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                  setField(key, e.target.value)
+                type="number"
+                inputMode="decimal"
+                value={form.shippingParams[key]}
+                onChange={(value) =>
+                  setField("shippingParams", { ...form.shippingParams, [key]: value })
                 }
               />
-              <label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  disabled={isPhotoBusy}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    void uploadEditorViewHandler(file, key);
-                    e.target.value = "";
-                  }}
-                />
-                <span className={styles.admin_buttonSecondary}>
-                  {isUploading && uploadField === key ? "..." : "Загрузить"}
-                </span>
-              </label>
-            </div>
-          ))
-        )} */}
-      </div>
+            ))}
+          </AdminGrid>
+        </AdminSection>
 
-      <div className={styles.admin_formSection}>
-        <p className={styles.admin_formSectionTitle}>Размеры и остатки</p>
-        {form.sizes.map((size, index) => (
-          <div key={`size-${index}`} className={styles.admin_arrayRow}>
-            <TextField
-              label="Размер"
-              required={index === 0}
-              fullWidth
-              size="small"
-              sx={textFieldSx}
-              value={size.name}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                const next = [...form.sizes];
-                next[index] = { ...next[index], name: e.target.value };
-                setField("sizes", next);
-              }}
-            />
-            <TextField
-              label="Кол-во"
-              type="number"
-              size="small"
-              sx={{ ...textFieldSx, width: 120 }}
-              value={size.qty}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                const next = [...form.sizes];
-                next[index] = { ...next[index], qty: e.target.value };
-                setField("sizes", next);
-              }}
-            />
-            <button
-              type="button"
-              className={styles.admin_buttonDanger}
-              disabled={form.sizes.length <= 1}
-              onClick={() => {
-                if (form.sizes.length <= 1) return;
-                setField(
-                  "sizes",
-                  form.sizes.filter((_, i) => i !== index)
-                );
-              }}
-            >
-              −
-            </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          className={styles.admin_buttonSecondary}
-          onClick={() =>
-            setField("sizes", [...form.sizes, { name: "", qty: "0" }])
+        <AdminSection title="Категории и&nbsp;теги">
+          <ChipsField
+            label="Категории"
+            required
+            options={categories.map((item) => ({ value: item._id, label: item.label }))}
+            value={form.category}
+            disabled={isCategoriesLoading}
+            hint={
+              categories.length === 0 && !isCategoriesLoading ? (
+                <>
+                  Категорий пока нет&nbsp;—{" "}
+                  <AdminTextButton href="/profile/categories">создай их</AdminTextButton>
+                </>
+              ) : undefined
+            }
+            onChange={(value) => setField("category", value)}
+          />
+          <ChipsField
+            label="Теги"
+            options={tags.map((item) => ({ value: item._id, label: item.label }))}
+            value={form.tags}
+            disabled={isTagsLoading}
+            hint={
+              tags.length === 0 && !isTagsLoading ? (
+                <>
+                  Тегов пока нет&nbsp;—{" "}
+                  <AdminTextButton href="/profile/tags">создай их</AdminTextButton>
+                </>
+              ) : undefined
+            }
+            onChange={(value) => setField("tags", value)}
+          />
+        </AdminSection>
+
+        <AdminSection
+          title="Фото товара"
+          note={
+            mode === "create"
+              ? "Сохрани товар, затем добавь фото."
+              : "Фото сразу попадают на CDN и становятся источником изображений в каталоге. Первое — главное."
           }
         >
-          + размер
-        </button>
-      </div>
+          {photoError && <AdminNotice tone="error">{photoError}</AdminNotice>}
+          {mode === "edit" && (
+            <>
+              {form.photos.length > 0 && (
+                <ul className={styles.photoGrid}>
+                  {form.photos.map((photo, index) => (
+                    <li key={photo} className={styles.photoCard}>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- адреса с CDN, размеры заранее неизвестны */}
+                      <img className={styles.photoImg} src={photo} alt="" loading="lazy" />
+                      {index === 0 && <span className={styles.photoBadge}>Главное фото</span>}
+                      <div className={styles.photoActions}>
+                        <AdminButton
+                          variant="secondary"
+                          disabled={index === 0 || isPhotoBusy}
+                          onClick={() => void movePhotoHandler(index, -1)}
+                          aria-label="Сдвинуть влево"
+                          small
+                        >
+                          <Icon name="chevronLeft" size={18} />
+                        </AdminButton>
+                        <AdminButton
+                          variant="secondary"
+                          disabled={index === form.photos.length - 1 || isPhotoBusy}
+                          onClick={() => void movePhotoHandler(index, 1)}
+                          aria-label="Сдвинуть вправо"
+                          small
+                        >
+                          <Icon name="chevronRight" size={18} />
+                        </AdminButton>
+                        <AdminButton
+                          variant="danger"
+                          small
+                          disabled={isPhotoBusy}
+                          onClick={() => void removePhotoHandler(photo)}
+                        >
+                          Убрать
+                        </AdminButton>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <FileField
+                title={isUploading && uploadField === "photos" ? "Загружаем…" : "Добавить фото"}
+                hint="Можно выбрать несколько файлов"
+                accept="image/*"
+                multiple
+                disabled={isPhotoBusy}
+                onFiles={(files) => files.length > 0 && void addPhotosHandler(files)}
+              />
+            </>
+          )}
+        </AdminSection>
 
-      {/* <div className={styles.admin_formSection}>
-        <p className={styles.admin_formSectionTitle}>Ссылки</p>
-        {form.links.map((link, index) => (
-          <div key={`link-${index}`} className={styles.admin_arrayRow}>
-            <TextField
-              label={`Ссылка ${index + 1}`}
-              fullWidth
-              size="small"
-              sx={textFieldSx}
-              value={link}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                const next = [...form.links];
-                next[index] = e.target.value;
-                setField("links", next);
-              }}
-            />
-            <button
-              type="button"
-              className={styles.admin_buttonDanger}
-              onClick={() =>
-                setField(
-                  "links",
-                  form.links.filter((_, i) => i !== index)
-                )
-              }
-            >
-              −
-            </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          className={styles.admin_buttonSecondary}
-          onClick={() => setField("links", [...form.links, ""])}
-        >
-          + ссылка
-        </button>
-      </div> */}
+        <AdminSection title="Видимость">
+          <CheckField
+            label="Для печати"
+            hint="Товар можно выбрать в&nbsp;конструкторе принтов"
+            checked={form.isForPrinting}
+            onChange={(checked) => setField("isForPrinting", checked)}
+          />
+        </AdminSection>
 
-      <div className={styles.admin_formActions}>
-        <button
-          type="submit"
-          className={styles.admin_button}
-          disabled={isSaving}
-        >
-          {isSaving
-            ? "Сохраняем..."
-            : mode === "create"
-              ? "Создать"
-              : "Сохранить"}
-        </button>
-        <button
-          type="button"
-          className={styles.admin_buttonSecondary}
-          onClick={() => router.push("/profile/products")}
-        >
-          К списку
-        </button>
-      </div>
-    </form>
+        {formError && <AdminNotice tone="error">{formError}</AdminNotice>}
+        {mutationError && <AdminNotice tone="error">{getErrorMessage(mutationError)}</AdminNotice>}
+        {successMessage && <AdminNotice tone="success">{successMessage}</AdminNotice>}
+
+        <AdminFormActions>
+          <AdminButton type="submit" disabled={isSaving}>
+            {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
+          </AdminButton>
+          <AdminButton variant="secondary" href="/profile/products">
+            К списку
+          </AdminButton>
+        </AdminFormActions>
+      </AdminForm>
+    </>
   );
 };
 

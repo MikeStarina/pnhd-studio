@@ -3,33 +3,33 @@ import React from "react";
 import { useParams } from "next/navigation";
 import AdminCategoryForm from "@/components/shared-components/profile/admin-category-form";
 import { useGetCategoryByIdQuery } from "@/api/api";
-import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
-import styles from "@/app/profile/profile.module.css";
+import {
+  AdminError,
+  AdminHead,
+  AdminLoading,
+} from "@/components/shared-components/admin-ui/admin-ui";
+
+const back = { href: "/profile/categories", label: "Категории" };
 
 const AdminCategoryEditPage = () => {
   const params = useParams();
   const id = typeof params?.id === "string" ? params.id : "";
-  const { data, isLoading, error } = useGetCategoryByIdQuery(id, {
+  const { data, isLoading, error, refetch } = useGetCategoryByIdQuery(id, {
     skip: !id,
   });
 
-  if (!id) {
-    return <p className={styles.admin_error}>Некорректный id категории</p>;
-  }
+  if (data?.data) return <AdminCategoryForm mode="edit" category={data.data} />;
 
-  if (isLoading) {
-    return <p className={styles.admin_status}>Загружаем категорию...</p>;
-  }
-
-  if (error || !data?.data) {
-    return (
-      <p className={styles.admin_error}>
-        {getErrorMessage(error, "Категория не найдена")}
-      </p>
-    );
-  }
-
-  return <AdminCategoryForm mode="edit" category={data.data} />;
+  return (
+    <>
+      <AdminHead back={back} title="Категория" />
+      {isLoading ? (
+        <AdminLoading label="Загружаем категорию" rows={2} />
+      ) : (
+        <AdminError error={error} fallback="Категория не найдена" onRetry={id ? refetch : undefined} />
+      )}
+    </>
+  );
 };
 
 export default AdminCategoryEditPage;

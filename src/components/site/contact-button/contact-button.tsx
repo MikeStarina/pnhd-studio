@@ -61,7 +61,8 @@ const ContactButton = () => {
     };
   }, [open]);
 
-  if (pathname?.includes('/constructor')) return null;
+  // In the constructor it covers the canvas; in the cabinet it covers the sticky form actions and is not needed by staff.
+  if (pathname?.includes('/constructor') || pathname?.startsWith('/profile') || pathname?.startsWith('/auth')) return null;
 
   const close = () => setOpen(false);
 
