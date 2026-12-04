@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useGetMeQuery } from "@/api/api";
 import { useAppDispatch, useAppSelector } from "@/redux/redux-hooks";
 import { actions as authActions } from "@/redux/auth-slice/auth.slice";
+import styles from "@/components/shared-components/admin-ui/admin-ui.module.css";
 
 type AuthGuardProps = {
   children: React.ReactNode;
@@ -47,8 +48,9 @@ const AuthGuard: React.FC<AuthGuardProps> = ({
     }
   }, [isLoading, user, sessionExpired, requireAdmin, router, dispatch]);
 
+  // Пока проверяем вход, держим высоту экрана, чтобы подвал не поднимался к шапке.
   if ((isLoading && !user && !sessionExpired) || !user || sessionExpired) {
-    return null;
+    return <div className={styles.shellPending} aria-busy="true" />;
   }
   if (requireAdmin && user.role !== "admin") return null;
 
