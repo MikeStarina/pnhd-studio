@@ -168,11 +168,12 @@ const AdminBlogForm: React.FC<AdminBlogFormProps> = ({ mode, post }) => {
     if (!window.confirm(`Удалить пост «${post.title}»? Это нельзя отменить.`)) return;
     try {
       await deleteBlog(post._id).unwrap();
-      await revalidateBlogData(post.slug);
-      router.push("/profile/blog");
     } catch {
-      /* error from mutation state */
+      return; /* error from mutation state */
     }
+    router.push("/profile/blog");
+    // The post is gone either way: a failed cache refresh must not keep the admin on its page.
+    await revalidateBlogData(post.slug).catch(() => undefined);
   };
 
   const mutationError = createError || updateError || uploadError || deleteError;

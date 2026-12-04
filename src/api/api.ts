@@ -341,7 +341,10 @@ export const api = createApi({
         url: `/api/products/${id}`,
         method: "DELETE",
       }),
-      invalidatesTags: [{ type: "Products", id: "LIST" }],
+      invalidatesTags: (_result, _error, id) => [
+        { type: "Products", id },
+        { type: "Products", id: "LIST" },
+      ],
     }),
     uploadProductPhoto: builder.mutation<
       { data: { url: string } },
@@ -427,7 +430,8 @@ export const api = createApi({
         url: `/api/banners/${id}`,
         method: "DELETE",
       }),
-      invalidatesTags: [
+      invalidatesTags: (_result, _error, id) => [
+        { type: "Banners", id },
         { type: "Banners", id: "LIST" },
         { type: "Banners", id: "PUBLIC" },
       ],
@@ -494,7 +498,10 @@ export const api = createApi({
         url: `/api/blog/${id}`,
         method: "DELETE",
       }),
-      invalidatesTags: [{ type: "Blog", id: "LIST" }],
+      invalidatesTags: (_result, _error, id) => [
+        { type: "Blog", id },
+        { type: "Blog", id: "LIST" },
+      ],
     }),
     uploadBlogCover: builder.mutation<{ data: { url: string } }, FormData>({
       query: (data) => ({
@@ -558,7 +565,10 @@ export const api = createApi({
         url: `/api/categories/${id}`,
         method: "DELETE",
       }),
-      invalidatesTags: [{ type: "Categories", id: "LIST" }],
+      invalidatesTags: (_result, _error, id) => [
+        { type: "Categories", id },
+        { type: "Categories", id: "LIST" },
+      ],
     }),
     getTags: builder.query<{ data: ITag[] }, void>({
       query: () => ({
@@ -615,7 +625,10 @@ export const api = createApi({
         url: `/api/tags/${id}`,
         method: "DELETE",
       }),
-      invalidatesTags: [{ type: "Tags", id: "LIST" }],
+      invalidatesTags: (_result, _error, id) => [
+        { type: "Tags", id },
+        { type: "Tags", id: "LIST" },
+      ],
     }),
     getAdminPromocodes: builder.query<{ data: IPromocode[] }, void>({
       query: () => ({
@@ -669,7 +682,10 @@ export const api = createApi({
         url: `/api/promocodes/admin/${id}`,
         method: "DELETE",
       }),
-      invalidatesTags: [{ type: "Promocodes", id: "LIST" }],
+      invalidatesTags: (_result, _error, id) => [
+        { type: "Promocodes", id },
+        { type: "Promocodes", id: "LIST" },
+      ],
     }),
   }),
 });

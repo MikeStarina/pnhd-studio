@@ -149,6 +149,21 @@ const productToForm = (product: IProduct): FormState => ({
   friends: product.friends ?? "",
 });
 
+type RequiredField = "name" | "slug" | "color" | "description" | "price";
+
+const validateRequired = (form: FormState): Partial<Record<RequiredField, string>> => {
+  const price = Number(form.price);
+  return {
+    ...(form.name.trim() ? {} : { name: "Укажи название" }),
+    ...(form.slug.trim() ? {} : { slug: "Укажи slug" }),
+    ...(form.color.trim() ? {} : { color: "Укажи цвет" }),
+    ...(form.description.trim() ? {} : { description: "Добавь описание" }),
+    ...(form.price.trim() && Number.isFinite(price) && price > 0
+      ? {}
+      : { price: "Цена\u00A0— число больше нуля" }),
+  };
+};
+
 const formToPayload = (form: FormState): TProductInput => {
   const toNum = (v: string) => {
     const n = Number(v);
@@ -204,6 +219,7 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
     product ? productToForm(product) : emptyForm()
   );
   const [successMessage, setSuccessMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<RequiredField, string>>>({});
   const [formError, setFormError] = useState("");
   const [uploadField, setUploadField] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState("");
@@ -233,6 +249,7 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
 
   const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    setFieldErrors((prev) => (key in prev ? { ...prev, [key]: undefined } : prev));
     setSuccessMessage("");
     setFormError("");
   };
@@ -325,8 +342,11 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
     setSuccessMessage("");
     setFormError("");
 
-    if (!form.slug.trim()) {
-      setFormError("Slug\u00A0обязателен");
+    // The form has noValidate: every required field is checked here, the browser does not block the submit.
+    const errors = validateRequired(form);
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setFormError("Заполни отмеченные поля");
       return;
     }
     const namedSizes = form.sizes.filter((s) => s.name.trim());
@@ -361,11 +381,12 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
     if (!window.confirm(`Удалить товар «${product.name}»? Это нельзя отменить.`)) return;
     try {
       await deleteProduct(product._id).unwrap();
-      await revalidateShopData(product.slug);
-      router.push("/profile/products");
     } catch {
-      /* error from mutation state */
+      return; /* error from mutation state */
     }
+    router.push("/profile/products");
+    // The product is gone either way: a failed cache refresh must not keep the admin on its page.
+    await revalidateShopData(product.slug).catch(() => undefined);
   };
 
   const mutationError = createError || updateError || deleteError;
@@ -400,12 +421,14 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
           <AdminGrid>
             <TextField
               label="Название"
+              error={fieldErrors.name}
               required
               value={form.name}
               onChange={(value) => setField("name", value)}
             />
             <TextField
               label="Slug"
+              error={fieldErrors.slug}
               required
               spellCheck={false}
               value={form.slug}
@@ -421,6 +444,7 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
             />
             <TextField
               label="Цвет"
+              error={fieldErrors.color}
               required
               value={form.color}
               onChange={(value) => setField("color", value)}
@@ -428,6 +452,7 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
           </AdminGrid>
           <TextField
             label="Описание"
+            error={fieldErrors.description}
             required
             multiline
             value={form.description}
@@ -457,6 +482,7 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
           <AdminGrid>
             <TextField
               label="Цена"
+              error={fieldErrors.price}
               type="number"
               inputMode="decimal"
               required

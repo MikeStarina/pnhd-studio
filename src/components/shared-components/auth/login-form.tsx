@@ -41,7 +41,7 @@ const LoginForm: React.FC<{ done?: string }> = ({ done }) => {
     <AuthFormFrame
       title="Вход"
       lead="Личный кабинет Пинхэд Студии."
-      notice={done && done in notices ? notices[done as keyof typeof notices] : undefined}
+      notice={done && Object.prototype.hasOwnProperty.call(notices, done) ? notices[done as keyof typeof notices] : undefined}
       onSubmit={submitHandler}
       busy={isLoading}
       submitLabel="Войти"
