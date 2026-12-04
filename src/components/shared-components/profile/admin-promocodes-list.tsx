@@ -110,7 +110,8 @@ const AdminPromocodesList: React.FC = () => {
           </thead>
           <tbody>
             {items.map((item) => {
-              const status = statusView[getPromocodeStatus(item)];
+              const statusKey = getPromocodeStatus(item);
+              const status = statusView[statusKey];
               return (
                 <tr key={item._id}>
                   <td>
@@ -136,14 +137,24 @@ const AdminPromocodesList: React.FC = () => {
                   </td>
                   <td>
                     <div className={styles.admin_actions}>
-                      <button
-                        type="button"
-                        className={styles.admin_buttonSecondary}
-                        disabled={isBusy}
-                        onClick={() => toggleHandler(item)}
-                      >
-                        {item.isActive ? "Выключить" : "Включить"}
-                      </button>
+                      {statusKey === "expired" ? (
+                        // Switching an expired code on or off changes nothing for customers: the date has to move.
+                        <Link
+                          href={`/profile/promocodes/${item._id}`}
+                          className={styles.admin_buttonSecondary}
+                        >
+                          Продлить
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          className={styles.admin_buttonSecondary}
+                          disabled={isBusy}
+                          onClick={() => toggleHandler(item)}
+                        >
+                          {item.isActive ? "Выключить" : "Включить"}
+                        </button>
+                      )}
                       <Link
                         href={`/profile/promocodes/${item._id}`}
                         className={styles.admin_buttonSecondary}

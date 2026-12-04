@@ -67,13 +67,13 @@ const formToPayload = (form: FormState): TPromocodeInput => ({
 
 const validate = (form: FormState): Partial<Record<"name" | "percent", string>> => {
   const errors: Partial<Record<"name" | "percent", string>> = {};
-  if (!form.name) errors.name = "Код обязателен";
+  if (!form.name) errors.name = "Код\u00A0обязателен";
   const percent = Number(form.percent);
   if (
     form.mechanic === "discount" &&
     !(Number.isInteger(percent) && percent >= 1 && percent <= 99)
   ) {
-    errors.percent = "Целое число от 1 до 99";
+    errors.percent = "Целое число от\u00A01 до\u00A099";
   }
   return errors;
 };
@@ -134,7 +134,7 @@ const AdminPromocodeForm: React.FC<AdminPromocodeFormProps> = ({
     if (!promocode?._id) return;
     if (
       !window.confirm(
-        `Удалить промокод «${promocode.name}»? Это нельзя отменить. Чтобы только остановить действие, выключите его.`
+        `Удалить промокод «${promocode.name}»? Это нельзя отменить. Чтобы только остановить действие, выключите\u00A0его.`
       )
     )
       return;
@@ -174,7 +174,7 @@ const AdminPromocodeForm: React.FC<AdminPromocodeFormProps> = ({
             sx={textFieldSx}
             value={form.name}
             error={Boolean(fieldErrors.name)}
-            helperText={fieldErrors.name ?? "Без пробелов, заглавными буквами"}
+            helperText={fieldErrors.name ?? "Без пробелов, заглавными\u00A0буквами"}
             onChange={(e: ChangeEvent<HTMLInputElement>) =>
               setField("name", e.target.value.replace(/\s+/g, "").toUpperCase())
             }
@@ -205,7 +205,7 @@ const AdminPromocodeForm: React.FC<AdminPromocodeFormProps> = ({
               inputProps={{ min: 1, max: 99, step: 1 }}
               value={form.percent}
               error={Boolean(fieldErrors.percent)}
-              helperText={fieldErrors.percent ?? "От 1 до 99"}
+              helperText={fieldErrors.percent ?? "От\u00A01 до\u00A099"}
               onChange={(e: ChangeEvent<HTMLInputElement>) =>
                 setField("percent", e.target.value)
               }
@@ -219,7 +219,7 @@ const AdminPromocodeForm: React.FC<AdminPromocodeFormProps> = ({
             sx={textFieldSx}
             InputLabelProps={{ shrink: true }}
             value={form.expiresDay}
-            helperText="Включительно. Пусто — бессрочно"
+            helperText="Включительно. Пусто\u00A0— бессрочно"
             onChange={(e: ChangeEvent<HTMLInputElement>) =>
               setField("expiresDay", e.target.value)
             }
