@@ -561,7 +561,7 @@ const CheckoutPage: React.FC = () => {
                   )}
                   {validPromoCode.name && designs.length > 0 && <span>. На&nbsp;изделия со&nbsp;своим принтом он&nbsp;не&nbsp;действует</span>}
                   {errors.promo && <span className={form.error}>{errors.promo}</span>}
-                  {promo === 'invalid' && <span className={form.error}>Такого промокода нет</span>}
+                  {promo === 'invalid' && <span className={form.error}>Такого промокода нет или он уже не&nbsp;действует</span>}
                   {promo === 'error' && <span className={form.error}>Не&nbsp;удалось проверить промокод, попробуй ещё раз</span>}
                 </p>
               </div>

@@ -60,6 +60,16 @@ const AccountShell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
               Теги
             </Link>
             <Link
+              href="/profile/promocodes"
+              className={
+                pathname?.startsWith("/profile/promocodes")
+                  ? styles.admin_navLinkActive
+                  : styles.admin_navLink
+              }
+            >
+              Промокоды
+            </Link>
+            <Link
               href="/profile/banners"
               className={
                 pathname?.startsWith("/profile/banners")
