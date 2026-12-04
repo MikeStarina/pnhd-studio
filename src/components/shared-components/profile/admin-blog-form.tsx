@@ -245,9 +245,6 @@ const AdminBlogForm: React.FC<AdminBlogFormProps> = ({ mode, post }) => {
           <AdminButton type="submit" disabled={isBusy}>
             {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
           </AdminButton>
-          <AdminButton variant="secondary" href="/profile/blog">
-            К списку
-          </AdminButton>
         </AdminFormActions>
       </AdminForm>
     </>

@@ -640,9 +640,6 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
           <AdminButton type="submit" disabled={isSaving}>
             {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
           </AdminButton>
-          <AdminButton variant="secondary" href="/profile/products">
-            К списку
-          </AdminButton>
         </AdminFormActions>
       </AdminForm>
     </>

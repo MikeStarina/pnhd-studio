@@ -155,9 +155,6 @@ const AdminTagForm: React.FC<AdminTagFormProps> = ({ mode, tag }) => {
           <AdminButton type="submit" disabled={isSaving}>
             {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
           </AdminButton>
-          <AdminButton variant="secondary" href="/profile/tags">
-            К списку
-          </AdminButton>
         </AdminFormActions>
       </AdminForm>
     </>

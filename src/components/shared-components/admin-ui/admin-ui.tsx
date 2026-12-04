@@ -225,14 +225,26 @@ export const AdminGrid: React.FC<{ columns?: 2 | 3; children: React.ReactNode }>
   <div className={columns === 3 ? `${styles.grid} ${styles.grid3}` : styles.grid}>{children}</div>
 );
 
-/** Кнопки формы — липкая полоса снизу; end — то, что прижато вправо (обычно «Удалить»). */
-export const AdminFormActions: React.FC<{ children: React.ReactNode; end?: React.ReactNode }> = ({
-  children,
-  end,
-}) => (
+/** Кнопки формы — липкая полоса снизу. С onDelete справа «Удалить»: на телефоне — круглая кнопка с корзиной в той же строке. */
+export const AdminFormActions: React.FC<{
+  children: React.ReactNode;
+  onDelete?: () => void;
+  deleting?: boolean;
+  disabled?: boolean;
+}> = ({ children, onDelete, deleting = false, disabled = false }) => (
   <div className={styles.formActions}>
     {children}
-    {end && <span className={styles.formActionsEnd}>{end}</span>}
+    {onDelete && (
+      <button
+        type="button"
+        className={`${styles.button} ${styles.danger} ${styles.deleteButton}`}
+        disabled={disabled}
+        onClick={onDelete}
+      >
+        <Icon name="trash" size={20} />
+        <span className={styles.deleteLabel}>{deleting ? "Удаляем…" : "Удалить"}</span>
+      </button>
+    )}
   </div>
 );
 

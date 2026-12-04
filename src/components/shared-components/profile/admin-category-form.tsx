@@ -155,9 +155,6 @@ const AdminCategoryForm: React.FC<AdminCategoryFormProps> = ({ mode, category })
           <AdminButton type="submit" disabled={isSaving}>
             {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
           </AdminButton>
-          <AdminButton variant="secondary" href="/profile/categories">
-            К списку
-          </AdminButton>
         </AdminFormActions>
       </AdminForm>
     </>

@@ -233,19 +233,12 @@ const AdminPromocodeForm: React.FC<AdminPromocodeFormProps> = ({
         {successMessage && <AdminNotice tone="success">{successMessage}</AdminNotice>}
 
         <AdminFormActions
-          end={
-            mode === "edit" && (
-              <AdminButton variant="danger" disabled={isBusy} onClick={deleteHandler}>
-                {isDeleting ? "Удаляем…" : "Удалить"}
-              </AdminButton>
-            )
-          }
+          onDelete={mode === "edit" ? deleteHandler : undefined}
+          deleting={isDeleting}
+          disabled={isBusy}
         >
           <AdminButton type="submit" disabled={isBusy}>
             {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
-          </AdminButton>
-          <AdminButton variant="secondary" href="/profile/promocodes">
-            К списку
           </AdminButton>
         </AdminFormActions>
       </AdminForm>

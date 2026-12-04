@@ -212,9 +212,6 @@ const AdminBannerForm: React.FC<AdminBannerFormProps> = ({ mode, banner }) => {
           <AdminButton type="submit" disabled={isBusy}>
             {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
           </AdminButton>
-          <AdminButton variant="secondary" href="/profile/banners">
-            К списку
-          </AdminButton>
         </AdminFormActions>
       </AdminForm>
     </>

@@ -148,6 +148,7 @@
 .button {
   position: relative;
   display: inline-flex;
+  box-sizing: border-box;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -568,8 +569,12 @@
   background: var(--color-page);
 }
 
-.formActionsEnd {
+.deleteButton {
   margin-left: auto;
+}
+
+.deleteButton svg {
+  display: none;
 }
 
 /* Поле: подпись капсом, ввод, линия снизу; фокус — чёрная линия, ошибка — --color-error и текст под полем */
@@ -1069,11 +1074,38 @@
     gap: 32px;
   }
 
-  .formActions > * {
-    flex: 1 1 auto;
+  /* Кнопки формы — в одну строку: «Сохранить» во всю ширину, «Удалить» — круг с корзиной */
+  .formActions {
+    flex-wrap: nowrap;
   }
 
-  .formActionsEnd {
+  .formActions > * {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 12px;
+  }
+
+  .formActions > .deleteButton {
+    flex: none;
+    width: var(--control-height);
     margin-left: 0;
+    padding: 0;
+  }
+
+  .deleteButton::after {
+    inset: calc((var(--control-height) - var(--tap-target)) / 2);
+  }
+
+  .deleteButton svg {
+    display: block;
+  }
+
+  .deleteLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
