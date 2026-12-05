@@ -5,7 +5,7 @@ import { printAreaFor } from '../config/print-areas';
 import { PLACE_LABEL, placesOf } from '../model/placement';
 import { areaAspect, quarterTurn } from '../model/crop';
 import { layerOverflows } from '../model/overflow';
-import { imageDpi, MIN_DPI } from '../model/quality';
+import { imageDpi, qualityMessage, qualityOf } from '../model/quality';
 import { selectGarment, useConstructor } from '../model/store';
 import { SIDE_LABEL, SIDE_TAB, type PhotoShape } from '../model/types';
 import { ShapePicker } from './ShapePicker';
@@ -96,6 +96,7 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
   const dpi = selected?.kind === 'image' && garment
     ? imageDpi(selected, printAreaFor(garment, selected.side).widthCm, selected.isVector)
     : null;
+  const quality = dpi === null ? 'ok' : qualityOf(dpi);
 
   // Действия со слоем: одна сегментная панель иконок
   const actions: Array<{ icon: IconName; label: string; run: () => void; pressed?: boolean }> = selected ? [
@@ -240,14 +241,14 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
             </button>
           )}
           {selected.kind === 'image' && !selected.placeholder && dpi !== null && (
-            <p className={`${d.badge} ${dpi >= MIN_DPI ? '' : d.badgeWarn}`}>
-              <Icon name={dpi >= MIN_DPI ? 'check' : 'alert'} size={18} />
+            <p className={`${d.badge} ${quality === 'low' ? d.badgeLow : quality === 'soft' ? d.badgeWarn : ''}`} data-quality={quality} role={quality === 'ok' ? undefined : 'status'}>
+              <Icon name={quality === 'ok' ? 'check' : 'alert'} size={18} />
               <span>
                 {dpi === Infinity
                   ? 'Векторный файл\u00a0— качество отличное.'
-                  : dpi >= MIN_DPI
+                  : quality === 'ok'
                     ? `Качество печати хорошее (${dpi}\u00a0dpi).`
-                    : `Низкое разрешение (${dpi}\u00a0dpi)\u00a0— при\u00a0таком размере печать может выйти нечёткой. Уменьши картинку или\u00a0загрузи файл побольше.`}
+                    : qualityMessage(quality, dpi)}
               </span>
             </p>
           )}

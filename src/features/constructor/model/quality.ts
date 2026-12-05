@@ -1,7 +1,10 @@
-import type { ImageLayer } from './types';
+import type { DesignLayer, Garment, ImageLayer } from './types';
+import { printAreaFor, sidesFor } from '../config/print-areas';
 
-/** Ниже — предупреждаем, что печать может выйти нечёткой. */
+/** Ниже — заметное предупреждение: печать выйдет нечёткой. */
 export const MIN_DPI = 150;
+/** От MIN_DPI до этого значения — мягкое предупреждение; от него и выше — всё хорошо. */
+export const SOFT_DPI = 200;
 export const MAX_FILE_MB = 15;
 export const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 
@@ -10,6 +13,26 @@ export function imageDpi(layer: ImageLayer, areaWidthCm: number, isVector = fals
   if (isVector) return Infinity;
   const printWidthInch = (layer.width * areaWidthCm) / 2.54;
   return printWidthInch > 0 ? Math.round(layer.naturalWidth / printWidthInch) : 0;
+}
+
+export type PrintQuality = 'low' | 'soft' | 'ok';
+
+export const qualityOf = (dpi: number): PrintQuality => (dpi < MIN_DPI ? 'low' : dpi < SOFT_DPI ? 'soft' : 'ok');
+
+/** Тексты предупреждений о качестве; dpi показываем в скобках. */
+export const qualityMessage = (q: Exclude<PrintQuality, 'ok'>, dpi: number): string =>
+  q === 'low'
+    ? `Файл маленький для\u00a0такого размера (${dpi}\u00a0dpi), принт выйдет нечётким. Загрузи картинку крупнее или\u00a0уменьши размер.`
+    : `Разрешение чуть ниже идеального (${dpi}\u00a0dpi): мелкие детали могут выйти не\u00a0такими чёткими. Для лучшего результата загрузи файл побольше.`;
+
+/** Самое слабое разрешение среди растровых картинок, уходящих в печать, по всем сторонам модели; нет таких — null. */
+export function weakestImageDpi(garment: Garment, layers: DesignLayer[]): number | null {
+  const sides = sidesFor(garment);
+  const values = layers.flatMap((l) =>
+    l.kind === 'image' && !l.isVector && !l.hidden && !l.placeholder && sides.includes(l.side)
+      ? [imageDpi(l, printAreaFor(garment, l.side).widthCm)]
+      : []);
+  return values.length ? Math.min(...values) : null;
 }
 
 /** Значение `accept` у поля выбора файла: форматы выше и фото с iPhone (HEIC/HEIF). */
