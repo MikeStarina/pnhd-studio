@@ -91,7 +91,8 @@ const AdminStockImport: React.FC = () => {
         return;
       }
       setStep({ name: "done", result: data });
-      await revalidateShopData(data.changes.map((change) => change.slug));
+      // Остатки уже записаны: сбой сброса кэша страниц не должен выглядеть как сбой загрузки.
+      await revalidateShopData(data.changes.map((change) => change.slug)).catch(() => undefined);
     } catch (error) {
       setMessage(getErrorMessage(error));
       setStep({ name: "review", result });
@@ -116,10 +117,10 @@ const AdminStockImport: React.FC = () => {
         {step.name === "checking" ? (
           <AdminLoading label={`Проверяем файл ${fileName}`} rows={3} />
         ) : (
-          <AdminSection title="Файл с остатками">
+          <AdminSection title="Файл с&nbsp;остатками">
             <FileField
               title="Выбрать файл CSV"
-              hint="Тот&nbsp;же формат, что при скачивании: столбцы slug, Размер, Остаток"
+              hint="Тот&nbsp;же формат, что при&nbsp;скачивании: столбцы slug, Размер, Остаток"
               accept=".csv,text/csv"
               onFiles={pickFile}
             />
@@ -147,28 +148,26 @@ const AdminStockImport: React.FC = () => {
       {done && (
         <AdminNotice tone="success">
           Готово: обновлено {result.changes.length}{" "}
-          {plural(result.changes.length, ["размер", "размера", "размеров"])}. Сайт скоро покажет
-          новые остатки.
+          {plural(result.changes.length, ["размер", "размера", "размеров"])}. Сайт скоро покажет новые остатки.
         </AdminNotice>
       )}
       {!done && hasErrors && (
         <AdminNotice tone="error">
           В&nbsp;файле {result.errors.length}{" "}
-          {plural(result.errors.length, ["ошибка", "ошибки", "ошибок"])}. Пока они есть, остатки не
-          применятся: поправь файл и&nbsp;загрузи его заново.
+          {plural(result.errors.length, ["ошибка", "ошибки", "ошибок"])}. Пока они есть, остатки не&nbsp;применятся: поправь файл и&nbsp;загрузи его заново.
         </AdminNotice>
       )}
       {!done && !hasErrors && result.changes.length > 0 && (
         <AdminNotice tone="info">
           Файл {fileName}: изменится {result.changes.length}{" "}
           {plural(result.changes.length, ["размер", "размера", "размеров"])}
-          {result.unchanged > 0 && `, без изменений ${result.unchanged}`}. Проверь список и&nbsp;нажми
+          {result.unchanged > 0 && `, без\u00a0изменений ${result.unchanged}`}. Проверь список и&nbsp;нажми
           «Применить».
         </AdminNotice>
       )}
 
       {hasErrors && !done && (
-        <AdminSection title="Ошибки в файле">
+        <AdminSection title="Ошибки в&nbsp;файле">
           <AdminTable columns={["Строка", "slug", "Размер", "Что не так"]}>
             {result.errors.map((error) => (
               <tr key={`${error.row}-${error.slug}-${error.size}`}>

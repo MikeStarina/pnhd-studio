@@ -314,8 +314,8 @@ export const api = createApi({
         body: JSON.stringify(body),
         headers: { "Content-Type": "application/json" },
       }),
-      invalidatesTags: (result) =>
-        result?.data.applied ? [{ type: "Products", id: "LIST" }] : [],
+      // Весь тип, а не LIST: кэш карточки товара держит старые остатки, и её сохранение затёрло бы загруженные.
+      invalidatesTags: (result) => (result?.data.applied ? ["Products"] : []),
     }),
     getProductById: builder.query<{ data: IProduct }, string>({
       query: (id) => ({

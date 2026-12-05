@@ -27,10 +27,11 @@ export async function revalidateShopData(
     revalidatePath(path);
   }
 
-  for (const item of [slug ?? []].flat()) {
+  const slugs = [slug ?? []].flat().filter(Boolean);
+  for (const item of slugs) {
     revalidatePath(`/shop/${item}`);
   }
-  if (previousSlug && ![slug ?? []].flat().includes(previousSlug)) {
+  if (previousSlug && !slugs.includes(previousSlug)) {
     revalidatePath(`/shop/${previousSlug}`);
   }
 

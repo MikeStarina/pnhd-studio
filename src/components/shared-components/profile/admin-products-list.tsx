@@ -74,13 +74,25 @@ const AdminProductsList: React.FC = () => {
     setExportError("");
     try {
       const res = await fetch(`${apiBaseUrl}/api/products/stock.csv`, { credentials: "include" });
+      if (res.status === 401) {
+        // Прямой fetch идёт мимо baseQueryWithAuth: истёкшую сессию ведём на вход сами.
+        window.location.assign("/auth/login");
+        return;
+      }
+      if (res.status === 403) {
+        setExportError("Остатки скачивает только администратор.");
+        return;
+      }
       if (!res.ok) throw new Error(String(res.status));
       const url = URL.createObjectURL(await res.blob());
       const link = document.createElement("a");
       link.href = url;
       link.download = `stock-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.append(link);
       link.click();
-      URL.revokeObjectURL(url);
+      link.remove();
+      // Safari начинает загрузку blob-ссылки не сразу: отзываем её с задержкой.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
       setExportError("Не\u00a0удалось скачать остатки. Проверь соединение и\u00a0попробуй ещё раз.");
     } finally {

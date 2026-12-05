@@ -85,7 +85,7 @@ export const parseStockCsv = (buffer: ArrayBuffer): StockCsvResult => {
   if (missing.length > 0) {
     return {
       ok: false,
-      message: `В файле нет столбцов: ${missing.join(", ")}. Скачай остатки заново и поправь только столбец «Остаток».`,
+      message: `В\u00a0файле нет столбцов: ${missing.join(", ")}. Скачай остатки заново и\u00a0поправь только столбец «Остаток».`,
     };
   }
 
@@ -101,11 +101,11 @@ export const parseStockCsv = (buffer: ArrayBuffer): StockCsvResult => {
           },
         ]
   );
-  if (rows.length === 0) return { ok: false, message: "В файле нет строк с остатками." };
+  if (rows.length === 0) return { ok: false, message: "В\u00a0файле нет строк с\u00a0остатками." };
   if (rows.length > MAX_STOCK_ROWS) {
     return {
       ok: false,
-      message: `В файле больше ${MAX_STOCK_ROWS} строк. Раздели его на несколько частей.`,
+      message: `В\u00a0файле больше ${MAX_STOCK_ROWS}\u00a0строк. Раздели его на\u00a0несколько частей.`,
     };
   }
   return { ok: true, rows };
