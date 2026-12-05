@@ -60,6 +60,19 @@ const save = (key: string, list: unknown[] | undefined) => {
     }
 };
 
+/** После clearSavedCart корзина в Redux — уже оформленный заказ: в хранилище её больше не пишем. */
+let ordered = false;
+
+/**
+ * Стирает сохранённую корзину, не трогая Redux: страница до ухода показывает то, что было, а не «пусто».
+ * Картинки позиций вызывающий удаляет сам.
+ */
+export const clearSavedCart = () => {
+    ordered = true;
+    save(KEY, []);
+    save(DESIGNS_KEY, []);
+};
+
 /** Позиции, которых больше нет, — их картинки из IndexedDB больше не нужны. */
 const dropAssets = (before: CartDesign[], after: CartDesign[]) => {
     const kept = new Set(after.map((d) => d.id));
@@ -83,6 +96,7 @@ const CartPersist: React.FC = () => {
 
         const last = { order: store.getState().cart.order, designs: store.getState().cartDesigns.items };
         const unsubscribe = store.subscribe(() => {
+            if (ordered) return;
             const { cart, cartDesigns } = store.getState();
             if (cart.order !== last.order) {
                 last.order = cart.order;
@@ -107,10 +121,21 @@ const CartPersist: React.FC = () => {
                 last.designs = store.getState().cartDesigns.items;
             }
         };
+        // Браузер вернул страницу из своей памяти (bfcache) — в Redux корзина того времени, возможно уже оформленная.
+        const onPageShow = (event: PageTransitionEvent) => {
+            if (!event.persisted) return;
+            dispatch(cartActions.restoreCart(load()));
+            dispatch(designActions.restore(loadDesigns()));
+            last.order = store.getState().cart.order;
+            last.designs = store.getState().cartDesigns.items;
+            ordered = false;
+        };
         window.addEventListener('storage', onStorage);
+        window.addEventListener('pageshow', onPageShow);
         return () => {
             unsubscribe();
             window.removeEventListener('storage', onStorage);
+            window.removeEventListener('pageshow', onPageShow);
         };
     }, [store]);
 

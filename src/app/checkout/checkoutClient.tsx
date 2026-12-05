@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAppSelector, useAppDispatch } from '@/redux/redux-hooks';
 import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
-import { actions as designActions } from '@/redux/cart-designs-slice/cart-designs.slice';
+import { clearSavedCart } from '@/redux/cart-persist';
 import { useDesignPrices } from '@/features/constructor/cart/useDesignPrice';
 import { buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders } from '@/features/constructor/cart/sendDesign';
 import { flushFailures, reportFailure, type Failure, type FailureStage } from './failure-report';
@@ -405,12 +405,12 @@ const CheckoutPage: React.FC = () => {
     } catch (err) {
       console.error('[checkout] confirmation failed', err);
     }
-    // CartPersist сотрёт сохранённую корзину вместе с Redux; картинки изделий удаляем сами — до ухода со страницы.
+    // Картинки изделий удаляем сами — до ухода со страницы.
     await Promise.all(designs.map((design) => deleteDesignAssets(design.id).catch(() => undefined)));
     saveOrderNumbers([...new Set(done.designs.values())]);
     clearSent();
-    dispatch(cartActions.resetCart());
-    dispatch(designActions.clear());
+    // Корзину стираем только в хранилище: сброс Redux показал бы «В корзине пока пусто», пока грузится «Спасибо».
+    clearSavedCart();
     window.location.replace('/thanks?from=checkout');
   };
 
