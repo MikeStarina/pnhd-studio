@@ -56,6 +56,7 @@
 }
 .badge svg { flex: none; margin-top: 1px; }
 .badgeWarn { background: var(--warn-bg); color: var(--warn-ink); }
+.badgeLow { background: var(--color-error-tint); color: var(--color-error); }
 
 /* ─── Сегментная панель иконок: в покое фон без рамки, нажатая — лайм с чёрной обводкой ─── */
 .seg { display: flex; gap: 4px; }
