@@ -8,9 +8,12 @@ import { chromium } from 'playwright';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const app = `${root}src/app/`;
 
-const ink = '#050505';
-const lime = '#b4fb53';
-const blue = '#1d19ea';
+// Фирменные цвета — из токенов сайта: поменяли токен и пересобрали — иконки и OG в новом цвете.
+const tokens = await readFile(`${root}src/styles/tokens.css`, 'utf8');
+const token = (name) => tokens.match(new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{3,8});`))[1];
+const ink = token('ink');
+const lime = token('lime');
+const blue = token('blue');
 
 // «Игла» из логотипа: берём контур как есть
 const asterisk = await readFile(`${root}public/brand/asterisk.svg`, 'utf8');
@@ -37,8 +40,9 @@ const png = (size) => sharp(Buffer.from(badge), { density: 72 * Math.ceil(size /
 const appleIcon = badge.replace(' rx="12"', '');
 await sharp(Buffer.from(appleIcon), { density: 72 * 6 }).resize(180, 180).png().toFile(`${app}apple-icon.png`);
 
-// favicon.ico: PNG-записи 16, 32, 48
-const sizes = [16, 32, 48];
+// favicon.ico: PNG-записи 32, 16, 48. Первой — 32: по ней Next ставит sizes="32x32" в <link>.
+// С sizes="16x16" Chrome на экранах обычной плотности берёт ico (точное совпадение с вкладкой) вместо icon.svg.
+const sizes = [32, 16, 48];
 const images = await Promise.all(sizes.map(png));
 const header = Buffer.alloc(6 + 16 * sizes.length);
 header.writeUInt16LE(0, 0);

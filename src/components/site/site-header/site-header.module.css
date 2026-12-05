@@ -509,7 +509,6 @@
 }
 
 .menuGroup > .menuLink {
-  gap: 8px;
   padding: 0;
   border: 0;
   background: none;
@@ -519,7 +518,6 @@
 
 /* Длинный пункт («Методы нанесения») на телефоне переносится на две строки */
 .menuLabel {
-  min-width: 0;
   white-space: normal;
   text-wrap: balance;
 }
