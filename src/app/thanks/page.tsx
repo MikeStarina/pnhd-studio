@@ -16,7 +16,7 @@ const Page: React.FC<{ searchParams: { [n: string]: string | undefined } }> = ({
       text={
         <>
           <OrderNumbers />
-          Менеджер свяжется с&nbsp;тобой в&nbsp;течение 15&nbsp;минут в&nbsp;рабочее время, подтвердит заказ
+          Менеджер напишет тебе в&nbsp;Telegram в&nbsp;рабочее время, подтвердит заказ
           и&nbsp;пришлёт ссылку на&nbsp;оплату.
         </>
       }

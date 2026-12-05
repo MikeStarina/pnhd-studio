@@ -41,7 +41,7 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
   const numbers = data.numbers.length
     ? `${data.numbers.length > 1 ? 'Заявки' : 'Заявка'} ${data.numbers.map((n) => `<span style="color:${LIME};">${esc(n)}</span>`).join(', ')}`
     : '';
-  const lead = 'Менеджер напишет в&nbsp;Telegram в&nbsp;течение 15&nbsp;минут в&nbsp;рабочее время, подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату.';
+  const lead = 'Менеджер напишет тебе в&nbsp;Telegram в&nbsp;рабочее время, подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату.';
   // Шаги заказа, как полоса шагов конструктора: первый пройден, остальные впереди.
   const steps = ['Заявка принята', 'Менеджер подтвердит', 'Оплата', 'Печать'].map((label, i) => `<td class="step" width="25%" valign="top" style="width:25%;padding:0 ${i < 3 ? 6 : 0}px 0 0;">
             <div style="height:4px;line-height:4px;font-size:0;border-radius:2px;background:${i ? LINE_DARK : LIME};">&nbsp;</div>
@@ -150,7 +150,7 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
   const text = [
     'Спасибо за заказ!',
     data.numbers.length ? `${data.numbers.length > 1 ? 'Номера заявок' : 'Номер заявки'}: ${data.numbers.join(', ')}` : '',
-    'Менеджер напишет в Telegram в течение 15 минут в рабочее время, подтвердит заказ и пришлёт ссылку на оплату.',
+    'Менеджер напишет тебе в Telegram в рабочее время, подтвердит заказ и пришлёт ссылку на оплату.',
     '',
     'В твоём заказе:',
     ...data.items.map((x) => `— ${x.name}${x.details.length ? ` (${x.details.join('; ')})` : ''}: ${x.qty} шт, ${rub(x.total)}`),
