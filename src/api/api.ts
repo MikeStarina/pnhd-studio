@@ -23,6 +23,8 @@ import {
   TTagInput,
   IPromocode,
   TPromocodeInput,
+  IStockRow,
+  IStockImportResult,
 } from "@/app/utils/types";
 
 const rawBaseQuery = fetchBaseQuery({
@@ -301,6 +303,19 @@ export const api = createApi({
               { type: "Products", id: "LIST" },
             ]
           : [{ type: "Products", id: "LIST" }],
+    }),
+    importProductStock: builder.mutation<
+      { data: IStockImportResult },
+      { rows: IStockRow[]; dryRun: boolean }
+    >({
+      query: (body) => ({
+        url: "/api/products/stock-import",
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json" },
+      }),
+      // Весь тип, а не LIST: кэш карточки товара держит старые остатки, и её сохранение затёрло бы загруженные.
+      invalidatesTags: (result) => (result?.data.applied ? ["Products"] : []),
     }),
     getProductById: builder.query<{ data: IProduct }, string>({
       query: (id) => ({
@@ -695,6 +710,7 @@ export const {
   useGetCdekPointsQuery,
   useGetCdekDeliveryPriceQuery,
   useCreateOrderMutation,
+  useImportProductStockMutation,
   useCreateLeadMutation,
   usePromocodeValidationMutation,
   useRegisterMutation,

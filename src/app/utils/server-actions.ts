@@ -18,7 +18,7 @@ const SHOP_LIST_PATHS = [
  * Pass previousSlug when the slug changed so the old card path is cleared too.
  */
 export async function revalidateShopData(
-  slug?: string,
+  slug?: string | string[],
   previousSlug?: string
 ) {
   revalidateTag("shopDataTag");
@@ -27,10 +27,11 @@ export async function revalidateShopData(
     revalidatePath(path);
   }
 
-  if (slug) {
-    revalidatePath(`/shop/${slug}`);
+  const slugs = [slug ?? []].flat().filter(Boolean);
+  for (const item of slugs) {
+    revalidatePath(`/shop/${item}`);
   }
-  if (previousSlug && previousSlug !== slug) {
+  if (previousSlug && !slugs.includes(previousSlug)) {
     revalidatePath(`/shop/${previousSlug}`);
   }
 
