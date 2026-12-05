@@ -79,7 +79,7 @@ const SiteHeader: React.FC = () => {
   // Подменю шапки открывается наведением и фокусом (CSS). Escape или выбор пункта прячет его,
   // пока курсор и фокус не уйдут с пункта: иначе панель висела бы под курсором поверх новой страницы
   const [dismissed, setDismissed] = useState<string | null>(null);
-  // Подменю в бургере, раскрытое стрелкой
+  // Подменю в бургере, раскрытое нажатием на пункт
   const [menuGroup, setMenuGroup] = useState<string | null>(null);
   const burger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
@@ -217,7 +217,7 @@ const SiteHeader: React.FC = () => {
             const links = kind === 'catalog' ? catalogMenu : [...methodsMenu, { label: 'Все методы', href: '/methods' }];
             return (
               <div key={item.label} className={styles.menuGroup} style={stagger(i)}>
-                {/* На телефоне крупный пункт сам раскрывает разделы: стрелке рядом с ним не хватает ширины.
+                {/* Крупный пункт сам раскрывает разделы, без значка-стрелки.
                     Ссылка на весь раздел — последней строкой списка */}
                 <button
                   type="button"
@@ -227,9 +227,6 @@ const SiteHeader: React.FC = () => {
                   onClick={() => setMenuGroup(open ? null : item.href)}
                 >
                   <span className={styles.menuLabel}>{item.label}</span>
-                  <span className={styles.menuChevron}>
-                    <Icon name="chevronDown" size={24} />
-                  </span>
                 </button>
                 <div id={id} className={styles.menuSub} hidden={!open}>
                   {links.map((sub) => (
