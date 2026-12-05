@@ -17,9 +17,10 @@ const ENDPOINT = '/api/orders';
  * на оформлении холста нет. Цену сервер считает сам, от клиента — только что и сколько печатать.
  * `number` — номер заявки (issueNumber): он печатается в PDF, и по нему сервер узнаёт повтор той же заявки.
  * `printFiles` — файлы для печати, которые клиент приложил на оформлении.
+ * `promocode` — код с оформления: сервер проверит его сам и снизит сумму заявки.
  */
 export async function buildDesignOrder(
-  design: CartDesign, contacts: OrderContacts, number: string, printFiles: File[] = [],
+  design: CartDesign, contacts: OrderContacts, number: string, printFiles: File[] = [], promocode = '',
 ): Promise<{ number: string; form: FormData }> {
   const garment = (await fetchCatalog()).find((g) => g.id === design.garment.id);
   if (!garment) throw new Error('garment_missing');
@@ -79,6 +80,7 @@ export async function buildDesignOrder(
     lines: price.lines.map((l) => ({ productId: l.productId, color: l.color, sizes: Object.fromEntries(l.sizes) })),
     printSizes: (price.lines[0]?.sides ?? []).map(({ side, wCm, hCm }) => ({ side, wCm, hCm })),
     contacts,
+    ...(promocode ? { promocode } : {}),
     utm: getUtm(),
     clientId: await getClientId(),
     source: readEntry().source,

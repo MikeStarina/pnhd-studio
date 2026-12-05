@@ -14,6 +14,8 @@ export const DIST_DIR = `.next-e2e${SUFFIX}`;
 export const ORDERS_DIR = `data/e2e-orders${SUFFIX}`;
 /** Письма покупателю в тестах не уходят по SMTP, а ложатся сюда JSON-файлами (api/orders/_lib/mail/send.ts). */
 export const MAIL_DIR = `data/e2e-mail${SUFFIX}`;
+/** Заглушка проверки промокодов (e2e/promocode-stub.mjs): сервер сайта сверяет код заявки с ней, а не с боевым API. */
+const PROMOCODE_STUB_PORT = PORT + 1000;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -33,23 +35,27 @@ export default defineConfig({
     },
     { name: 'safari-1440', use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } }, testIgnore: /print-file/ },
   ],
-  webServer: {
-    command: `npx next dev -p ${PORT}`,
-    url: `http://localhost:${PORT}/constructor`,
-    reuseExistingServer: false,
-    timeout: 120_000,
-    env: {
-      NEXT_DIST_DIR: DIST_DIR,
-      ORDER_STORE_DIR: ORDERS_DIR,
-      MAIL_TEST_DIR: MAIL_DIR,
-      MAIL_LOGIN: '',
-      MAIL_PASS: '',
-      // Пустые значения перекрывают .env.local: заявки из тестов не должны попасть в настоящий канал.
-      ORDER_BITRIX_WEBHOOK: '',
-      ORDER_TELEGRAM_BOT_TOKEN: '',
-      ORDER_TELEGRAM_CHAT_ID: '',
-      NEXT_PUBLIC_YM_COUNTER_ID: '',
-      ORDER_LEDGER_TOKEN: 'e2e-ledger-password',
+  webServer: [
+    { command: `node e2e/promocode-stub.mjs ${PROMOCODE_STUB_PORT}`, port: PROMOCODE_STUB_PORT, reuseExistingServer: false },
+    {
+      command: `npx next dev -p ${PORT}`,
+      url: `http://localhost:${PORT}/constructor`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        NEXT_DIST_DIR: DIST_DIR,
+        ORDER_STORE_DIR: ORDERS_DIR,
+        MAIL_TEST_DIR: MAIL_DIR,
+        MAIL_LOGIN: '',
+        MAIL_PASS: '',
+        // Пустые значения перекрывают .env.local: заявки из тестов не должны попасть в настоящий канал.
+        ORDER_BITRIX_WEBHOOK: '',
+        ORDER_TELEGRAM_BOT_TOKEN: '',
+        ORDER_TELEGRAM_CHAT_ID: '',
+        NEXT_PUBLIC_YM_COUNTER_ID: '',
+        ORDER_LEDGER_TOKEN: 'e2e-ledger-password',
+        ORDER_PROMOCODE_API_URL: `http://localhost:${PROMOCODE_STUB_PORT}`,
+      },
     },
-  },
+  ],
 });

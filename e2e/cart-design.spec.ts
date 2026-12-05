@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { ORDERS_DIR } from '../playwright.config';
-import { addToCart, fillCheckout, mainButton, openConstructor, readStored, solidPng, storedCount, uploadImage } from './helpers';
+import { acceptedNumber, addToCart, fillCheckout, mainButton, openConstructor, readStored, solidPng, storedCount, uploadImage } from './helpers';
 
 /**
  * Изделие из конструктора идёт в корзину (adr/0001): позиция «свой принт» с превью и окончательной ценой,
@@ -319,4 +319,60 @@ test('каталог принят, изделие сорвалось, стран
   await expect(page).toHaveURL(/\/thanks\?from=checkout$/, { timeout: 60_000 });
   expect(catalogOrders).toHaveLength(1);
   expect(designPosts).toBe(2);
+});
+
+test('промокод действует на весь чек: изделие с принтом уходит в заявку со скидкой, сумма совпадает с экраном', async ({ page }) => {
+  // Браузер проверяет код в api.pnhd.ru (перехват), сервер сайта — в заглушке e2e/promocode-stub.mjs: там тот же E2E10.
+  await page.route('**/api/promocodes/**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ promocode: [{ name: 'E2E10', mechanic: 'discount', discounted_item: 'all', discount_ratio: 0.9, message: '', _id: 'e2e-1' }] }),
+  }));
+  await openConstructor(page);
+  await uploadImage(page, 'logo.png', solidPng(1000, 1000, [255, 0, 170]));
+  await addToCart(page, { M: 2 });
+
+  await fillCheckout(page);
+  await page.getByLabel('Промокод').fill('E2E10');
+  await page.getByRole('button', { name: 'Применить' }).click();
+  const status = page.getByRole('status').filter({ hasText: 'E2E10' });
+  await expect(status).toHaveText(/^Промокод\sE2E10\sприменён$/);
+
+  const amount = async (label: string) =>
+    Number((await page.locator('dt', { hasText: label }).locator('+ dd').innerText()).replace(/\D/g, ''));
+  const full = await amount('Товары');
+  const discounted = await amount('Со скидкой');
+  expect(discounted).toBeLessThan(full);
+
+  const number = await acceptedNumber(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks\?from=checkout$/, { timeout: 60_000 });
+
+  const { meta } = await readStored(await number());
+  expect(meta.total).toBe(discounted);
+  expect(meta.order.promocode).toEqual({ name: 'E2E10', percent: 10, fullTotal: full });
+});
+
+test('скидке от браузера сервер не верит: код, которого нет в бэкенде, оставляет полную цену и предупреждение менеджеру', async ({ page }) => {
+  // Браузеру «подтверждаем» FAKE20, а в бэкенде (заглушке сервера) такого кода нет.
+  await page.route('**/api/promocodes/**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ promocode: [{ name: 'FAKE20', mechanic: 'discount', discounted_item: 'all', discount_ratio: 0.8, message: '', _id: 'fake' }] }),
+  }));
+  await openConstructor(page);
+  await uploadImage(page, 'logo.png', solidPng(1000, 1000, [255, 0, 170]));
+  await addToCart(page, { M: 1 });
+
+  await fillCheckout(page);
+  await page.getByLabel('Промокод').fill('FAKE20');
+  await page.getByRole('button', { name: 'Применить' }).click();
+  const full = Number((await page.locator('dt', { hasText: 'Товары' }).locator('+ dd').innerText()).replace(/\D/g, ''));
+
+  const number = await acceptedNumber(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks\?from=checkout$/, { timeout: 60_000 });
+
+  const { meta } = await readStored(await number());
+  expect(meta.total).toBe(full);
+  expect(meta.order.promocode).toBeUndefined();
+  expect(meta.order.warnings).toContain('Промокод FAKE20 не действует — цена без скидки, сверить с клиентом');
 });

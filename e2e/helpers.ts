@@ -157,6 +157,8 @@ export interface StoredMeta {
     sides: string[];
     lines: Array<{ qty: number; perItem: number }>;
     promo?: boolean;
+    promocode?: { name: string; percent: number; fullTotal: number };
+    warnings?: string[];
     contacts: { email: string; telegram?: string; comment?: string };
   };
   files: Array<{ name: string; type: string }>;

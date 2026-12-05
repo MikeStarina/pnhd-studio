@@ -6,6 +6,8 @@ import type { SideBounds } from '@/features/constructor/model/pricing';
 import { methodsLabel, type Garment, type PrintMethod, type Side } from '@/features/constructor/model/types';
 import { newOrderNumber, ORDER_NUMBER } from './number';
 import { priceOrder, type RequestedLine } from './price';
+import { findPromocode } from './promocode';
+import { designPromoRatio, designPromoTotal } from '@/features/constructor/cart/promocode';
 import { printPdf } from './print-pdf';
 import { findOrder } from './store';
 import { telegramNick } from '@/app/utils/telegram';
@@ -22,8 +24,10 @@ export interface Order {
   lines: OrderLine[];
   /** Всего штук по всем цветам. */
   qty: number;
-  /** Сумма, посчитанная сервером по каталогу и прайсу (см. price.ts); цена от клиента не принимается. */
+  /** Сумма к оплате, посчитанная сервером по каталогу и прайсу (см. price.ts) и промокоду; цена от клиента не принимается. */
   total: number;
+  /** Промокод оформления снизил сумму: код, скидка в процентах и сумма без него. */
+  promocode?: { name: string; percent: number; fullTotal: number };
   /** Печать по сторонам: формат и габарит, в порядке OrderLine.sides. */
   prints: Array<{ side: Side; method: PrintMethod; format: string; wCm: number; hCm: number }>;
   /**
@@ -327,11 +331,15 @@ export async function parseOrder(req: Request): Promise<Order> {
   }
   const priced = priceOrder(catalog, method as PrintMethod, requested, printPx, claimed);
   if (!priced) throw new BadOrder('bad_product');
-  const { lines, qty, total, promo } = priced;
+  const { lines, qty, promo } = priced;
+  const { total, promocode, promocodeWarning } = await applyPromocode(str(raw.promocode, 40), priced.total, priced.garmentType);
   const printSides = priced.sides.map((x) => x.side);
   const prints = priced.sides.map(({ side, method: m, format, wCm, hCm }) => ({ side, method: m, format, wCm, hCm }));
-  const warnings = priced.sides.filter((x) => x.oversize).map((x) =>
-    `${cap(SIDE_NAME[x.side])}: принт крупнее формата ${x.format} — цену подтвердить с клиентом`);
+  const warnings = [
+    ...priced.sides.filter((x) => x.oversize).map((x) =>
+      `${cap(SIDE_NAME[x.side])}: принт крупнее формата ${x.format} — цену подтвердить с клиентом`),
+    ...(promocodeWarning ? [promocodeWarning] : []),
+  ];
   // Тот же файл печати в PDF точно в размер принта — для макетчика и печатной машины.
   for (const x of priced.sides) {
     const png = printFiles[x.side];
@@ -354,7 +362,7 @@ export async function parseOrder(req: Request): Promise<Order> {
     fingerprint,
     garment: { name: priced.garmentName },
     // Метод по сторонам («dtg + dtf»): рукава печатаем DTF при любом выборе.
-    method: methodsLabel(method as PrintMethod, printSides).toLowerCase(), lines, qty, total, prints, warnings, promo, contacts, utm,
+    method: methodsLabel(method as PrintMethod, printSides).toLowerCase(), lines, qty, total, ...(promocode ? { promocode } : {}), prints, warnings, promo, contacts, utm,
     clientId: /^\d{5,30}$/.test(str(raw.clientId, 40)) ? str(raw.clientId, 40) : '',
     source: /^[\w.:-]{1,40}$/.test(str(raw.source, 40)) ? str(raw.source, 40) : '',
     page: /^https?:\/\//.test(str(raw.page, 300)) ? str(raw.page, 300) : '',
@@ -362,6 +370,21 @@ export async function parseOrder(req: Request): Promise<Order> {
     files,
     rejectedFiles,
   };
+}
+
+/**
+ * Промокод с оформления: сервер проверяет его в бэкенде каталога сам, скидке от клиента не верит.
+ * Код не подтвердился или бэкенд не ответил — заявка всё равно принимается по полной цене,
+ * а менеджер видит предупреждение и сверяет цену с клиентом.
+ */
+async function applyPromocode(name: string, fullTotal: number, type: Garment['type']) {
+  if (!name) return { total: fullTotal };
+  const found = await findPromocode(name).catch(() => undefined);
+  if (found === undefined) return { total: fullTotal, promocodeWarning: `Промокод ${name} не удалось проверить — цена без скидки, сверить с клиентом` };
+  if (!found) return { total: fullTotal, promocodeWarning: `Промокод ${name} не действует — цена без скидки, сверить с клиентом` };
+  const total = designPromoTotal(fullTotal, found, type);
+  if (total >= fullTotal) return { total: fullTotal };
+  return { total, promocode: { name: found.name, percent: Math.round((1 - designPromoRatio(found, type)) * 100), fullTotal } };
 }
 
 /** Блок текста заявки: подзаголовок (у первого блока нет) и строки. */
@@ -408,7 +431,11 @@ export function orderSections(o: Order): OrderSection[] {
     })),
     {
       title: `Итого: ${o.qty} шт, ${rub(o.total)}`,
-      lines: ['по расчёту конструктора, перед счётом проверить', o.promo ? PROMO_TEXT.order : ''],
+      lines: [
+        'по расчёту конструктора, перед счётом проверить',
+        o.promocode ? `Промокод ${o.promocode.name}: −${o.promocode.percent}%, без него ${rub(o.promocode.fullTotal)}` : '',
+        o.promo ? PROMO_TEXT.order : '',
+      ],
     },
     { title: 'Связанные заказы', lines: said.filter(isOrderNote) },
     {
