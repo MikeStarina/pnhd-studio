@@ -501,7 +501,7 @@
   text-transform: uppercase;
 }
 
-/* Пункт бургера с подменю: крупный пункт-кнопка со стрелкой, разделы раскрываются под ним обычным текстом */
+/* Пункт бургера с подменю: крупный пункт-кнопка без значка, разделы раскрываются под ним обычным текстом */
 .menuGroup {
   display: flex;
   flex-direction: column;
@@ -517,21 +517,11 @@
   cursor: pointer;
 }
 
-/* Длинный пункт («Методы нанесения») на телефоне переносится на две строки, чтобы стрелка поместилась */
+/* Длинный пункт («Методы нанесения») на телефоне переносится на две строки */
 .menuLabel {
   min-width: 0;
   white-space: normal;
   text-wrap: balance;
-}
-
-.menuChevron {
-  display: inline-flex;
-  flex-shrink: 0;
-  transition: transform var(--duration) var(--ease);
-}
-
-.menuLink[aria-expanded='true'] .menuChevron {
-  transform: rotate(180deg);
 }
 
 .menuSub {
