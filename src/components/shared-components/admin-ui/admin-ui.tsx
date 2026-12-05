@@ -12,6 +12,9 @@ type ButtonProps = {
   /** Мелкая кнопка внутри строки */
   small?: boolean;
   href?: string;
+  /** Ссылка на файл или чужой адрес: обычный <a>, открывается в новой вкладке. С download — скачивание. */
+  external?: boolean;
+  download?: string;
   children: React.ReactNode;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "className" | "style">;
 
@@ -21,6 +24,8 @@ export const AdminButton: React.FC<ButtonProps> = ({
   wide = false,
   small = false,
   href,
+  external = false,
+  download,
   children,
   type = "button",
   ...rest
@@ -28,6 +33,13 @@ export const AdminButton: React.FC<ButtonProps> = ({
   const className = [styles.button, styles[variant], wide && styles.wide, small && styles.small]
     .filter(Boolean)
     .join(" ");
+  if (href && external) {
+    return (
+      <a href={href} download={download} target="_blank" rel="noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  }
   return href ? (
     <Link href={href} className={className}>
       {children}
@@ -128,7 +140,12 @@ export const AdminThumb: React.FC<{ src?: string; alt?: string }> = ({ src, alt 
     <span className={styles.thumb} aria-hidden />
   );
 
-const badgeClass = { on: styles.badgeOn, off: styles.badgeOff, error: styles.badgeError };
+const badgeClass = {
+  on: styles.badgeOn,
+  off: styles.badgeOff,
+  error: styles.badgeError,
+  warn: styles.badgeWarn,
+};
 
 export const AdminBadge: React.FC<{ tone: keyof typeof badgeClass; children: React.ReactNode }> = ({
   tone,

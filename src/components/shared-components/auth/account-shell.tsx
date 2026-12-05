@@ -7,6 +7,7 @@ import { useGetMeQuery } from "@/api/api";
 import styles from "@/components/shared-components/admin-ui/admin-ui.module.css";
 
 const ADMIN_SECTIONS = [
+  { href: "/profile/orders", label: "Заявки" },
   { href: "/profile/products", label: "Товары" },
   { href: "/profile/categories", label: "Категории" },
   { href: "/profile/tags", label: "Теги" },
