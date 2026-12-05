@@ -10,14 +10,15 @@ const app = `${root}src/app/`;
 
 const ink = '#050505';
 const lime = '#b4fb53';
+const blue = '#1d19ea';
 
 // «Игла» из логотипа: берём контур как есть
 const asterisk = await readFile(`${root}public/brand/asterisk.svg`, 'utf8');
 const needle = asterisk.match(/<path d="([^"]+)"/)[1];
 
-// icon.svg (Chrome, Firefox): без фона, на всю клетку; чёрная на светлых вкладках, салатовая на тёмных
+// icon.svg (Chrome, Firefox): без фона, на всю клетку; фирменная синяя на светлых вкладках, салатовая на тёмных
 const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<style>.star{fill:${ink}}@media (prefers-color-scheme:dark){.star{fill:${lime}}}</style>
+<style>.star{fill:${blue}}@media (prefers-color-scheme:dark){.star{fill:${lime}}}</style>
 <svg x="0" y="2" width="64" height="60" viewBox="568 0 195 184"><path d="${needle}" class="star"/></svg>
 </svg>
 `;
