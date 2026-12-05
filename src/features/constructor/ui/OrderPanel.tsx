@@ -88,7 +88,7 @@ export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
   const curQty = price?.current?.qty ?? 0;
   // Цвет пока пустой, а другие набраны — предлагаем взять их размеры (только те, что есть у этого цвета).
   const copyFrom = curQty ? [] : lines.filter((l) => l.productId !== variant?.productId && l.sizes.some(([k]) => variant?.sizes.includes(k)));
-  // Набранное у других моделей в заявку не идёт: в одной заявке одна модель.
+  // Кнопка «В корзину» кладёт только открытую модель: набранное у других добавляют из их экрана, заявка собирается в корзине.
   const elsewhere = garments
     .filter((g) => g.id !== garment?.id)
     .map((g) => ({ g, qty: g.variants.reduce((n, v) => n + variantQty(quantities, v), 0) }))
@@ -162,7 +162,7 @@ export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
       )}
       {elsewhere.map(({ g, qty }) => (
         <p key={g.id} className={o.elsewhere}>
-          У&nbsp;модели «{g.name}» набрано {qty}&nbsp;шт&nbsp;— они не&nbsp;в&nbsp;этой заявке: в&nbsp;одной заявке одна модель.{' '}
+          У&nbsp;модели «{g.name}» набрано {qty}&nbsp;шт&nbsp;— в&nbsp;корзину они добавляются отдельно, а&nbsp;оформляются одной заявкой.{' '}
           <button type="button" className={o.inlineLink} onClick={() => openGarment(g.id)}>Открыть</button>
         </p>
       ))}
