@@ -1,4 +1,4 @@
-import { orderText, type Order } from './parse';
+import { itemsOf, orderText, type Order } from './parse';
 
 /** Предел длины сообщения Telegram — 4096 символов. */
 const MAX_TEXT = 4000;
@@ -31,10 +31,12 @@ export async function sendToTelegram(o: Order, token: string, chat: string): Pro
   // Сообщение уже у менеджера: если файл не дошёл, заявку не отклоняем (повтор дал бы дубль),
   // а пишем об этом в тот же чат.
   const failed: string[] = [];
+  const multi = itemsOf(o).length > 1;
   for (const f of o.files) {
     const fd = new FormData();
     fd.append('chat_id', chat);
-    fd.append('caption', f.title);
+    // В заявке с несколькими изделиями подпись называет изделие.
+    fd.append('caption', multi && f.item !== undefined ? `Изделие ${f.item + 1}. ${f.title}` : f.title);
     fd.append('document', f.file, f.name);
     if (!(await tg('sendDocument', fd))) failed.push(f.name);
   }

@@ -1,6 +1,6 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { acceptedNumber, addToCart, fillCheckout, mainButton, openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
+import { acceptedNumber, addToCart, fillCheckout, mainButton, openConstructor, orderAndSubmit, solidPng, twoDesignsInCart, uploadImage } from './helpers';
 
 /** Клиент получает номер сразу, а в Битрикс заявка уходит в фоне: журнал заглушки читаем после доставки. */
 const delivered = (n: string) => expect.poll(async () =>
@@ -92,6 +92,45 @@ test('описание сделки: позиции по цветам с заг�
   expect(text).not.toContain('Источник входа');
 });
 
+test('несколько изделий со своим принтом — одна сделка: все позиции в описании, файлы всех изделий в ленте', async ({ page }) => {
+  const log = process.env.BITRIX_STUB_LOG;
+  test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+
+  await page.route(/mc\.yandex\.ru/, (r) => r.abort());
+  await twoDesignsInCart(page);
+  await fillCheckout(page);
+  const number = await acceptedNumber(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  const n = await number();
+  await delivered(n);
+
+  const calls = (await readFile(log!, 'utf8')).trim().split('\n')
+    .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
+  const deals = calls.filter((c) => c.method === 'crm.deal.add' && c.body.fields.UF_CRM_1700558521016 === n);
+  expect(deals).toHaveLength(1);
+  const deal = deals[0].body.fields;
+  expect(deal.TITLE).toBe(`Конструктор № ${n}: 2 изд., Футболка REGULAR, Футболка OVERSIZE, 3 шт`);
+  const rub = '[\\d\\u00a0\\u202f ]+ ₽';
+  const position = (i: number, name: string, sizes: string, qty: number) =>
+    `<b>Изделие ${i} из 2</b><br>${name}, [^<]+ — ${rub} за шт<br>Размеры: ${sizes}<br>`
+    + `Печать DT[FG]: перед, формат A\\d \\(примерно \\d+ × \\d+ см\\) — ${rub} за шт<br>`
+    + `Сумма: ${rub} × ${qty} шт = ${rub}<br><br>`;
+  expect(String(deal.COMMENTS)).toMatch(new RegExp(
+    `^🧩 Заявка № ${n} из конструктора<br><br>${position(1, 'Футболка REGULAR', 'M — 2 шт', 2)}${position(2, 'Футболка OVERSIZE', 'L — 1 шт', 1)}`
+    + `<b>Итого: 3 шт, ${rub}</b>`,
+  ));
+  expect(deal.OPPORTUNITY).toBe(6800);
+
+  // Файлы обоих изделий — в ленте одной сделки; PDF заказа один.
+  const sent = calls.filter((c) => c.method === 'crm.timeline.comment.add')
+    .flatMap((c) => ((c.body.fields.FILES ?? []) as Array<[string, string]>).map(([name]) => name))
+    .filter((name) => name.includes(n));
+  for (const part of [`${n}_print_front.pdf`, `${n}_2_print_front.pdf`, `${n}_1_maket.jpg`, `${n}_2_maket.jpg`, 'first', 'second']) {
+    expect(sent.some((name) => name.includes(part)), `${part} в ${sent.join(', ')}`).toBe(true);
+  }
+  expect(sent.filter((name) => name.includes(`order_${n}`))).toHaveLength(1);
+});
+
 /**
  * Заявка, сохранённая прошлым процессом и не доставленная: кладём её запись прямо в хранилище, цикл повтора
  * отправляет её в Битрикс. Возвращает описание созданной сделки.
@@ -137,6 +176,26 @@ test('заявка, сохранённая до разбивки цены, по�
     + '<b>Позиция</b><br>Футболка REGULAR, черный<br>Размеры: M — 2 шт<br>Печать DTF: перед A5 ≈15×15 см<br>Сумма: 1\u00a0750 ₽ × 2 шт = 3\u00a0500 ₽<br><br>'
     + '<b>Итого: 2 шт, 3\u00a0500 ₽</b><br>по расчёту конструктора, перед счётом проверить<br><br>'
     + '<b>Клиент</b><br>Тест Автотестов<br>+79001234567, autotest@example.com<br>Telegram: @pinhead_test, https://t.me/pinhead_test<br>Получение: самовывоз из студии');
+});
+
+test('заявка с несколькими изделиями, сохранённая на диске, после перезапуска уходит одной сделкой со всеми позициями', async () => {
+  test.skip(!process.env.BITRIX_STUB_LOG, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+
+  const item = (name: string, color: string, qty: number) => ({
+    garment: { name }, method: 'dtf', qty, total: 1500 * qty, fullTotal: 1500 * qty, promo: false,
+    lines: [{ color, sizes: [['M', qty]], qty, garment: 1000, garmentFull: 1000, sides: [{ side: 'front', price: 500 }], perItem: 1500, total: 1500 * qty }],
+    prints: [{ side: 'front', method: 'dtf', format: 'A4', wCm: 21, hCm: 30 }],
+  });
+  const [first, second] = [item('Футболка REGULAR', 'черный', 2), item('Худи', 'белый', 1)];
+  const text = await resendStored('ST-9994', {
+    garment: first.garment, method: first.method, lines: first.lines, prints: first.prints, promo: false,
+    items: [first, second], qty: 3, total: 4500, warnings: [], rejectedFiles: [],
+    contacts: LEGACY_ORDER.contacts, utm: {}, clientId: '', source: '', page: '', roistat: '',
+  });
+  expect(text).toContain('<b>Изделие 1 из 2</b><br>Футболка REGULAR, черный — 1\u00a0000 ₽ за шт<br>Размеры: M — 2 шт<br>');
+  expect(text).toContain('<b>Изделие 2 из 2</b><br>Худи, белый — 1\u00a0000 ₽ за шт<br>Размеры: M — 1 шт<br>');
+  expect(text).toContain('Сумма: 1\u00a0500 ₽ × 2 шт = 3\u00a0000 ₽');
+  expect(text).toContain('<b>Итого: 3 шт, 4\u00a0500 ₽</b>');
 });
 
 test('служебные строки оформления — в «Связанные заказы», слова клиента — отдельным блоком, «Проверить» они не включают', async () => {

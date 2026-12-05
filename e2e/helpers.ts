@@ -116,6 +116,22 @@ export async function fillCheckout(page: Page, feedback = 'Автотест: в�
   await page.getByLabel(/согласие\sна\sобработку/).check();
 }
 
+/** Кладёт в корзину две разные вещи: футболку REGULAR (M×2) и футболку OVERSIZE (L×1) с другой картинкой. */
+export async function twoDesignsInCart(page: Page) {
+  await openConstructor(page);
+  await uploadImage(page, 'first.png', solidPng(1200, 1200, [255, 0, 170]));
+  await addToCart(page, { M: 2 });
+  const dialog = page.getByRole('dialog', { name: 'Добавлено в корзину' });
+  await dialog.getByRole('button', { name: 'Сделать ещё вариант' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio').filter({ hasText: /^OVERSIZE\s*\d/ }).filter({ hasNotText: '92/8' }).click();
+  await uploadImage(page, 'second.png', solidPng(900, 900, [20, 120, 255]));
+  await addToCart(page, { L: 1 });
+  await dialog.getByRole('button', { name: 'Перейти в корзину' }).click();
+  await expect(page).toHaveURL(/\/cart$/, { timeout: 90_000 });
+  await expect(page.getByRole('listitem').filter({ hasText: 'свой принт' })).toHaveCount(2);
+}
+
 /**
  * Номер, под которым наш сервер принял заявку: выдаёт его `/api/orders/number`, а принятие видно по статусу
  * `/api/orders`. Саму заявку не перехватываем: в WebKit `route.fetch()` теряет тело multipart с файлами,

@@ -51,6 +51,36 @@ export interface Order {
   files: OrderFile[];
   /** Файлы для печати от клиента, которые не приняли: формат не сошёлся с расширением. */
   rejectedFiles: string[];
+  /**
+   * Все изделия заявки по порядку — только когда их несколько. Поля garment, method, lines, prints выше повторяют
+   * первое изделие, qty и total — сумма по всем. Читать изделия — через itemsOf.
+   */
+  items?: OrderItem[];
+}
+
+/** Изделия заявки: у заявки с одним изделием (и у сохранённых прежде) оно собирается из полей самой заявки. */
+export const itemsOf = (o: Pick<Order, 'garment' | 'method' | 'lines' | 'prints' | 'qty' | 'total' | 'promo' | 'legacy' | 'promocode' | 'items'>): OrderItem[] =>
+  o.items ?? [{
+    garment: o.garment, method: o.method, lines: o.lines, prints: o.prints, qty: o.qty, total: o.total,
+    fullTotal: o.promocode?.fullTotal ?? o.total, promo: o.promo, legacy: o.legacy,
+  }];
+
+/**
+ * Изделие заявки. Корзина с несколькими изделиями со своим принтом уходит одной заявкой: у каждого изделия своя модель,
+ * метод, цвета и печать. Если изделие одно, поля Order.garment, lines, prints… и есть оно (см. itemsOf).
+ */
+export interface OrderItem {
+  garment: { name: string };
+  method: string;
+  lines: OrderLine[];
+  prints: Order['prints'];
+  qty: number;
+  /** Сумма изделия к оплате: с промокодом, если он действует. */
+  total: number;
+  /** Сумма изделия без промокода. */
+  fullTotal: number;
+  promo: boolean;
+  legacy?: Order['legacy'];
 }
 
 export interface OrderLine {
@@ -84,6 +114,8 @@ export interface OrderFile {
   /** У превью: цвет и сторона — подписи на общей картинке макетов. У PDF печати — сторона для порядка в сделке. */
   color?: string;
   side?: Side;
+  /** Номер изделия заявки (с нуля). Нет у общих файлов — приложенных на оформлении и PDF заказа — и у сохранённых до этого поля. */
+  item?: number;
 }
 
 export class BadOrder extends Error {
@@ -108,12 +140,16 @@ const PRINT_KEY = /^print_(front|back|pocket|sleeve_left|sleeve_right)$/;
 const METHODS = ['dtf', 'dtg'];
 const UTM_KEYS = ['source', 'medium', 'campaign', 'content', 'term'];
 const MB = 1024 * 1024;
-/** Не больше цветов в заявке: по ним же нумеруются превью. */
+/** Не больше цветов у изделия заявки: по ним же нумеруются превью. */
 const MAX_LINES = 20;
-/** Общий предел размера всех файлов заявки. */
+/** Не больше изделий в заявке. */
+const MAX_ITEMS = 10;
+/** Общий предел размера всех файлов заявки с одним изделием. */
 const TOTAL_MAX_MB = 300;
-/** Предел всего запроса: файлы плюс запас на JSON заявки и разметку multipart. Проверяется до чтения тела. */
-const BODY_MAX = (TOTAL_MAX_MB + 5) * MB;
+/** То же для заявки с несколькими изделиями: у каждого свои файлы печати и превью, но не по 300 МБ на каждое. */
+const TOTAL_MAX_MULTI_MB = 450;
+/** Предел всего запроса: файлы плюс запас на JSON заявки и разметку multipart. Проверяется до чтения тела, когда число изделий ещё не известно. */
+const BODY_MAX = (TOTAL_MAX_MULTI_MB + 5) * MB;
 const PNG = ['image/png'];
 const IMAGES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 
@@ -191,6 +227,10 @@ export const sameOrigin = (req: Request) => {
   return !origin || originHost(origin) === siteHost(req);
 };
 
+/** Изделие заявки так, как его прислал клиент: метод, цвета с размерами и габарит принта. Файлы изделия — в полях с префиксом `i<номер>_` (у первого префикса нет). */
+interface RawItem { method: string; lines: unknown[]; printSizes: unknown }
+const FILE_PREFIX = /^i(\d{1,2})_(.+)$/;
+
 /** Разбирает и проверяет multipart-заявку. Бросает BadOrder с кодом ошибки. */
 export async function parseOrder(req: Request): Promise<Order> {
   // Браузер шлёт Origin с каждым POST: заявку с чужого сайта не принимаем.
@@ -222,13 +262,20 @@ export async function parseOrder(req: Request): Promise<Order> {
     number = await newOrderNumber();
   }
 
+  // Изделия: первое — в самой заявке, остальные (корзина с несколькими изделиями) — в items.
+  const rest = Array.isArray(raw.items) ? raw.items.map(obj) : [];
+  if (rest.length >= MAX_ITEMS) throw new BadOrder('bad_request');
+  const rawItems: RawItem[] = [raw, ...rest].map((x) => ({
+    method: str(x.method, 8), lines: Array.isArray(x.lines) ? x.lines : [], printSizes: x.printSizes,
+  }));
+  const totalMaxMb = rawItems.length > 1 ? TOTAL_MAX_MULTI_MB : TOTAL_MAX_MB;
+
   // Файлы: только ожидаемые поля, по одному на поле, нужного типа и размера.
-  const rawOrderLines: unknown[] = Array.isArray(raw.lines) ? raw.lines : [];
   const files: OrderFile[] = [];
   const rejectedFiles: string[] = [];
   const seen = new Set<string>();
-  const printPx: Partial<Record<Side, { w: number; h: number }>> = {};
-  const printFiles: Partial<Record<Side, File>> = {};
+  const printPx = rawItems.map((): Partial<Record<Side, { w: number; h: number }>> => ({}));
+  const printFiles = rawItems.map((): Partial<Record<Side, File>> => ({}));
   let totalSize = 0;
   for (const [key, v] of form.entries()) {
     if (typeof v === 'string') continue;
@@ -238,7 +285,7 @@ export async function parseOrder(req: Request): Promise<Order> {
       seen.add(key);
       if (v.size > PRINT_FILES.maxMb * MB) throw new BadOrder('file_too_large', 413);
       totalSize += v.size;
-      if (totalSize > TOTAL_MAX_MB * MB) throw new BadOrder('file_too_large', 413);
+      if (totalSize > totalMaxMb * MB) throw new BadOrder('file_too_large', 413);
       // Нераспознанный файл заявку не роняет: менеджер увидит его имя в тексте и запросит макет иначе.
       const ext = fileExt(v.name);
       const head = new Uint8Array(await v.slice(0, HEAD_BYTES).arrayBuffer());
@@ -250,38 +297,47 @@ export async function parseOrder(req: Request): Promise<Order> {
       files.push({ title: 'Файл для печати от клиента', name: `${number}_file_${attachment[1]}_${base}.${ext}`, file: v, kind: 'client' });
       continue;
     }
-    const rule = FILE_RULES.find((r) => r.key.test(key));
-    if (!rule || seen.has(key)) throw new BadOrder('bad_file_field');
+    // Поле изделия: «i1_print_front» — файл второго изделия, без префикса — первого.
+    const prefixed = key.match(FILE_PREFIX);
+    const item = prefixed ? Number(prefixed[1]) : 0;
+    const field = prefixed ? prefixed[2] : key;
+    if (prefixed && (item === 0 || item >= rawItems.length)) throw new BadOrder('bad_file_field');
+    const rule = FILE_RULES.find((r) => r.key.test(field));
+    // PDF заказа один на заявку: в полях изделий его нет.
+    if (!rule || seen.has(key) || (prefixed && rule.kind === 'order_pdf')) throw new BadOrder('bad_file_field');
     seen.add(key);
     if (!rule.types.includes(v.type) || v.size === 0) throw new BadOrder('bad_file');
     if (v.size > rule.maxMb * MB) throw new BadOrder('file_too_large', 413);
     totalSize += v.size;
-    if (totalSize > TOTAL_MAX_MB * MB) throw new BadOrder('file_too_large', 413);
+    if (totalSize > totalMaxMb * MB) throw new BadOrder('file_too_large', 413);
     const kind = FILE_KINDS[v.type];
     const head = new Uint8Array(await v.slice(0, HEAD_BYTES).arrayBuffer());
     if (!kind.looksRight(head)) throw new BadOrder('bad_file');
-    const m = key.match(rule.key)!;
+    const m = field.match(rule.key)!;
     // Размер файла печати в пикселях — из заголовка PNG (IHDR): по нему сервер считает габарит принта.
-    if (PRINT_KEY.test(key)) {
+    if (PRINT_KEY.test(field)) {
       if (head.length < 24) throw new BadOrder('bad_file');
       const dv = new DataView(head.buffer, head.byteOffset);
-      printPx[m[1] as Side] = { w: dv.getUint32(16), h: dv.getUint32(20) };
-      printFiles[m[1] as Side] = v;
+      printPx[item][m[1] as Side] = { w: dv.getUint32(16), h: dv.getUint32(20) };
+      printFiles[item][m[1] as Side] = v;
     }
-    // Превью по цветам: индекс — номер строки заявки, в подписи нужен её цвет.
-    const pv = key.match(PREVIEW_KEY);
-    const color = pv ? str(obj(rawOrderLines[Number(pv[1])]).color, 60) : '';
+    // Превью по цветам: индекс — номер строки изделия, в подписи нужен её цвет.
+    const pv = field.match(PREVIEW_KEY);
+    const color = pv ? str(obj(rawItems[item].lines[Number(pv[1])]).color, 60) : '';
     const title = pv ? `Макет на изделии: ${color ? `${color}, ` : ''}${SIDE_NAME[pv[2]]}` : rule.title(m);
     // Файлы клиента нумеруем: два из них могут называться одинаково (на iPhone все фото — image.jpg).
-    const base = safeName(v.name.replace(/\.[^.]*$/, ''), key);
-    const name = key.startsWith('original_') ? `${number}_${key.slice('original_'.length)}_${base}` : `${number}_${base}`;
+    // Файлы второго и следующих изделий — с номером изделия: у разных изделий имена полей одинаковые.
+    const tag = item ? `${number}_${item + 1}` : number;
+    const base = safeName(v.name.replace(/\.[^.]*$/, ''), field);
+    const name = field.startsWith('original_') ? `${tag}_${field.slice('original_'.length)}_${base}` : `${tag}_${base}`;
     files.push({
       title, name: `${name}.${kind.ext}`, file: v, kind: rule.kind,
+      ...(rule.kind === 'order_pdf' ? {} : { item }),
       ...(pv ? { color, side: pv[2] as Side } : {}),
       ...(rule.kind === 'print_pdf' ? { side: m[1] as Side } : {}),
     });
   }
-  if (![...seen].some((k) => PRINT_KEY.test(k))) throw new BadOrder('no_print_file');
+  if (!printPx.every((px) => Object.keys(px).length)) throw new BadOrder('no_print_file');
 
   const c = obj(raw.contacts);
   // Ника нет у заявок со старых страниц, открытых до выкладки поля: такие принимаем
@@ -301,27 +357,7 @@ export async function parseOrder(req: Request): Promise<Order> {
   }
   if (c.consent !== true) throw new BadOrder('no_consent');
 
-  const method = str(raw.method, 8);
-  if (!METHODS.includes(method)) throw new BadOrder('bad_method');
-
-  // От клиента берём только что и сколько: изделие (productId) и количество по размерам. Цену считает сервер.
-  const requested: RequestedLine[] = rawOrderLines.slice(0, MAX_LINES).map(obj).map((l) => ({
-    productId: str(l.productId, 40),
-    sizes: Object.fromEntries(Object.entries(obj(l.sizes))
-      .slice(0, 40)
-      .map(([k, n]): [string, number] => [str(k, 12), Math.round(Number(n))])
-      .filter(([k, n]) => k && n > 0 && n <= 999)),
-  })).filter((l) => l.productId && Object.keys(l.sizes).length);
-  if (!requested.length) throw new BadOrder('no_sizes');
-
-  // Габарит принта, который посчитал конструктор: сервер возьмёт не меньше, чем выходит по файлу печати.
-  const claimed: SideBounds = {};
-  for (const x of (Array.isArray(raw.printSizes) ? raw.printSizes : []).map(obj)) {
-    const [w, h] = [Number(x.wCm), Number(x.hCm)];
-    if (typeof x.side === 'string' && x.side in SIDE_NAME && w > 0 && h > 0 && w < 1000 && h < 1000) {
-      claimed[x.side as Side] = { wCm: w, hCm: h };
-    }
-  }
+  if (!rawItems.every((x) => METHODS.includes(x.method))) throw new BadOrder('bad_method');
 
   let catalog: Garment[];
   try {
@@ -329,62 +365,108 @@ export async function parseOrder(req: Request): Promise<Order> {
   } catch {
     throw new BadOrder('catalog_unavailable', 503);
   }
-  const priced = priceOrder(catalog, method as PrintMethod, requested, printPx, claimed);
-  if (!priced) throw new BadOrder('bad_product');
-  const { lines, qty, promo } = priced;
-  const { total, promocode, promocodeWarning } = await applyPromocode(str(raw.promocode, 40), priced.total, priced.garmentType);
-  const printSides = priced.sides.map((x) => x.side);
-  const prints = priced.sides.map(({ side, method: m, format, wCm, hCm }) => ({ side, method: m, format, wCm, hCm }));
+  // От клиента берём только что и сколько: изделие (productId) и количество по размерам. Цену считает сервер.
+  const pricedItems = rawItems.map((x, k) => {
+    const requested: RequestedLine[] = x.lines.slice(0, MAX_LINES).map(obj).map((l) => ({
+      productId: str(l.productId, 40),
+      sizes: Object.fromEntries(Object.entries(obj(l.sizes))
+        .slice(0, 40)
+        .map(([key, n]): [string, number] => [str(key, 12), Math.round(Number(n))])
+        .filter(([key, n]) => key && n > 0 && n <= 999)),
+    })).filter((l) => l.productId && Object.keys(l.sizes).length);
+    if (!requested.length) throw new BadOrder('no_sizes');
+    // Габарит принта, который посчитал конструктор: сервер возьмёт не меньше, чем выходит по файлу печати.
+    const claimed: SideBounds = {};
+    for (const p of (Array.isArray(x.printSizes) ? x.printSizes : []).map(obj)) {
+      const [w, h] = [Number(p.wCm), Number(p.hCm)];
+      if (typeof p.side === 'string' && p.side in SIDE_NAME && w > 0 && h > 0 && w < 1000 && h < 1000) {
+        claimed[p.side as Side] = { wCm: w, hCm: h };
+      }
+    }
+    const priced = priceOrder(catalog, x.method as PrintMethod, requested, printPx[k], claimed);
+    if (!priced) throw new BadOrder('bad_product');
+    return { ...priced, method: x.method as PrintMethod };
+  });
+  const multi = pricedItems.length > 1;
+  const { total, totals, promocode, promocodeWarning } = await applyPromocode(
+    str(raw.promocode, 40), pricedItems.map((p) => ({ total: p.total, type: p.garmentType })),
+  );
   const warnings = [
-    ...priced.sides.filter((x) => x.oversize).map((x) =>
-      `${cap(SIDE_NAME[x.side])}: принт крупнее формата ${x.format} — цену подтвердить с клиентом`),
+    ...pricedItems.flatMap((p) => p.sides.filter((x) => x.oversize).map((x) =>
+      `${multi ? `${p.garmentName}: ` : ''}${cap(SIDE_NAME[x.side])}: принт крупнее формата ${x.format} — цену подтвердить с клиентом`)),
     ...(promocodeWarning ? [promocodeWarning] : []),
   ];
+  const items = pricedItems.map((p, k): OrderItem => ({
+    garment: { name: p.garmentName },
+    // Метод по сторонам («dtg + dtf»): рукава печатаем DTF при любом выборе.
+    method: methodsLabel(p.method, p.sides.map((x) => x.side)).toLowerCase(),
+    lines: p.lines,
+    prints: p.sides.map(({ side, method: m, format, wCm, hCm }) => ({ side, method: m, format, wCm, hCm })),
+    qty: p.qty, total: totals[k], fullTotal: p.total, promo: p.promo,
+  }));
   // Тот же файл печати в PDF точно в размер принта — для макетчика и печатной машины.
-  for (const x of priced.sides) {
-    const png = printFiles[x.side];
-    if (!png) continue;
-    files.push({
-      title: `Файл печати (PDF в размер): ${SIDE_NAME[x.side]}`,
-      name: `${number}_print_${x.side}.pdf`,
-      file: await printPdf(png, x.wCm, `${number}_print_${x.side}.pdf`),
-      kind: 'print_pdf',
-      side: x.side,
-    });
+  for (const [k, p] of pricedItems.entries()) {
+    for (const x of p.sides) {
+      const png = printFiles[k][x.side];
+      if (!png) continue;
+      const pdfName = `${k ? `${number}_${k + 1}` : number}_print_${x.side}.pdf`;
+      files.push({
+        title: `Файл печати (PDF в размер): ${SIDE_NAME[x.side]}`,
+        name: pdfName,
+        file: await printPdf(png, x.wCm, pdfName),
+        kind: 'print_pdf',
+        side: x.side,
+        item: k,
+      });
+    }
   }
 
   const rawUtm = obj(raw.utm);
   const utm: Record<string, string> = {};
   for (const k of UTM_KEYS) if (str(rawUtm[k], 200)) utm[k] = str(rawUtm[k], 200);
 
+  const [first] = items;
   return {
     number,
     fingerprint,
-    garment: { name: priced.garmentName },
-    // Метод по сторонам («dtg + dtf»): рукава печатаем DTF при любом выборе.
-    method: methodsLabel(method as PrintMethod, printSides).toLowerCase(), lines, qty, total, ...(promocode ? { promocode } : {}), prints, warnings, promo, contacts, utm,
+    garment: first.garment,
+    method: first.method, lines: first.lines, qty: items.reduce((sum, x) => sum + x.qty, 0), total,
+    ...(promocode ? { promocode } : {}), prints: first.prints, warnings, promo: items.some((x) => x.promo), contacts, utm,
     clientId: /^\d{5,30}$/.test(str(raw.clientId, 40)) ? str(raw.clientId, 40) : '',
     source: /^[\w.:-]{1,40}$/.test(str(raw.source, 40)) ? str(raw.source, 40) : '',
     page: /^https?:\/\//.test(str(raw.page, 300)) ? str(raw.page, 300) : '',
     roistat: req.headers.get('cookie')?.match(/(?:^|;\s*)roistat_visit=([\w-]{1,40})(?:;|$)/)?.[1] ?? '',
     files,
     rejectedFiles,
+    ...(multi ? { items } : {}),
   };
 }
 
 /**
  * Промокод с оформления: сервер проверяет его в бэкенде каталога сам, скидке от клиента не верит.
+ * Скидка считается по каждому изделию со своим типом (промокод может действовать на один тип), сумма — по всем.
  * Код не подтвердился или бэкенд не ответил — заявка всё равно принимается по полной цене,
  * а менеджер видит предупреждение и сверяет цену с клиентом.
+ * @returns сумма заявки и суммы изделий по порядку
  */
-async function applyPromocode(name: string, fullTotal: number, type: Garment['type']) {
-  if (!name) return { total: fullTotal };
+async function applyPromocode(name: string, parts: Array<{ total: number; type: Garment['type'] }>): Promise<{
+  total: number; totals: number[]; promocode?: NonNullable<Order['promocode']>; promocodeWarning?: string;
+}> {
+  const sum = (list: number[]) => list.reduce((n, x) => n + x, 0);
+  const full = parts.map((p) => p.total);
+  const fullTotal = sum(full);
+  const undiscounted = { total: fullTotal, totals: full };
+  if (!name) return undiscounted;
   const found = await findPromocode(name).catch(() => undefined);
-  if (found === undefined) return { total: fullTotal, promocodeWarning: `Промокод ${name} не удалось проверить — цена без скидки, сверить с клиентом` };
-  if (!found) return { total: fullTotal, promocodeWarning: `Промокод ${name} не действует — цена без скидки, сверить с клиентом` };
-  const total = designPromoTotal(fullTotal, found, type);
-  if (total >= fullTotal) return { total: fullTotal };
-  return { total, promocode: { name: found.name, percent: Math.round((1 - designPromoRatio(found, type)) * 100), fullTotal } };
+  if (found === undefined) return { ...undiscounted, promocodeWarning: `Промокод ${name} не удалось проверить — цена без скидки, сверить с клиентом` };
+  if (!found) return { ...undiscounted, promocodeWarning: `Промокод ${name} не действует — цена без скидки, сверить с клиентом` };
+  const totals = parts.map((p) => designPromoTotal(p.total, found, p.type));
+  const total = sum(totals);
+  if (total >= fullTotal) return undiscounted;
+  // Процент — общий, если у всех изделий со скидкой он один; иначе по сумме заявки.
+  const percents = [...new Set(parts.filter((p, i) => totals[i] < p.total).map((p) => Math.round((1 - designPromoRatio(found, p.type)) * 100)))];
+  const percent = percents.length === 1 ? percents[0] : Math.round((1 - total / fullTotal) * 100);
+  return { total, totals, promocode: { name: found.name, percent, fullTotal } };
 }
 
 /** Блок текста заявки: подзаголовок (у первого блока нет) и строки. */
@@ -397,10 +479,32 @@ export interface OrderSection { title: string; lines: string[] }
  */
 export function orderSections(o: Order): OrderSection[] {
   const c = o.contacts;
-  const method = o.method.toUpperCase();
-  const mixed = new Set(o.prints.map((p) => p.method)).size > 1;
-  const prints = o.prints.map((p) =>
-    `${SIDE_NAME[p.side]}${mixed ? `, ${p.method.toUpperCase()}` : ''}, формат ${p.format} (примерно ${Math.round(p.wCm)} × ${Math.round(p.hCm)} см)`);
+  const items = itemsOf(o);
+  // Позиция — цвет изделия: цена изделия, размеры, печать по сторонам со своей ценой (у белой ткани она другая).
+  // В заявке с несколькими изделиями позиции идут по изделиям, у каждого своя модель и своя печать.
+  const positions = items.flatMap((item, k) => {
+    const method = item.method.toUpperCase();
+    const mixed = new Set(item.prints.map((p) => p.method)).size > 1;
+    const prints = item.prints.map((p) =>
+      `${SIDE_NAME[p.side]}${mixed ? `, ${p.method.toUpperCase()}` : ''}, формат ${p.format} (примерно ${Math.round(p.wCm)} × ${Math.round(p.hCm)} см)`);
+    return item.lines.map((l, i) => ({
+      title: items.length > 1
+        ? `Изделие ${k + 1} из ${items.length}${item.lines.length > 1 ? `, цвет ${i + 1} из ${item.lines.length}` : ''}`
+        : item.lines.length > 1 ? `Позиция ${i + 1} из ${item.lines.length}` : 'Позиция',
+      lines: [
+        item.legacy
+          ? `${item.garment.name}, ${l.color}`
+          : `${item.garment.name}, ${l.color} — ${rub(l.garment)} за шт${l.garment < l.garmentFull ? ` (по акции, без неё ${rub(l.garmentFull)})` : ''}`,
+        `Размеры: ${l.sizes.map(([size, n]) => `${size} — ${n} шт`).join(', ')}`,
+        ...(item.legacy
+          ? [`Печать ${method}: ${item.legacy.sides.join('; ')}`]
+          : l.sides.length === 1
+            ? [`Печать ${method}: ${prints[0]} — ${rub(l.sides[0].price)} за шт`]
+            : [`Печать ${method}:`, ...l.sides.map((x, j) => `${prints[j]} — ${rub(x.price)} за шт`)]),
+        `Сумма: ${rub(l.perItem)} × ${l.qty} шт = ${rub(l.total)}`,
+      ],
+    }));
+  });
   // Оформление дописывает в комментарий служебные строки: проверять в них нечего, это ссылки на другие заказы.
   const said = c.comment.split('\n').map((l) => l.trim()).filter(Boolean);
   return [
@@ -413,22 +517,7 @@ export function orderSections(o: Order): OrderSection[] {
       ],
     },
     { title: 'Клиент написал', lines: said.filter((l) => !isOrderNote(l)) },
-    // Позиция — цвет изделия: цена изделия, размеры, печать по сторонам со своей ценой (у белой ткани она другая).
-    ...o.lines.map((l, i) => ({
-      title: o.lines.length > 1 ? `Позиция ${i + 1} из ${o.lines.length}` : 'Позиция',
-      lines: [
-        o.legacy
-          ? `${o.garment.name}, ${l.color}`
-          : `${o.garment.name}, ${l.color} — ${rub(l.garment)} за шт${l.garment < l.garmentFull ? ` (по акции, без неё ${rub(l.garmentFull)})` : ''}`,
-        `Размеры: ${l.sizes.map(([k, n]) => `${k} — ${n} шт`).join(', ')}`,
-        ...(o.legacy
-          ? [`Печать ${method}: ${o.legacy.sides.join('; ')}`]
-          : l.sides.length === 1
-            ? [`Печать ${method}: ${prints[0]} — ${rub(l.sides[0].price)} за шт`]
-            : [`Печать ${method}:`, ...l.sides.map((x, j) => `${prints[j]} — ${rub(x.price)} за шт`)]),
-        `Сумма: ${rub(l.perItem)} × ${l.qty} шт = ${rub(l.total)}`,
-      ],
-    })),
+    ...positions,
     {
       title: `Итого: ${o.qty} шт, ${rub(o.total)}`,
       lines: [

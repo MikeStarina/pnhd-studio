@@ -1,7 +1,7 @@
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import type { Row, Worksheet } from 'exceljs';
 import path from 'node:path';
-import type { Order } from './parse';
+import { itemsOf, type Order } from './parse';
 
 /**
  * Бессрочный журнал принятых заявок: по строке JSON на заявку, без контактов клиента.
@@ -27,9 +27,12 @@ interface LedgerEntry {
 }
 
 export async function recordOrder(o: Order): Promise<void> {
+  // Одна строка на заявку: у заявки с несколькими изделиями названия и методы через « + ».
+  const items = itemsOf(o);
   const entry: LedgerEntry = {
     number: o.number, receivedAt: new Date().toISOString(), source: orderSource(o.page),
-    garment: o.garment.name, method: o.method, qty: o.qty, total: o.total, promo: o.promo,
+    garment: items.map((x) => x.garment.name).join(' + '), method: [...new Set(items.map((x) => x.method))].join(' + '),
+    qty: o.qty, total: o.total, promo: o.promo,
   };
   await mkdir(path.dirname(FILE), { recursive: true });
   await appendFile(FILE, `${JSON.stringify(entry)}\n`);

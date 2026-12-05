@@ -46,10 +46,10 @@ async function confirm(body: Body, key: string) {
   if (!catalogItems) return NextResponse.json({ ok: false, error: 'bad_product' }, { status: 400 });
   if (!drafts.length && !catalogItems.length) return NextResponse.json({ ok: true, sent: false });
 
-  const designItems: MailItem[] = drafts.map(({ number, draft }) => ({
-    ...draft.item,
-    image: draft.preview ? { cid: `${number}@studio.pnhd.ru`, content: Buffer.from(draft.preview, 'base64'), contentType: 'image/png' } : undefined,
-  }));
+  const designItems: MailItem[] = drafts.flatMap(({ number, draft }) => draft.items.map(({ item, preview }, k) => ({
+    ...item,
+    image: preview ? { cid: `${number}${k ? `-${k + 1}` : ''}@studio.pnhd.ru`, content: Buffer.from(preview, 'base64'), contentType: 'image/png' } : undefined,
+  })));
   const first = drafts[0]?.draft;
   const delivery: ConfirmationMail['delivery'] = body.catalog || !first
     ? body.delivery

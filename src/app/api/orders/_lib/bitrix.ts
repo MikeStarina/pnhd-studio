@@ -1,6 +1,6 @@
 import { orderSource } from './ledger';
 import { mockupSheet } from './mockup-sheet';
-import { orderSections, type Order, type OrderFile } from './parse';
+import { itemsOf, orderSections, type Order, type OrderFile } from './parse';
 
 /** COMMENTS сделки — HTML: текст клиента экранируем, переносы строк ставим сами. */
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -240,6 +240,16 @@ async function addMissing(id: number, card: Card, c: Order['contacts'], call: Ca
   if (Object.keys(changed).length) await call('crm.contact.update', { id, fields: changed });
 }
 
+/** Название сделки: номер, изделие (у заявки с несколькими — их названия через запятую), штуки и цвета. */
+function dealTitle(o: Order): string {
+  const items = itemsOf(o);
+  if (items.length > 1) {
+    const names = [...new Set(items.map((x) => x.garment.name))].join(', ');
+    return `Конструктор № ${o.number}: ${items.length} изд., ${names}, ${o.qty} шт`;
+  }
+  return `Конструктор № ${o.number}: ${o.garment.name}, ${o.qty} шт${o.lines.length > 1 ? `, ${o.lines.length} цв.` : ''}`;
+}
+
 /** Контакт и сделка заявки. @returns id сделки */
 async function createDeal(o: Order, call: Call): Promise<number> {
   const c = o.contacts;
@@ -277,7 +287,7 @@ async function createDeal(o: Order, call: Call): Promise<number> {
 
   return call<number>('crm.deal.add', {
     fields: {
-      TITLE: `Конструктор № ${o.number}: ${o.garment.name}, ${o.qty} шт${o.lines.length > 1 ? `, ${o.lines.length} цв.` : ''}`,
+      TITLE: dealTitle(o),
       CATEGORY_ID: CRM.category,
       ...(contactId ? { CONTACT_ID: contactId } : {}),
       OPENED: 'Y',
@@ -317,36 +327,53 @@ const bySize = (files: OrderFile[]) => files.reduce<OrderFile[][]>((batches, f) 
 
 const SIDE_ORDER = ['front', 'back', 'pocket', 'sleeve_left', 'sleeve_right'];
 
-const byKind = (o: Order, ...kinds: OrderFile['kind'][]) => o.files.filter((f) => kinds.includes(f.kind));
+type FileGroup = { title: string; notes: string[]; files: OrderFile[]; fallback?: OrderFile[] };
 
 /**
  * Комментарии с файлами: подзаголовок, пояснения и файлы; fallback — что слать по одному, если Битрикс
  * не принял комментарий (без него — файлы самого комментария). Картинка макетов собирается здесь;
  * не собралась — превью идут как есть.
+ * У заявки с несколькими изделиями файлы идут по изделиям: у каждого свои файлы клиента, макеты и печать;
+ * приложенное на оформлении и PDF заказа — общие, отдельными комментариями.
  */
-async function fileGroups(o: Order): Promise<Array<{ title: string; notes: string[]; files: OrderFile[]; fallback?: OrderFile[] }>> {
-  const previews = byKind(o, 'preview');
+async function fileGroups(o: Order): Promise<FileGroup[]> {
+  const items = itemsOf(o);
+  if (items.length === 1) return itemGroups(o, o.files, 0, '');
+  const common = o.files.filter((f) => f.item === undefined);
+  const groups: FileGroup[] = [{ title: 'Файлы клиента', notes: [], files: common.filter((f) => f.kind === 'client') }];
+  for (const [k, item] of items.entries()) {
+    groups.push(...await itemGroups(o, o.files.filter((f) => f.item === k), k, ` — изделие ${k + 1} из ${items.length}`, item.garment.name));
+  }
+  return [...groups, { title: 'PDF заказа', notes: [], files: common.filter((f) => f.kind === 'order_pdf') }];
+}
+
+/** Комментарии с файлами одного изделия; у заявки с одним изделием — все её файлы и подзаголовки без пометки изделия. */
+async function itemGroups(o: Order, files: OrderFile[], k: number, suffix: string, garment = o.garment.name): Promise<FileGroup[]> {
+  const byKind = (...kinds: OrderFile['kind'][]) => files.filter((f) => kinds.includes(f.kind));
+  const notes = suffix ? [garment] : [];
+  const previews = byKind('preview');
   const sheet = previews.length
-    ? await mockupSheet(o.number, o.garment.name, previews).catch((e) => {
+    ? await mockupSheet(o.number, garment, previews, suffix ? `${o.number}_${k + 1}_maket.jpg` : undefined).catch((e) => {
       console.error('[order]', o.number, 'mockup sheet:', e);
       return null;
     })
     : null;
   const print = [
-    ...byKind(o, 'print_pdf').sort((a, b) => SIDE_ORDER.indexOf(a.side ?? '') - SIDE_ORDER.indexOf(b.side ?? '')),
-    ...byKind(o, 'order_pdf'),
+    ...byKind('print_pdf').sort((a, b) => SIDE_ORDER.indexOf(a.side ?? '') - SIDE_ORDER.indexOf(b.side ?? '')),
+    ...byKind('order_pdf'),
   ];
+  const mockups = `Макет на изделии${suffix}`;
   return [
-    { title: 'Файлы клиента', notes: [], files: byKind(o, 'client') },
+    { title: `Файлы клиента${suffix}`, notes, files: byKind('client') },
     sheet
-      ? { title: 'Макет на изделии', notes: [], files: [{ title: 'Макет на изделии', name: sheet.name, file: sheet, kind: 'preview' }], fallback: previews }
-      : { title: 'Макет на изделии', notes: [], files: previews },
+      ? { title: mockups, notes, files: [{ title: 'Макет на изделии', name: sheet.name, file: sheet, kind: 'preview' }], fallback: previews }
+      : { title: mockups, notes, files: previews },
     {
-      title: 'Файлы печати PDF в размер',
-      notes: print.filter((f) => f.title.startsWith('Файл печати DTF')).map((f) => `${f.name} — DTF, текст в кривых`),
+      title: `Файлы печати PDF в размер${suffix}`,
+      notes: [...notes, ...print.filter((f) => f.title.startsWith('Файл печати DTF')).map((f) => `${f.name} — DTF, текст в кривых`)],
       files: print,
     },
     // Заявки, сохранённые до разметки файлов по видам: каждый файл — своим комментарием, как раньше.
-    ...byKind(o, 'other').map((f) => ({ title: f.title, notes: [], files: [f] })),
+    ...byKind('other').map((f) => ({ title: f.title, notes: [], files: [f] })),
   ];
 }
