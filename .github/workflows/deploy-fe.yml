@@ -51,6 +51,9 @@ jobs:
           NEXT_PUBLIC_PNHD_API_URL: ${{ vars.NEXT_PUBLIC_PNHD_API_URL }}
           NEXT_PUBLIC_YM_COUNTER_ID: ${{ vars.NEXT_PUBLIC_YM_COUNTER_ID }}
           NEXT_PUBLIC_PRICE_SOURCE: ${{ vars.NEXT_PUBLIC_PRICE_SOURCE }}
+          # Секреты сборки (BuildKit): главная собирается сразу с отзывами Авито; в образ ключи не попадают.
+          AVITO_CLIENT_ID: ${{ secrets.AVITO_CLIENT_ID }}
+          AVITO_CLIENT_SECRET: ${{ secrets.AVITO_CLIENT_SECRET }}
         run: |
           IMAGE="${{ steps.meta.outputs.image }}"
           docker build \
@@ -59,6 +62,8 @@ jobs:
             --build-arg "NEXT_PUBLIC_YM_COUNTER_ID=${NEXT_PUBLIC_YM_COUNTER_ID}" \
             --build-arg "NEXT_PUBLIC_PRICE_SOURCE=${NEXT_PUBLIC_PRICE_SOURCE}" \
             --build-arg "GIT_SHA=${GITHUB_SHA::7}" \
+            --secret id=avito_client_id,env=AVITO_CLIENT_ID \
+            --secret id=avito_client_secret,env=AVITO_CLIENT_SECRET \
             -t "${IMAGE}:${{ steps.meta.outputs.tag }}" \
             -t "${IMAGE}:${{ steps.meta.outputs.sha_tag }}" \
             .

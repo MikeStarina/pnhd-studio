@@ -21,7 +21,12 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_PRICE_SOURCE=$NEXT_PUBLIC_PRICE_SOURCE
 ENV NEXT_TELEMETRY_DISABLED=1
 
-RUN npm run build
+# Ключи API Авито нужны сборке, чтобы главная сразу собралась с отзывами Авито, а не через час после выкладки.
+# Секреты BuildKit видны только этому шагу и в слои образа не попадают. Без них главная собирается только с Яндексом.
+RUN --mount=type=secret,id=avito_client_id --mount=type=secret,id=avito_client_secret \
+  AVITO_CLIENT_ID="$(cat /run/secrets/avito_client_id 2>/dev/null || true)" \
+  AVITO_CLIENT_SECRET="$(cat /run/secrets/avito_client_secret 2>/dev/null || true)" \
+  npm run build
 
 FROM node:20-bookworm-slim AS runner
 WORKDIR /app

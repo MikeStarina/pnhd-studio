@@ -31,15 +31,18 @@ type FeedItem = { name: string; text: string; date?: string; stars?: number; sou
 /* Свои отзывы — запасные: на случай, если площадки не ответили. Оценки, даты и площадки у них нет */
 const ownReviews: FeedItem[] = feedbackArr.map(({ name, feedback }) => ({ name, text: feedback, href: REVIEWS_URL }))
 
-/* Дата как у Яндекса: «10 ноября», у прошлых лет — с годом */
+/* Дата как у Яндекса: «10 ноября», у прошлых лет — с годом. Год и день — по Москве, а не по часам сервера */
+const moscowYear = (date: Date) => new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Europe/Moscow' }).format(date)
 const avitoDate = (time: number) => {
   const date = new Date(time)
-  return date.toLocaleDateString('ru', {
-    day: 'numeric',
-    month: 'long',
-    year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
-    timeZone: 'Europe/Moscow',
-  }).replace(/\s*г\.$/, '')
+  return date
+    .toLocaleDateString('ru', {
+      day: 'numeric',
+      month: 'long',
+      year: moscowYear(date) === moscowYear(new Date()) ? undefined : 'numeric',
+      timeZone: 'Europe/Moscow',
+    })
+    .replace(/\s*г\.$/, '')
 }
 
 /* Смешанная лента: площадки через одну, начиная с самого свежего отзыва; у кого отзывы кончились — дальше другая */
@@ -67,11 +70,12 @@ const Reviews = async () => {
     getAvitoReviews().catch(() => ({ rating: null, reviews: [] })),
   ])
   /* Авито — только целиком: оценка, отзывы и ссылка на профиль; нет ключей или ответа — блок как раньше, только Яндекс */
-  const avitoUrl = avitoData.rating?.profileUrl
-  const avito = avitoUrl ? { url: avitoUrl, rating: avitoData.rating!, reviews: avitoData.reviews } : null
+  const avito = avitoData.rating?.profileUrl
+    ? { url: avitoData.rating.profileUrl, rating: avitoData.rating, reviews: avitoData.reviews }
+    : null
   const feed = mix<FeedItem & { time: number }>(
     yandex.reviews.map((review) => ({ ...review, source: 'yandex', href: REVIEWS_URL })),
-    (avito?.reviews ?? []).map((review) => ({ ...review, date: avitoDate(review.time), source: 'avito', href: avitoUrl! })),
+    avito ? avito.reviews.map((review) => ({ ...review, date: avitoDate(review.time), source: 'avito', href: avito.url })) : [],
   )
   const items: FeedItem[] = (feed.length > 0 ? feed : ownReviews).slice(0, SHOWN)
   return (
