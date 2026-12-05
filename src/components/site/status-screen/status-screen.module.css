@@ -47,6 +47,46 @@
   text-transform: uppercase;
 }
 
+/* Шаги заказа на «Спасибо», как в письме покупателю: полоска и подпись; пройденный — салатовый, ближайший — белый */
+.steps {
+  display: grid;
+  /* Равные доли, но не уже самого длинного слова подписи: на 320 px «подтвердит» не вылезает из колонки */
+  grid-template-columns: repeat(4, minmax(min-content, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 36rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  color: var(--color-dim);
+  font-size: var(--text-2xs);
+  line-height: 1.3;
+}
+
+.step[data-state='next'] {
+  color: var(--color-white);
+}
+
+.bar {
+  display: block;
+  height: 4px;
+  margin-bottom: 12px;
+  border-radius: 2px;
+  background: var(--color-line-dark);
+}
+
+.step[data-state='done'] .bar {
+  background: var(--color-lime);
+}
+
+.step[data-state='done'] {
+  color: var(--color-lime);
+  font-weight: var(--weight-bold);
+}
+
 .text {
   max-width: 32em;
   margin: 0;
@@ -127,6 +167,7 @@
   :global(.js-reveal:not(.reveal-all)) .card,
   :global(.js-reveal:not(.reveal-all)) .badge,
   :global(.js-reveal:not(.reveal-all)) .title,
+  :global(.js-reveal:not(.reveal-all)) .steps,
   :global(.js-reveal:not(.reveal-all)) .text,
   :global(.js-reveal:not(.reveal-all)) .note,
   :global(.js-reveal:not(.reveal-all)) .actions {
@@ -138,6 +179,14 @@
   .card {
     gap: 20px;
     padding: 32px 20px;
+  }
+
+  .steps {
+    gap: 6px;
+  }
+
+  .step {
+    font-size: var(--text-caption);
   }
 
   .slot,

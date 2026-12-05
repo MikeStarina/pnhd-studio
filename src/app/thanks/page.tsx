@@ -15,11 +15,11 @@ const Page: React.FC<{ searchParams: { [n: string]: string | undefined } }> = ({
       title={<>Спасибо за&nbsp;заказ</>}
       text={
         <>
-          <OrderNumbers />
           Менеджер напишет тебе в&nbsp;Telegram в&nbsp;рабочее время, подтвердит заказ
           и&nbsp;пришлёт ссылку на&nbsp;оплату.
         </>
       }
+      progress={{ caption: <OrderNumbers />, steps: ['Заявка принята', 'Менеджер подтвердит', 'Оплата', 'Печать'] }}
       note={`Работаем ${siteContacts.hours.toLowerCase()}`}
       actions={[
         { label: 'Вернуться в\u00a0каталог', href: '/shop' },

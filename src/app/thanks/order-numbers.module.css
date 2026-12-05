@@ -1,0 +1,11 @@
+/* Номер заявки под заголовком «Спасибо», как в письме покупателю: белая строка, сам номер салатовый */
+.numbers {
+  margin: -8px 0 0;
+  font-size: var(--text-l);
+  font-weight: var(--weight-bold);
+  line-height: 1.4;
+}
+
+.value {
+  color: var(--color-lime);
+}

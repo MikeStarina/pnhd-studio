@@ -63,7 +63,7 @@ test('«Спасибо» показывает номер заявки на из�
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(800, 800, [255, 0, 170]));
   const number = await orderAndSubmit(page, { M: 1 });
-  await expect(page.getByText(`Номер заявки: ${number}`)).toBeVisible();
+  await expect(page.getByText(`Заявка ${number}`)).toBeVisible();
 });
 
 test('размер пропал из каталога: заявка с меньшим количеством не уходит, покупателю сказано почему', async ({ page }) => {

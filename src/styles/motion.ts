@@ -34,6 +34,8 @@ export const SPRING_BOUNCE_SOFT = 0.4;
 export const SPRING_BOUNCE_ELASTIC = 0.5;
 /** Какую часть длительности из токена пружина идёт до цели; остальное — затухание колебаний */
 export const SPRING_VISUAL_PART = 0.5;
+/** До какой прозрачности «выдыхает» знак состояния (--duration-breath): заметно, но полоска не гаснет */
+export const BREATH_DIM = 0.35;
 /** Откуда «выпрыгивает» знак успеха: меньше и с наклоном */
 export const POP_FROM = { scale: 0.85, rotate: -12 } as const;
 
