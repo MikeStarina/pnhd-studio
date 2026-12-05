@@ -43,12 +43,16 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
     : '';
   const lead = 'Менеджер напишет тебе в&nbsp;Telegram в&nbsp;рабочее время, подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату.';
   // Шаги заказа, как полоса шагов конструктора: первый пройден, остальные впереди.
-  const steps = ['Заявка принята', 'Менеджер подтвердит', 'Оплата', 'Печать'].map((label, i) => `<td class="step" width="25%" valign="top" style="width:25%;padding:0 ${i < 3 ? 6 : 0}px 0 0;">
+  const steps = ['Заявка принята', 'Менеджер подтвердит', 'Оплата', 'Печать'].map((label, i) => `<td width="25%" valign="top" style="width:25%;padding:0 ${i < 3 ? 6 : 0}px 0 0;">
             <div style="height:4px;line-height:4px;font-size:0;border-radius:2px;background:${i ? LINE_DARK : LIME};">&nbsp;</div>
-            <div style="padding-top:8px;font-size:12px;line-height:16px;${i ? `color:${i === 1 ? '#ffffff' : MUTED};` : `color:${LIME};font-weight:700;`}">${label}</div>
+            <div class="step-label" style="padding-top:8px;font-size:12px;line-height:16px;${i ? `color:${i === 1 ? '#ffffff' : MUTED};` : `color:${LIME};font-weight:700;`}">${label}</div>
           </td>`).join('');
   // Чат с менеджером открывается с готовым вопросом и номером заявки (параметр text у ссылки t.me).
-  const question = `Здравствуйте! У меня вопрос по заказу${data.numbers.length ? ` ${data.numbers.join(', ')}` : ''}: `;
+  // У заказа из одних товаров каталога номера заявки нет: менеджер найдёт его по дате и сумме.
+  const order = data.numbers.length
+    ? data.numbers.join(', ')
+    : `от ${new Date().toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long' })} на ${rub(data.total)}`;
+  const question = `Здравствуйте! У меня вопрос по заказу ${order}: `;
   const telegram = `https://t.me/${siteContacts.managerTelegram}?text=${encodeURIComponent(question)}`;
   const link = `color:${INK};font-weight:700;text-decoration:none;`;
   // Каждый способ связи — своей строкой, без разделителей-точек.
@@ -79,6 +83,11 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
     .h1 { font-size: 30px !important; line-height: 32px !important; }
     .thumb, .thumb img { width: 72px !important; height: 72px !important; }
   }
+  @media (max-width: 359px) {
+    .px { padding-left: 12px !important; padding-right: 12px !important; }
+    .hero { padding: 24px 16px !important; }
+    .step-label { font-size: 11px !important; }
+  }
 </style>
 </head>
 <body style="margin:0;padding:0;background:#ffffff;">
@@ -96,7 +105,8 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
       <tr><td class="hero" style="padding:32px 40px 32px;color:#ffffff;">
         <h1 class="h1" style="margin:0;${HEAD}font-size:40px;line-height:42px;color:#ffffff;">Спасибо за&nbsp;заказ!</h1>
         ${numbers ? `<p style="margin:10px 0 0;font-size:16px;line-height:24px;font-weight:700;color:#ffffff;">${numbers}</p>` : ''}
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0;"><tr>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          ${spacer(24, 4)}<tr>
           ${steps}
         </tr></table>
         <p style="margin:20px 0 0;font-size:16px;line-height:24px;color:#ffffff;">${lead}</p>
@@ -133,7 +143,7 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${PAPER};border-radius:20px;">
       <tr><td style="padding:24px 24px 26px;">
         <p style="margin:0;${HEAD}font-size:18px;line-height:22px;">Есть вопрос по&nbsp;заказу?</p>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:12px 0 0;font-size:15px;line-height:22px;">${contactRows}</table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:15px;line-height:22px;">${spacer(12, 2)}${contactRows}</table>
       </td></tr>
     </table>
   </td></tr>
@@ -168,6 +178,10 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
 
   return { subject: 'Спасибо за заказ в Пинхэд Студии', html, text, attachments };
 }
+
+/** Отступ над таблицей — пустой строкой: Outlook не применяет margin у таблиц. */
+const spacer = (px: number, cols: number) =>
+  `<tr><td colspan="${cols}" height="${px}" style="height:${px}px;line-height:${px}px;font-size:0;">&nbsp;</td></tr>`;
 
 function itemRow(item: MailItem, src: string | null): string {
   const thumb = src
