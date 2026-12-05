@@ -27,12 +27,12 @@ test('лента смешанная: свежие первыми, площадк
 
   await expect(cards).toHaveCount(4);
   await expect(cards.nth(0)).toContainText('Худи с вышивкой сделали за три дня');
-  await expect(cards.nth(0)).toContainText('Отзыв на Авито');
+  await expect(cards.nth(0)).toContainText('Отзыв на\u00a0Авито');
   await expect(cards.nth(0)).toHaveAttribute('href', 'https://www.avito.ru/user/e2e-stub/profile');
   await expect(cards.nth(1)).toContainText('Футболки с принтом забрали в тот же день');
-  await expect(cards.nth(1)).toContainText('Отзыв на Яндекс Картах');
-  await expect(cards.nth(2)).toContainText('Сделка сорвалась, но отзыв хороший');
-  await expect(cards.nth(3)).toContainText('Помогли с макетом');
+  await expect(cards.nth(1)).toContainText('Отзыв на\u00a0Яндекс Картах');
+  await expect(cards.nth(2)).toContainText('Низкая оценка тоже показывается');
+  await expect(cards.nth(3)).toContainText('Тройка тоже показывается');
 
   const block = page.locator('#reviews');
   await expect(block.getByText('Мария', { exact: true })).toBeVisible();
@@ -40,14 +40,11 @@ test('лента смешанная: свежие первыми, площадк
   await expect(block).not.toContainText('Ахтырский');
 });
 
-test('в ленту не попадают низкие оценки, «не общались», пустые отзывы и данные профиля', async ({ page }) => {
+test('пустые отзывы и данные профиля Авито на страницу не попадают', async ({ page }) => {
   await page.goto('/');
   const block = page.locator('#reviews');
   await expect(block).toContainText('Худи с вышивкой');
 
-  await expect(block).not.toContainText('Низкая оценка');
-  await expect(block).not.toContainText('Тройка');
-  await expect(block).not.toContainText('Не общались');
   await expect(block).not.toContainText('Анна');
   await expect(page.locator('body')).not.toContainText('e2e-private@example.com');
   await expect(page.locator('body')).not.toContainText('79990000000');

@@ -6,17 +6,15 @@ export type YandexRating = { score: number; reviews: number; ratings: number }
 export type YandexReview = { name: string; date: string; time: number; text: string; stars: number }
 
 /* Официальный виджет отзывов Яндекс Карт — единственный открытый источник оценки и отзывов организации: оценка,
-   число отзывов и оценок, пять последних отзывов (не по порядку — сортируем по дате, свежие первыми). Ответ
-   кэшируется на сутки; если Яндекс не ответил или поменял разметку — блок показывает свои отзывы и ссылку без оценки.
+   число отзывов и оценок и пять отзывов — подборку Яндекса, а не последние (сортировку виджет не принимает; сортируем по дате
+   сами, свежие первыми). Все оценки, как есть. Ответ
+   кэшируется на час; если Яндекс не ответил или поменял разметку — блок показывает свои отзывы и ссылку без оценки.
    YANDEX_REVIEWS_URL — для тестов (заглушка e2e/reviews-stub.mjs) */
 const WIDGET_URL = `${process.env.YANDEX_REVIEWS_URL ?? 'https://yandex.ru'}/maps-reviews-widget/${YANDEX_ORG_ID}?comments`
 
-/* На главной — только хорошие отзывы: виджет отдаёт последние, без выбора */
-const MIN_STARS = 4
-
 export const getYandexReviews = async (): Promise<{ rating: YandexRating | null; reviews: YandexReview[] }> => {
   const response = await fetch(WIDGET_URL, {
-    next: { revalidate: 86400 },
+    next: { revalidate: 3600 },
     signal: AbortSignal.timeout(5000),
   }).catch(() => null)
   if (!response?.ok) return { rating: null, reviews: [] }
@@ -70,7 +68,7 @@ const parseReviews = (html: string): Omit<YandexReview, 'time'>[] =>
       const date = block.match(/comment__date">([^<]+)/)?.[1]
       const text = block.match(/comment__text">([\s\S]*?)<\/p>/)?.[1]
       const stars = block.match(/class="stars-list__star"/g)?.length ?? 0
-      return name && date && text && stars >= MIN_STARS
+      return name && date && text && stars > 0
         ? [{ name: cleanText(name).split(' ')[0], date: cleanText(date), text: cleanText(text), stars }]
         : []
     })

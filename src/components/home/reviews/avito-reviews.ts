@@ -4,18 +4,14 @@ import { typograph } from '@/components/site/typograph'
 export type AvitoRating = { score: number | null; reviews: number; profileUrl: string | null }
 export type AvitoReview = { name: string; time: number; text: string; stars: number }
 
-type Stage = 'done' | 'fell_through' | 'not_agree' | 'not_communicate'
-type ApiReview = { score: number; stage: Stage; text?: string; createdAt: number; sender?: { name?: string } | null }
+type ApiReview = { score: number; text?: string; createdAt: number; sender?: { name?: string } | null }
 
 /* Официальный API Авито: оценка продавца, отзывы и ссылка на профиль. Ключи — только в окружении сервера, запросы —
    только с сервера. Ответ кэшируется на час (страница перестраивается не чаще). Нет ключей или Авито не ответил —
    блок показывает только Яндекс. AVITO_API_URL — для тестов (заглушка e2e/reviews-stub.mjs) */
 const API = process.env.AVITO_API_URL ?? 'https://api.avito.ru'
 
-/* Как у Яндекса: на главной — только хорошие отзывы с текстом. Оценка и число отзывов — все, как считает Авито */
-const MIN_STARS = 4
-/* «Не общались» — человек не был клиентом */
-const SHOWN_STAGES: Stage[] = ['done', 'fell_through', 'not_agree']
+/* На главной — все отзывы с текстом, любые оценки и стадии сделки, свежие первыми */
 
 export const getAvitoReviews = unstable_cache(
   async (): Promise<{ rating: AvitoRating | null; reviews: AvitoReview[] }> => {
@@ -35,7 +31,7 @@ export const getAvitoReviews = unstable_cache(
         profileUrl: account?.profile_url?.startsWith('https://') ? account.profile_url : null,
       },
       reviews: list.reviews
-        .filter((review) => review.text?.trim() && review.score >= MIN_STARS && SHOWN_STAGES.includes(review.stage))
+        .filter((review) => review.text?.trim())
         .map((review) => ({
           name: firstName(review.sender?.name),
           time: review.createdAt * 1000,
