@@ -60,6 +60,15 @@ const save = (key: string, list: unknown[] | undefined) => {
     }
 };
 
+/**
+ * Стирает сохранённую корзину, не трогая Redux: страница до ухода показывает то, что было, а не «пусто».
+ * Картинки позиций вызывающий удаляет сам.
+ */
+export const clearSavedCart = () => {
+    save(KEY, []);
+    save(DESIGNS_KEY, []);
+};
+
 /** Позиции, которых больше нет, — их картинки из IndexedDB больше не нужны. */
 const dropAssets = (before: CartDesign[], after: CartDesign[]) => {
     const kept = new Set(after.map((d) => d.id));
