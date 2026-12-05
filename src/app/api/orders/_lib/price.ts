@@ -9,6 +9,7 @@ export interface RequestedLine { productId: string; sizes: SizeQuantities }
 
 export interface PricedOrder {
   garmentName: string;
+  garmentType: Garment['type'];
   lines: OrderLine[];
   qty: number;
   total: number;
@@ -50,6 +51,7 @@ export function priceOrder(
   if (!price.qty || !Number.isFinite(price.total)) return null;
   return {
     garmentName: garment.name,
+    garmentType: garment.type,
     lines: price.lines.map((l) => ({
       color: l.color, sizes: l.sizes, qty: l.qty, garment: l.garment, garmentFull: l.garmentFull,
       sides: l.sides.map((x) => ({ side: x.side, price: x.price })), perItem: l.perItem, total: l.total,

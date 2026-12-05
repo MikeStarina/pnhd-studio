@@ -43,6 +43,7 @@ export async function saveDraft(o: Order): Promise<void> {
       ],
       qty: o.qty,
       total: o.total,
+      fullTotal: o.promocode?.fullTotal,
     },
     preview,
     delivery: c.delivery === 'delivery'

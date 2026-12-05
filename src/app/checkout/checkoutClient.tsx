@@ -9,6 +9,7 @@ import { buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders } from '@
 import { flushFailures, reportFailure, type Failure, type FailureStage } from './failure-report';
 import { deleteDesignAssets, getAsset } from '@/features/constructor/cart/assets';
 import type { CartDesign } from '@/features/constructor/cart/types';
+import { designPromoTotal } from '@/features/constructor/cart/promocode';
 import { methodsLabel, mixedMethods, SIDE_LABEL, sideMethod } from '@/features/constructor/model/types';
 import { productPhotoSources } from '../utils/product-photos';
 import type { OrderContacts } from '@/features/constructor/model/types';
@@ -89,7 +90,8 @@ async function previewThumb(asset: string | undefined): Promise<string | undefin
 
 /** Состав заказа для страницы «Спасибо» — тот же, что в письме покупателю. */
 async function orderSummary(
-  cart: TCartState, designs: CartDesign[], designPrices: Array<CartDesign['price']>, delivery: OrderSummary['delivery'], total: number,
+  cart: TCartState, designs: CartDesign[], designPrices: Array<CartDesign['price']>, designTotals: number[],
+  delivery: OrderSummary['delivery'], total: number,
 ): Promise<OrderSummary> {
   const designItems = await Promise.all(designs.map(async (design, i) => ({
     name: `${design.garment.name} — свой принт`,
@@ -98,7 +100,8 @@ async function orderSummary(
       `Печать ${methodsLabel(design.method, design.sides)}: ${design.sides.map((side) => `${SIDE_LABEL[side].toLowerCase()}${mixedMethods(design.method, design.sides) ? ` ${sideMethod(design.method, side).toUpperCase()}` : ''}`).join(', ')}`,
     ],
     qty: designPrices[i].qty,
-    total: designPrices[i].total,
+    total: designTotals[i],
+    fullTotal: designPrices[i].total > designTotals[i] ? designPrices[i].total : undefined,
     image: await previewThumb(design.previews.find((p) => p.side === 'front')?.asset ?? design.previews[0]?.asset).catch(() => undefined),
   })));
   const totals = positionTotals(cart);
@@ -237,8 +240,11 @@ const CheckoutPage: React.FC = () => {
   const cart = useAppSelector((store) => store.cart);
   const { items: designs, hydrated: designsReady } = useAppSelector((store) => store.cartDesigns);
   const designPrices = useDesignPrices(designs);
-  const designTotal = designPrices.reduce((sum, p) => sum + p.total, 0);
   const { isDelivery, deliveryParams, user_promocode, validPromoCode } = cart;
+  const designTotal = designPrices.reduce((sum, p) => sum + p.total, 0);
+  // Промокод действует на весь чек: изделия со своим принтом — по той же формуле, что у сервера при приёме заявки.
+  const designTotals = designPrices.map((p, i) => designPromoTotal(p.total, validPromoCode, designs[i].garment.type));
+  const designDiscounted = designTotals.reduce((sum, n) => sum + n, 0);
   const hydrated = cart.hydrated && designsReady;
   const order = cart.order ?? [];
   const [agree, setAgree] = useState(false);
@@ -303,7 +309,7 @@ const CheckoutPage: React.FC = () => {
     setPending(true);
     // The cart keeps an applied code for days; the backend drops one switched off or expired since then.
     // Check it again so the customer sees the real total before the order goes out, not after.
-    if (validPromoCode.name && order.length && !(await promoStillValid())) {
+    if (validPromoCode.name && (order.length || designs.length) && !(await promoStillValid())) {
       sending.current = false;
       setPending(false);
       dispatch(cartActions.resetValidPromocode());
@@ -316,7 +322,7 @@ const CheckoutPage: React.FC = () => {
     // Цель воронки конструктора: заявка на изделие с принтом оформляется здесь.
     const goalParams = (i: number) => ({
       product: designs[i].garment.name, method: designs[i].method, qty: designPrices[i].qty,
-      order_price: designPrices[i].total, colors: designPrices[i].lines.length,
+      order_price: designTotals[i], colors: designPrices[i].lines.length,
     });
     designs.forEach((design, i) => { if (!done.designs.has(design.id)) track('order_send', goalParams(i)); });
     // Шаг и номер — для отчёта о сбое: по ним видно, где сорвалась попытка.
@@ -341,7 +347,7 @@ const CheckoutPage: React.FC = () => {
         // Файлы для печати — одним набором в заявку первого изделия, чтобы менеджер не получил их дважды.
         const built = await buildDesignOrder(
           design, designContacts(cart, done.catalog, feedback, i > 0 && printFiles.length ? done.designs.get(designs[0].id) : undefined), number,
-          i === 0 ? printFiles : [],
+          i === 0 ? printFiles : [], validPromoCode.name,
         );
         stage = 'send';
         const accepted = await sendDesignOrder(built);
@@ -361,7 +367,7 @@ const CheckoutPage: React.FC = () => {
     }
     trackPurchase({
       id: done.catalog ?? [...done.designs.values()][0],
-      revenue: discounted + designTotal + delivery,
+      revenue: discounted + designDiscounted + delivery,
       products: [
         ...order.map((elem) => ({
           id: elem.item._id,
@@ -386,7 +392,7 @@ const CheckoutPage: React.FC = () => {
       sendConfirmation(cart, done, deliveryInfo);
       // Уменьшение превью не должно держать переход: не успело за 4 с — «Спасибо» откроется без списка.
       await Promise.race([
-        orderSummary(cart, designs, designPrices, deliveryInfo, discounted + designTotal + delivery)
+        orderSummary(cart, designs, designPrices, designTotals, deliveryInfo, discounted + designDiscounted + delivery)
           .then(saveOrderSummary)
           .catch((err) => console.error('[checkout] order summary failed', err)),
         new Promise((resolve) => setTimeout(resolve, 4000)),
@@ -573,10 +579,9 @@ const CheckoutPage: React.FC = () => {
                   {validPromoCode.name && (
                     <>
                       <Icon name="checkMark" size="1.25em" stroke={2} />
-                      Промокод {validPromoCode.name} применён
+                      <span>Промокод {validPromoCode.name} применён</span>
                     </>
                   )}
-                  {validPromoCode.name && designs.length > 0 && <span>. На&nbsp;изделия со&nbsp;своим принтом он&nbsp;не&nbsp;действует</span>}
                   {errors.promo && <span className={form.error}>{errors.promo}</span>}
                   {promo === 'invalid' && <span className={form.error}>Такого промокода нет или он уже не&nbsp;действует</span>}
                   {promo === 'error' && <span className={form.error}>Не&nbsp;удалось проверить промокод, попробуй ещё раз</span>}
@@ -586,12 +591,12 @@ const CheckoutPage: React.FC = () => {
               <dl className={summary.rows}>
                 <div className={summary.row}>
                   <dt>Товары</dt>
-                  <dd className={discounted < total ? summary.strike : undefined}>{rub(total + designTotal)}</dd>
+                  <dd className={discounted + designDiscounted < total + designTotal ? summary.strike : undefined}>{rub(total + designTotal)}</dd>
                 </div>
-                {discounted < total && (
+                {discounted + designDiscounted < total + designTotal && (
                   <div className={summary.row}>
                     <dt>Со&nbsp;скидкой</dt>
-                    <dd>{rub(discounted + designTotal)}</dd>
+                    <dd>{rub(discounted + designDiscounted)}</dd>
                   </div>
                 )}
                 <div className={summary.row}>
@@ -607,7 +612,7 @@ const CheckoutPage: React.FC = () => {
               <p className={summary.total}>
                 <span className={summary.label}>Итого</span>
                 <span className={summary.sum}>
-                  <Amount value={discounted + designTotal + delivery} format={rub} />
+                  <Amount value={discounted + designDiscounted + delivery} format={rub} />
                 </span>
               </p>
 
