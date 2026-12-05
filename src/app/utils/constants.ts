@@ -60,6 +60,16 @@ export const getPosts = async (): Promise<TBlogPosts> => {
             next: { revalidate: 3600, tags: ['blogTag'] },
         }).then(checkResponse);
 
+        // Текст поста выводится как HTML: оставляем только разметку редактора админки, чтобы в страницу не попали
+        // скрипты, обработчики событий и ссылки javascript:. Библиотека тяжёлая, на сервере грузится по требованию.
+        const { default: sanitizeHtml } = await import('sanitize-html');
+        const cleanPostHtml = (html: string) =>
+            sanitizeHtml(html, {
+                allowedTags: ['p', 'h2', 'h3', 'h4', 'strong', 'b', 'em', 'i', 's', 'u', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'br', 'hr', 'a'],
+                allowedAttributes: { a: ['href', 'target', 'rel'] },
+                allowedSchemes: ['http', 'https', 'mailto', 'tel'],
+            });
+
         // Тексты из админки приходят без неразрывных пробелов — расставляем один раз здесь, для списка и статьи
         return posts?.posts
             ? {
@@ -69,7 +79,7 @@ export const getPosts = async (): Promise<TBlogPosts> => {
                       // Поля из админки могут быть пустыми: одна такая статья не должна обнулять весь блог
                       title: typograph(post.title ?? ''),
                       subtitle: post.subtitle && typograph(post.subtitle),
-                      blog: { __html: typographHtml(post.blog?.__html ?? '') },
+                      blog: { __html: typographHtml(cleanPostHtml(post.blog?.__html ?? '')) },
                   })),
               }
             : { posts: [] };
