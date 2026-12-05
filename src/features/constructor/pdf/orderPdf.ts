@@ -3,8 +3,8 @@ import { methodsLabel, mixedMethods, SIDE_LABEL, type OrderContacts, type PrintM
 import type { PriceBreakdown, SidePrice } from '../model/pricing';
 
 /**
- * PDF заказа, одна страница A4. Без внешних библиотек: страница рисуется на canvas,
- * сохраняется в JPEG и упаковывается в минимальный PDF (JPEG в PDF хранится как есть, фильтр DCTDecode).
+ * PDF заказа: страница A4 на изделие (в заказе из корзины их может быть несколько). Без внешних библиотек: страница
+ * рисуется на canvas, сохраняется в JPEG и упаковывается в минимальный PDF (JPEG в PDF хранится как есть, фильтр DCTDecode).
  * Текст в таком файле — картинка: его нельзя выделить, зато не нужны шрифты и зависимости.
  */
 export interface OrderPdfData {
@@ -19,6 +19,8 @@ export interface OrderPdfData {
   previews: Array<{ color: string; side: Side; dataUrl: string }>;
   /** Имена файлов, загруженных клиентом. */
   fileNames: string[];
+  /** Заказ с несколькими изделиями: номер этой страницы и сумма всех изделий (price — только это изделие). */
+  position?: { index: number; count: number; orderTotal: number };
 }
 
 /** A4 в пунктах PDF и ширина страницы в пикселях (~200 dpi). */
@@ -76,7 +78,7 @@ async function renderPage(d: OrderPdfData): Promise<HTMLCanvasElement> {
   ctx.fillText('PINHEAD STUDIO', M, M + 40);
   ctx.textAlign = 'right';
   ctx.font = font(34, 700);
-  ctx.fillText(`Заказ № ${d.number}`, W - M, M + 20);
+  ctx.fillText(`Заказ № ${d.number}${d.position ? `, изделие ${d.position.index} из ${d.position.count}` : ''}`, W - M, M + 20);
   ctx.font = font(24);
   ctx.fillStyle = C.muted;
   ctx.fillText(d.createdAt.toLocaleString('ru-RU', { dateStyle: 'long', timeStyle: 'short' }), W - M, M + 58);
@@ -204,7 +206,7 @@ async function renderPage(d: OrderPdfData): Promise<HTMLCanvasElement> {
   y += 52;
   ctx.fillStyle = C.muted;
   ctx.font = font(24);
-  ctx.fillText('Сумма заказа', tx, y);
+  ctx.fillText(d.position ? 'Сумма изделия' : 'Сумма заказа', tx, y);
   // Сумма на лаймовой плашке: лаймовый текст на белом не читается.
   ctx.font = font(50, 800);
   ctx.fillStyle = C.accent;
@@ -214,6 +216,12 @@ async function renderPage(d: OrderPdfData): Promise<HTMLCanvasElement> {
   ctx.fillStyle = C.muted;
   ctx.font = font(20);
   y = wrap(ctx, 'Цена окончательная. Менеджер проверит макет и назовёт сроки.', tx, y + 104, cw, 28);
+  if (d.position) {
+    ctx.fillStyle = C.text;
+    ctx.font = font(26, 700);
+    ctx.fillText(`Всего по заказу: ${rub(d.position.orderTotal)}`, tx, y + 8);
+    y += 44;
+  }
 
   // Подвал
   ctx.fillStyle = C.muted;
@@ -223,8 +231,8 @@ async function renderPage(d: OrderPdfData): Promise<HTMLCanvasElement> {
   return canvas;
 }
 
-/** PDF из одной JPEG-картинки на всю страницу A4. */
-function jpegToPdf(jpeg: Uint8Array<ArrayBuffer>, imgW: number, imgH: number): Blob {
+/** PDF из JPEG-картинок: по одной на страницу A4. */
+function jpegsToPdf(pages: Array<{ jpeg: Uint8Array<ArrayBuffer>; w: number; h: number }>): Blob {
   const enc = new TextEncoder();
   const parts: BlobPart[] = [];
   const offsets: number[] = [];
@@ -239,27 +247,38 @@ function jpegToPdf(jpeg: Uint8Array<ArrayBuffer>, imgW: number, imgH: number): B
     push(`${id} 0 obj\n${body}\nendobj\n`);
   };
 
+  // Объекты: 1 — каталог, 2 — список страниц, дальше на каждую страницу по три: страница, картинка, содержимое.
+  const pageId = (i: number) => 3 + i * 3;
   const content = `q ${PAGE.w} 0 0 ${PAGE.h} 0 0 cm /Im0 Do Q`;
   push('%PDF-1.4\n');
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
-  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.w} ${PAGE.h}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
-  offsets[4] = length;
-  push(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
-  push(jpeg);
-  push('\nendstream\nendobj\n');
-  obj(5, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  obj(2, `<< /Type /Pages /Kids [${pages.map((_, i) => `${pageId(i)} 0 R`).join(' ')}] /Count ${pages.length} >>`);
+  pages.forEach(({ jpeg, w, h }, i) => {
+    const id = pageId(i);
+    obj(id, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.w} ${PAGE.h}] /Resources << /XObject << /Im0 ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R >>`);
+    offsets[id + 1] = length;
+    push(`${id + 1} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+    push(jpeg);
+    push('\nendstream\nendobj\n');
+    obj(id + 2, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  });
 
+  const size = pageId(pages.length);
   const xref = length;
-  let table = 'xref\n0 6\n0000000000 65535 f \n';
-  for (let i = 1; i <= 5; i++) table += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
-  push(`${table}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  let table = `xref\n0 ${size}\n0000000000 65535 f \n`;
+  for (let i = 1; i < size; i++) table += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  push(`${table}trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(parts, { type: 'application/pdf' });
 }
 
-export async function buildOrderPdf(data: OrderPdfData): Promise<Blob> {
-  const canvas = await renderPage(data);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
-  if (!blob) throw new Error('pdf_jpeg');
-  return jpegToPdf(new Uint8Array(await blob.arrayBuffer()), canvas.width, canvas.height);
+/** PDF заказа: страница на каждое изделие по порядку. */
+export async function buildOrderPdf(data: OrderPdfData[]): Promise<Blob> {
+  const pages: Array<{ jpeg: Uint8Array<ArrayBuffer>; w: number; h: number }> = [];
+  for (const page of data) {
+    const canvas = await renderPage(page);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    if (!blob) throw new Error('pdf_jpeg');
+    pages.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), w: canvas.width, h: canvas.height });
+  }
+  return jpegsToPdf(pages);
 }

@@ -18,7 +18,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
  * Превью всех цветов и сторон заявки на одной картинке: строка на цвет, стороны в ряд с подписями.
  * Подписи рисует librsvg шрифтом системы — в образе сервера для этого стоит шрифт с кириллицей (Dockerfile).
  */
-export async function mockupSheet(number: string, garment: string, previews: OrderFile[]): Promise<File> {
+export async function mockupSheet(number: string, garment: string, previews: OrderFile[], fileName = `${number}_maket.jpg`): Promise<File> {
   const { default: sharp } = await import('sharp');
   const colors = [...new Set(previews.map((p) => p.color ?? ''))];
   const rows = colors.map((color) => ({
@@ -53,6 +53,5 @@ export async function mockupSheet(number: string, garment: string, previews: Ord
     .composite([...tiles, { input: Buffer.from(svg), left: 0, top: 0 }])
     .jpeg({ quality: 85 })
     .toBuffer();
-  const name = `${number}_maket.jpg`;
-  return new File([new Uint8Array(jpg)], name, { type: 'image/jpeg' });
+  return new File([new Uint8Array(jpg)], fileName, { type: 'image/jpeg' });
 }

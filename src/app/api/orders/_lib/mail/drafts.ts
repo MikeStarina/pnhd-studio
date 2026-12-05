@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path';
 import { pickupLine } from '@/features/constructor/config/pickup';
 import { ORDER_NUMBER } from '../number';
-import { SIDE_NAME, type Order } from '../parse';
+import { itemsOf, SIDE_NAME, type Order } from '../parse';
 import { mailConfigured } from './send';
 import type { MailItem } from './types';
 
@@ -17,35 +17,47 @@ const KEEP_MS = 24 * 3600_000;
 
 export interface Draft {
   email: string;
-  item: Omit<MailItem, 'image'>;
-  /** Превью изделия с принтом, PNG 192 px, base64. */
-  preview: string | null;
+  /** Изделия заявки по порядку: в заявке с несколькими изделиями их несколько. */
+  items: Array<{
+    item: Omit<MailItem, 'image'>;
+    /** Превью изделия с принтом, PNG 192 px, base64. */
+    preview: string | null;
+  }>;
   delivery: { kind: 'pickup' | 'delivery'; text: string };
 }
+
+/** Черновик, записанный до того, как заявка могла содержать несколько изделий: одно изделие в корне. */
+type StoredDraft = Draft | (Omit<Draft, 'items'> & { item: Omit<MailItem, 'image'>; preview: string | null });
+const normalize = (d: StoredDraft): Draft =>
+  'items' in d ? d : { email: d.email, delivery: d.delivery, items: [{ item: d.item, preview: d.preview }] };
 
 const draftFile = (number: string) => path.join(DIR, `${number}.json`);
 
 export async function saveDraft(o: Order): Promise<void> {
   if (!mailConfigured()) return;
   await dropStaleDrafts();
-  // Превью передней стороны, если она есть: на ней обычно главный принт.
-  const previews = o.files.filter((f) => f.title.startsWith('Макет на изделии'));
-  const front = previews.find((f) => f.title.endsWith('перед')) ?? previews[0];
-  const preview = front ? await thumbnail(Buffer.from(await front.file.arrayBuffer())) : null;
   const c = o.contacts;
+  const items = await Promise.all(itemsOf(o).map(async (x, k) => {
+    // Превью передней стороны, если она есть: на ней обычно главный принт.
+    const previews = o.files.filter((f) => f.title.startsWith('Макет на изделии') && (f.item ?? 0) === k);
+    const front = previews.find((f) => f.title.endsWith('перед')) ?? previews[0];
+    return {
+      item: {
+        name: `${x.garment.name} — свой принт`,
+        details: [
+          ...x.lines.map((l) => `${l.color}: ${l.sizes.map(([size, n]) => `${size}×${n}`).join(', ')}`),
+          `Печать ${x.method.toUpperCase()}: ${x.prints.map((p) => `${SIDE_NAME[p.side]} ${p.format}`).join(', ')}`,
+        ],
+        qty: x.qty,
+        total: x.total,
+        fullTotal: x.fullTotal > x.total ? x.fullTotal : undefined,
+      },
+      preview: front ? await thumbnail(Buffer.from(await front.file.arrayBuffer())) : null,
+    };
+  }));
   const draft: Draft = {
     email: c.email,
-    item: {
-      name: `${o.garment.name} — свой принт`,
-      details: [
-        ...o.lines.map((l) => `${l.color}: ${l.sizes.map(([size, n]) => `${size}×${n}`).join(', ')}`),
-        `Печать ${o.method.toUpperCase()}: ${o.prints.map((p) => `${SIDE_NAME[p.side]} ${p.format}`).join(', ')}`,
-      ],
-      qty: o.qty,
-      total: o.total,
-      fullTotal: o.promocode?.fullTotal,
-    },
-    preview,
+    items,
     delivery: c.delivery === 'delivery'
       ? { kind: 'delivery', text: [c.city, c.address].filter(Boolean).join(', ') }
       : { kind: 'pickup', text: pickupLine() },
@@ -65,7 +77,7 @@ export async function readDrafts(numbers: string[]): Promise<Array<{ number: str
   await dropStaleDrafts();
   const found = await Promise.all(numbers.filter((n) => ORDER_NUMBER.test(n)).map(async (number) => {
     // Недописанный файл (перезапуск посреди записи) — как будто черновика нет: письмо уйдёт по остальным позициям.
-    const draft = await readFile(draftFile(number), 'utf8').then((text) => JSON.parse(text) as Draft).catch(() => null);
+    const draft = await readFile(draftFile(number), 'utf8').then((text) => normalize(JSON.parse(text) as StoredDraft)).catch(() => null);
     return draft ? { number, draft } : null;
   }));
   return found.filter((x) => x !== null);

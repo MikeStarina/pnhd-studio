@@ -50,7 +50,7 @@ const sendConfirmation = (cart: TCartState, done: SentOrders, delivery: OrderSum
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       email: cart.userData.email.trim(),
-      designs: [...done.designs.values()],
+      designs: [...new Set(done.designs.values())],
       catalog: done.catalog && order.length ? {
         id: done.catalog,
         items: order.map((elem, i) => ({
@@ -319,12 +319,17 @@ const CheckoutPage: React.FC = () => {
     }
     setFailed('none');
     const done = (sent.current ??= readSent(cart.order));
-    // Цель воронки конструктора: заявка на изделие с принтом оформляется здесь.
-    const goalParams = (i: number) => ({
-      product: designs[i].garment.name, method: designs[i].method, qty: designPrices[i].qty,
-      order_price: designTotals[i], colors: designPrices[i].lines.length,
-    });
-    designs.forEach((design, i) => { if (!done.designs.has(design.id)) track('order_send', goalParams(i)); });
+    // Изделия, которые ещё не приняты: уходят одной заявкой. Принятые прежде (оформление прервали на старой версии) — нет.
+    const waiting = designs.filter((design) => !done.designs.has(design.id));
+    // Цель воронки конструктора: заявка на изделия с принтом оформляется здесь.
+    const goalParams = {
+      product: waiting.map((design) => design.garment.name).join(', '),
+      method: [...new Set(waiting.map((design) => design.method))].join(', '),
+      qty: designs.reduce((sum, design, i) => sum + (done.designs.has(design.id) ? 0 : designPrices[i].qty), 0),
+      order_price: designs.reduce((sum, design, i) => sum + (done.designs.has(design.id) ? 0 : designTotals[i]), 0),
+      colors: designs.reduce((sum, design, i) => sum + (done.designs.has(design.id) ? 0 : designPrices[i].lines.length), 0),
+    };
+    if (waiting.length) track('order_send', goalParams);
     // Шаг и номер — для отчёта о сбое: по ним видно, где сорвалась попытка.
     let stage: FailureStage = 'catalog';
     let number: string | undefined;
@@ -335,25 +340,25 @@ const CheckoutPage: React.FC = () => {
         done.catalog = result.data.id;
         saveSent(cart.order, done);
       }
-      for (const [i, design] of designs.entries()) {
-        if (done.designs.has(design.id)) continue;
+      if (waiting.length) {
         // Номер — отдельным шагом и сразу в память оформления: сбой сборки его не теряет, повтор берёт тот же.
         stage = 'number';
-        number = done.numbers.get(design.id);
+        number = done.numbers.get(waiting[0].id);
         number ??= await issueNumber();
-        done.numbers.set(design.id, number);
+        for (const design of waiting) done.numbers.set(design.id, number);
         saveSent(cart.order, done);
         stage = 'build';
-        // Файлы для печати — одним набором в заявку первого изделия, чтобы менеджер не получил их дважды.
+        // Файлы для печати — в заявку с первым изделием корзины. Оно уже принято прежде отдельной заявкой — в новой ссылка на неё.
+        const withFiles = waiting[0].id === designs[0].id;
         const built = await buildDesignOrder(
-          design, designContacts(cart, done.catalog, feedback, i > 0 && printFiles.length ? done.designs.get(designs[0].id) : undefined), number,
-          i === 0 ? printFiles : [], validPromoCode.name,
+          waiting, designContacts(cart, done.catalog, feedback, !withFiles && printFiles.length ? done.designs.get(designs[0].id) : undefined), number,
+          withFiles ? printFiles : [], validPromoCode.name,
         );
         stage = 'send';
         const accepted = await sendDesignOrder(built);
-        done.designs.set(design.id, accepted);
+        for (const design of waiting) done.designs.set(design.id, accepted);
         saveSent(cart.order, done);
-        track('order_success', { ...goalParams(i), currency: 'RUB', order_id: accepted }, accepted);
+        track('order_success', { ...goalParams, currency: 'RUB', order_id: accepted }, accepted);
       }
     } catch (err) {
       if (designs.length) track('order_error', { message: String(err).slice(0, 100) });
@@ -402,7 +407,7 @@ const CheckoutPage: React.FC = () => {
     }
     // CartPersist сотрёт сохранённую корзину вместе с Redux; картинки изделий удаляем сами — до ухода со страницы.
     await Promise.all(designs.map((design) => deleteDesignAssets(design.id).catch(() => undefined)));
-    saveOrderNumbers([...done.designs.values()]);
+    saveOrderNumbers([...new Set(done.designs.values())]);
     clearSent();
     dispatch(cartActions.resetCart());
     dispatch(designActions.clear());

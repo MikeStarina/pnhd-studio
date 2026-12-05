@@ -23,7 +23,7 @@ const KEEP_DELIVERED_DAYS = 30;
 export interface StoredFile {
   title: string; name: string; type: string;
   /** Нет у заявок, сохранённых до этого поля. */
-  kind?: FileKind; color?: string; side?: OrderFile['side'];
+  kind?: FileKind; color?: string; side?: OrderFile['side']; item?: number;
 }
 
 export interface StoredOrder {
@@ -79,7 +79,7 @@ export async function saveOrder(o: Order): Promise<void> {
   const { files, ...order } = o;
   await writeMeta({
     number: o.number, fingerprint: o.fingerprint, status: 'pending', receivedAt: new Date().toISOString(), attempts: 0,
-    total: o.total, order, files: files.map((f) => ({ title: f.title, name: f.name, type: f.file.type, kind: f.kind, color: f.color, side: f.side })),
+    total: o.total, order, files: files.map((f) => ({ title: f.title, name: f.name, type: f.file.type, kind: f.kind, color: f.color, side: f.side, item: f.item })),
   });
 }
 

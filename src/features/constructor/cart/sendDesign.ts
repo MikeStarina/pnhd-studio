@@ -5,80 +5,95 @@ import { fetchCatalog } from '../api/catalog';
 import { calcPrice, priceVariants } from '../model/pricing';
 import { visibleLayers } from '../model/visibility';
 import type { OrderContacts, Side } from '../model/types';
-import { buildOrderPdf } from '../pdf/orderPdf';
+import { buildOrderPdf, type OrderPdfData } from '../pdf/orderPdf';
 import { getAsset } from './assets';
 import type { CartDesign } from './types';
 
 const ENDPOINT = '/api/orders';
 
 /**
- * Заявка на позицию «свой принт» из оформления (adr/0001): тот же пакет, что у формы в конструкторе, —
+ * Одна заявка на все изделия со своим принтом из оформления (adr/0001): тот же пакет, что у формы в конструкторе, —
  * файлы печати, превью по цветам, исходники клиента, PDF и design.json. Картинки берутся из IndexedDB:
  * на оформлении холста нет. Цену сервер считает сам, от клиента — только что и сколько печатать.
+ * Первое изделие описано в самой заявке и в обычных полях файлов, остальные — в `items` и в полях с префиксом `i<номер>_`.
+ * PDF заказа один, по странице на изделие.
  * `number` — номер заявки (issueNumber): он печатается в PDF, и по нему сервер узнаёт повтор той же заявки.
  * `printFiles` — файлы для печати, которые клиент приложил на оформлении.
  * `promocode` — код с оформления: сервер проверит его сам и снизит сумму заявки.
  */
 export async function buildDesignOrder(
-  design: CartDesign, contacts: OrderContacts, number: string, printFiles: File[] = [], promocode = '',
+  designs: CartDesign[], contacts: OrderContacts, number: string, printFiles: File[] = [], promocode = '',
 ): Promise<{ number: string; form: FormData }> {
-  const garment = (await fetchCatalog()).find((g) => g.id === design.garment.id);
-  if (!garment) throw new Error('garment_missing');
-  const price = calcPrice({ method: design.method, bounds: design.bounds, variants: priceVariants(garment, design.quantities), currentId: null });
-  if (!price.lines.length) throw new Error('no_sizes');
-  // Размер или цвет пропал из каталога: расчёт молча отбросил бы его, и в заявку ушло бы меньше, чем видит покупатель.
-  const wanted = Object.values(design.quantities).flatMap((sizes) => Object.values(sizes)).reduce((sum, n) => sum + n, 0);
-  if (price.qty !== wanted) throw new Error('catalog_changed');
+  const catalog = await fetchCatalog();
+  const parts = designs.map((design) => {
+    const garment = catalog.find((g) => g.id === design.garment.id);
+    if (!garment) throw new Error('garment_missing');
+    const price = calcPrice({ method: design.method, bounds: design.bounds, variants: priceVariants(garment, design.quantities), currentId: null });
+    if (!price.lines.length) throw new Error('no_sizes');
+    // Размер или цвет пропал из каталога: расчёт молча отбросил бы его, и в заявку ушло бы меньше, чем видит покупатель.
+    const wanted = Object.values(design.quantities).flatMap((sizes) => Object.values(sizes)).reduce((sum, n) => sum + n, 0);
+    if (price.qty !== wanted) throw new Error('catalog_changed');
+    return { design, garment, price };
+  });
 
   const form = new FormData();
-  const previews: Array<{ color: string; side: Side; dataUrl: string }> = [];
+  const pages: OrderPdfData[] = [];
   const urls: string[] = [];
   try {
-    // Превью нумеруются по строкам заявки: по номеру сервер подписывает цвет.
-    for (const [i, line] of price.lines.entries()) {
-      for (const side of design.sides) {
-        const preview = design.previews.find((p) => p.productId === line.productId && p.side === side);
-        const blob = preview && (await getAsset(preview.asset));
-        if (!blob) continue;
-        form.append(`preview_${i}_${side}`, blob, `preview_${i}_${side}.png`);
-        const url = URL.createObjectURL(blob);
-        urls.push(url);
-        previews.push({ color: line.color, side, dataUrl: url });
+    for (const [k, { design, garment, price }] of parts.entries()) {
+      // Поля файлов второго и следующих изделий — с префиксом: имена полей у изделий одинаковые.
+      const field = (name: string) => (k ? `i${k}_${name}` : name);
+      const previews: Array<{ color: string; side: Side; dataUrl: string }> = [];
+      // Превью нумеруются по строкам изделия: по номеру сервер подписывает цвет.
+      for (const [i, line] of price.lines.entries()) {
+        for (const side of design.sides) {
+          const preview = design.previews.find((p) => p.productId === line.productId && p.side === side);
+          const blob = preview && (await getAsset(preview.asset));
+          if (!blob) continue;
+          form.append(field(`preview_${i}_${side}`), blob, `preview_${i}_${side}.png`);
+          const url = URL.createObjectURL(blob);
+          urls.push(url);
+          previews.push({ color: line.color, side, dataUrl: url });
+        }
       }
-    }
-    for (const print of design.prints) {
-      form.append(`print_${print.side}`, await required(print.asset), `print_${print.side}_${print.dpi}dpi.png`);
-      if (print.vector) form.append(`print_vector_${print.side}`, await required(print.vector), `print_${print.side}_vector.pdf`);
-    }
-    for (const [i, original] of design.originals.entries()) {
-      form.append(`original_${i}`, await required(original.asset), original.name);
+      for (const print of design.prints) {
+        form.append(field(`print_${print.side}`), await required(print.asset), `print_${print.side}_${print.dpi}dpi.png`);
+        if (print.vector) form.append(field(`print_vector_${print.side}`), await required(print.vector), `print_${print.side}_vector.pdf`);
+      }
+      for (const [i, original] of design.originals.entries()) {
+        form.append(field(`original_${i}`), await required(original.asset), original.name);
+      }
+      pages.push({
+        number, createdAt: new Date(), garment: garment.name, method: design.method, price, contacts, previews,
+        fileNames: design.originals.map((o) => o.name),
+        ...(parts.length > 1 ? { position: { index: k + 1, count: parts.length, orderTotal: parts.reduce((sum, x) => sum + x.price.total, 0) } } : {}),
+      });
+      // Слои с положением, размером и шрифтами; картинки — файлами заявки, в JSON вместо них имя файла.
+      const assetKey = `${design.id}/`;
+      form.append(field('design_json'), new Blob([JSON.stringify({
+        version: 1,
+        garment: { id: garment.id, name: garment.name, shapeId: garment.shapeId },
+        method: design.method,
+        layers: visibleLayers(design.layers).filter((l) => design.sides.includes(l.side)).map((l) =>
+          l.kind === 'image' ? { ...l, src: l.src.startsWith(assetKey) ? undefined : l.src, file: l.fileName } : l),
+      })], { type: 'application/json' }), 'design.json');
     }
     printFiles.forEach((file, i) => form.append(`attachment_${i}`, file, file.name));
-    const pdf = await buildOrderPdf({
-      number, createdAt: new Date(), garment: garment.name, method: design.method, price, contacts, previews,
-      fileNames: design.originals.map((o) => o.name),
-    });
-    form.append('order_pdf', pdf, `order_${number}.pdf`);
+    form.append('order_pdf', await buildOrderPdf(pages), `order_${number}.pdf`);
   } finally {
     urls.forEach((url) => URL.revokeObjectURL(url));
   }
 
-  // Слои с положением, размером и шрифтами; картинки — файлами заявки, в JSON вместо них имя файла.
-  const assetKey = `${design.id}/`;
-  form.append('design_json', new Blob([JSON.stringify({
-    version: 1,
-    garment: { id: garment.id, name: garment.name, shapeId: garment.shapeId },
-    method: design.method,
-    layers: visibleLayers(design.layers).filter((l) => design.sides.includes(l.side)).map((l) =>
-      l.kind === 'image' ? { ...l, src: l.src.startsWith(assetKey) ? undefined : l.src, file: l.fileName } : l),
-  })], { type: 'application/json' }), 'design.json');
-
-  form.append('order', JSON.stringify({
-    number,
+  const itemOf = ({ design, garment, price }: (typeof parts)[number]) => ({
     garment: { id: garment.id, name: garment.name },
     method: design.method,
     lines: price.lines.map((l) => ({ productId: l.productId, color: l.color, sizes: Object.fromEntries(l.sizes) })),
     printSizes: (price.lines[0]?.sides ?? []).map(({ side, wCm, hCm }) => ({ side, wCm, hCm })),
+  });
+  form.append('order', JSON.stringify({
+    number,
+    ...itemOf(parts[0]),
+    ...(parts.length > 1 ? { items: parts.slice(1).map(itemOf) } : {}),
     contacts,
     ...(promocode ? { promocode } : {}),
     utm: getUtm(),
