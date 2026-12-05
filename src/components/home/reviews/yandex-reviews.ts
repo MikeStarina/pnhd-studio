@@ -3,12 +3,13 @@ import { typograph } from '@/components/site/typograph'
 export const YANDEX_ORG_ID = '183887374171'
 
 export type YandexRating = { score: number; reviews: number; ratings: number }
-export type YandexReview = { name: string; date: string; text: string; stars: number }
+export type YandexReview = { name: string; date: string; time: number; text: string; stars: number }
 
 /* Официальный виджет отзывов Яндекс Карт — единственный открытый источник оценки и отзывов организации: оценка,
-   число отзывов и оценок, пять последних отзывов (не по порядку — сортируем по дате, свежие первыми). Страница
-   перестраивается раз в сутки; если Яндекс не ответил или поменял разметку — блок показывает свои отзывы и ссылку без оценки. */
-const WIDGET_URL = `https://yandex.ru/maps-reviews-widget/${YANDEX_ORG_ID}?comments`
+   число отзывов и оценок, пять последних отзывов (не по порядку — сортируем по дате, свежие первыми). Ответ
+   кэшируется на сутки; если Яндекс не ответил или поменял разметку — блок показывает свои отзывы и ссылку без оценки.
+   YANDEX_REVIEWS_URL — для тестов (заглушка e2e/reviews-stub.mjs) */
+const WIDGET_URL = `${process.env.YANDEX_REVIEWS_URL ?? 'https://yandex.ru'}/maps-reviews-widget/${YANDEX_ORG_ID}?comments`
 
 /* На главной — только хорошие отзывы: виджет отдаёт последние, без выбора */
 const MIN_STARS = 4
@@ -23,8 +24,8 @@ export const getYandexReviews = async (): Promise<{ rating: YandexRating | null;
   return {
     rating: parseRating(html),
     reviews: parseReviews(html)
-      .sort((a, b) => reviewTime(b.date) - reviewTime(a.date))
-      .map((review) => ({ ...review, text: typograph(review.text) })),
+      .map((review) => ({ ...review, time: reviewTime(review.date), text: typograph(review.text) }))
+      .sort((a, b) => b.time - a.time),
   }
 }
 
@@ -58,8 +59,9 @@ const parseRating = (html: string): YandexRating | null => {
   return rating.score > 0 && rating.score <= 5 && rating.reviews > 0 ? rating : null
 }
 
-/* Каждый отзыв — <div class="comment">: имя, дата, звёзды списком (полная — класс без модификатора), текст */
-const parseReviews = (html: string): YandexReview[] =>
+/* Каждый отзыв — <div class="comment">: имя, дата, звёзды списком (полная — класс без модификатора), текст.
+   Персональные данные: на сайте только имя, без фамилии */
+const parseReviews = (html: string): Omit<YandexReview, 'time'>[] =>
   html
     .split('<div class="comment">')
     .slice(1)
@@ -69,15 +71,9 @@ const parseReviews = (html: string): YandexReview[] =>
       const text = block.match(/comment__text">([\s\S]*?)<\/p>/)?.[1]
       const stars = block.match(/class="stars-list__star"/g)?.length ?? 0
       return name && date && text && stars >= MIN_STARS
-        ? [{ name: shortName(cleanText(name)), date: cleanText(date), text: cleanText(text), stars }]
+        ? [{ name: cleanText(name).split(' ')[0], date: cleanText(date), text: cleanText(text), stars }]
         : []
     })
-
-/* «Иван Ахтырский» → «Иван А.»: на сайте — имя и первая буква фамилии */
-const shortName = (name: string) => {
-  const [first, last] = name.split(' ')
-  return last ? `${first} ${last[0]}.` : first
-}
 
 const entities: Record<string, string> = { amp: '&', quot: '"', '#39': "'", '#x27': "'", lt: '<', gt: '>', nbsp: ' ' }
 

@@ -198,6 +198,8 @@
   --reviews-inner-gap: clamp(12px, 2svh, 20px);
   --reviews-text: clamp(17px, 2.4svh, 24px);
   --reviews-score: clamp(88px, 15svh, 144px);
+  /* Оценка площадки в строке под общим числом отзывов (когда отвечает и Авито) */
+  --reviews-source-score: clamp(32px, 5svh, 48px);
   --reviews-avatar: 40px;
   /* Шаги «Как получить заказ» (home/steps): номер в круге и стрелка на линии */
   --step-badge: 48px;
@@ -411,6 +413,7 @@
     --reviews-pad: 20px;
     --reviews-inner-gap: 12px;
     --reviews-score: 96px;
+    --reviews-source-score: 36px;
   }
 }
 
