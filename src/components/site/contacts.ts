@@ -16,6 +16,8 @@ export const siteContacts = {
   coords: { lat: 59.97262, lon: 30.30643 },
   /** Мессенджер MAX: профиль студии — в кнопке «Написать нам» и в подвале */
   maxHref: MAX_HREF,
+  /** Рабочий Telegram менеджеров: из него ведут заказы. В письме покупателю — он, на сайте — бот с меткой визита */
+  managerTelegram: 'Pnhd_studio',
   socials: [
     { label: 'Telegram', icon: 'telegram', href: 'https://t.me/pnhd_studio_bot' },
     { label: 'MAX', icon: 'max', href: MAX_HREF },

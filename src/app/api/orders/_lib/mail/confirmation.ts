@@ -47,12 +47,14 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
             <div style="height:4px;line-height:4px;font-size:0;border-radius:2px;background:${i ? LINE_DARK : LIME};">&nbsp;</div>
             <div style="padding-top:8px;font-size:12px;line-height:16px;${i ? `color:${i === 1 ? '#ffffff' : MUTED};` : `color:${LIME};font-weight:700;`}">${label}</div>
           </td>`).join('');
-  const telegram = siteContacts.socials.find((x) => x.label === 'Telegram')!.href;
+  // Чат с менеджером открывается с готовым вопросом и номером заявки (параметр text у ссылки t.me).
+  const question = `Здравствуйте! У меня вопрос по заказу${data.numbers.length ? ` ${data.numbers.join(', ')}` : ''}: `;
+  const telegram = `https://t.me/${siteContacts.managerTelegram}?text=${encodeURIComponent(question)}`;
   const link = `color:${INK};font-weight:700;text-decoration:none;`;
   // Каждый способ связи — своей строкой, без разделителей-точек.
   const contactRows = [
     ['Телефон', `<a href="${siteContacts.phoneHref}" style="${link}">${esc(siteContacts.phone)}</a>`],
-    ['Telegram', `<a href="${telegram}" style="${link}">@${telegram.split('/').pop()}</a>`],
+    ['Telegram', `<a href="${telegram}" style="${link}">@${siteContacts.managerTelegram}</a>`],
     ['Почта', `<a href="mailto:${siteContacts.email}" style="${link}">${siteContacts.email}</a>`],
     ['Адрес', `<a href="${esc(studioRouteHref)}" style="color:${INK};text-decoration:underline;">${esc(siteContacts.address).replace(/(ул\.|д\.) /g, '$1&nbsp;')}</a>
             <div style="font-size:13px;line-height:19px;color:${MUTED};">${esc(siteContacts.hours)}, <a href="${esc(studioRouteHref)}" style="color:${MUTED};">построить маршрут</a></div>`],
@@ -158,7 +160,7 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
     `${data.delivery.kind === 'pickup' ? 'Самовывоз' : 'Доставка'}: ${data.delivery.text} — ${deliveryPrice(data.delivery.price)}`,
     `Итого: ${rub(data.total)}`,
     '',
-    `Вопросы по заказу: ${siteContacts.phone}, Telegram ${telegram}, ${siteContacts.email}`,
+    `Вопросы по заказу: ${siteContacts.phone}, Telegram https://t.me/${siteContacts.managerTelegram}, ${siteContacts.email}`,
     `Адрес: ${siteContacts.address}, ${siteContacts.hours.toLowerCase()}. Маршрут: ${studioRouteHref}`,
     'Отвечать на это письмо не нужно: адрес не читается. Менеджер сам напишет в Telegram или позвонит.',
     siteContacts.company,
