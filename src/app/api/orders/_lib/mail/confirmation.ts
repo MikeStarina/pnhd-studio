@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { siteContacts } from '@/components/site/contacts';
+import { siteContacts, studioRouteHref } from '@/components/site/contacts';
 import type { ConfirmationMail, MailItem } from './types';
 
 export interface MailAttachment { cid: string; content: Buffer; contentType: string; filename: string }
@@ -14,6 +14,7 @@ const INK = '#050505';
 const LIME = '#b4fb53';
 const MUTED = '#8a8a84';
 const LINE = '#cfcfcf';
+const LINE_DARK = '#595959';
 const PAPER = '#f2f2f2';
 const FONT = "Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif";
 const HEAD = `font-family:${FONT};font-weight:900;text-transform:uppercase;letter-spacing:0.01em;`;
@@ -38,9 +39,33 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
   const rows = data.items.map((item, i) => itemRow(item, imageSrc(item, i))).join('');
 
   const numbers = data.numbers.length
-    ? `${data.numbers.length > 1 ? 'Номера заявок' : 'Номер заявки'}: ${data.numbers.map((n) => `<span style="color:${LIME};">${esc(n)}</span>`).join(', ')}`
+    ? `${data.numbers.length > 1 ? 'Заявки' : 'Заявка'} ${data.numbers.map((n) => `<span style="color:${LIME};">${esc(n)}</span>`).join(', ')}`
     : '';
-  const lead = 'Менеджер свяжется с&nbsp;тобой в&nbsp;течение 15&nbsp;минут в&nbsp;рабочее время, подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату.';
+  const lead = 'Менеджер напишет тебе в&nbsp;Telegram в&nbsp;рабочее время, подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату.';
+  // Шаги заказа, как полоса шагов конструктора: первый пройден, остальные впереди.
+  const steps = ['Заявка принята', 'Менеджер подтвердит', 'Оплата', 'Печать'].map((label, i) => `<td width="25%" valign="top" style="width:25%;padding:0 ${i < 3 ? 6 : 0}px 0 0;">
+            <div style="height:4px;line-height:4px;font-size:0;border-radius:2px;background:${i ? LINE_DARK : LIME};">&nbsp;</div>
+            <div class="step-label" style="padding-top:8px;font-size:12px;line-height:16px;${i ? `color:${i === 1 ? '#ffffff' : MUTED};` : `color:${LIME};font-weight:700;`}">${label}</div>
+          </td>`).join('');
+  // Чат с менеджером открывается с готовым вопросом и номером заявки (параметр text у ссылки t.me).
+  // У заказа из одних товаров каталога номера заявки нет: менеджер найдёт его по дате и сумме.
+  const order = data.numbers.length
+    ? data.numbers.join(', ')
+    : `от ${new Date().toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long' })} на ${rub(data.total)}`;
+  const question = `Здравствуйте! У меня вопрос по заказу ${order}: `;
+  const telegram = `https://t.me/${siteContacts.managerTelegram}?text=${encodeURIComponent(question)}`;
+  const link = `color:${INK};font-weight:700;text-decoration:none;`;
+  // Каждый способ связи — своей строкой, без разделителей-точек.
+  const contactRows = [
+    ['Телефон', `<a href="${siteContacts.phoneHref}" style="${link}">${esc(siteContacts.phone)}</a>`],
+    ['Telegram', `<a href="${telegram}" style="${link}">@${siteContacts.managerTelegram}</a>`],
+    ['Почта', `<a href="mailto:${siteContacts.email}" style="${link}">${siteContacts.email}</a>`],
+    ['Адрес', `<a href="${esc(studioRouteHref)}" style="color:${INK};text-decoration:underline;">${esc(siteContacts.address).replace(/(ул\.|д\.) /g, '$1&nbsp;')}</a>
+            <div style="font-size:13px;line-height:19px;color:${MUTED};">${esc(siteContacts.hours)}, <a href="${esc(studioRouteHref)}" style="color:${MUTED};">построить маршрут</a></div>`],
+  ].map(([label, value]) => `<tr>
+          <td width="84" valign="top" style="width:84px;padding:6px 12px 6px 0;font-size:13px;line-height:22px;color:${MUTED};">${label}</td>
+          <td valign="top" style="padding:6px 0;">${value}</td>
+        </tr>`).join('');
   const preheader = `В твоём заказе: ${data.items.map((x) => x.name).join(', ')}. Итого ${rub(data.total)}.`;
 
   const html = `<!DOCTYPE html>
@@ -58,6 +83,11 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
     .h1 { font-size: 30px !important; line-height: 32px !important; }
     .thumb, .thumb img { width: 72px !important; height: 72px !important; }
   }
+  @media (max-width: 359px) {
+    .px { padding-left: 12px !important; padding-right: 12px !important; }
+    .hero { padding: 24px 16px !important; }
+    .step-label { font-size: 11px !important; }
+  }
 </style>
 </head>
 <body style="margin:0;padding:0;background:#ffffff;">
@@ -72,13 +102,14 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
 
   <tr><td class="px" style="padding:0 16px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${INK};border-radius:24px;">
-      <tr><td class="hero" style="padding:40px 40px 36px;color:#ffffff;">
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-          <td width="44" height="44" align="center" valign="middle" style="width:44px;height:44px;border-radius:22px;background:${LIME};color:${INK};font-size:24px;line-height:44px;font-weight:700;">&#10003;</td>
+      <tr><td class="hero" style="padding:32px 40px 32px;color:#ffffff;">
+        <h1 class="h1" style="margin:0;${HEAD}font-size:40px;line-height:42px;color:#ffffff;">Спасибо за&nbsp;заказ!</h1>
+        ${numbers ? `<p style="margin:10px 0 0;font-size:16px;line-height:24px;font-weight:700;color:#ffffff;">${numbers}</p>` : ''}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          ${spacer(24, 4)}<tr>
+          ${steps}
         </tr></table>
-        <h1 class="h1" style="margin:24px 0 0;${HEAD}font-size:40px;line-height:42px;color:#ffffff;">Спасибо за&nbsp;заказ!</h1>
-        ${numbers ? `<p style="margin:20px 0 0;font-size:16px;line-height:24px;font-weight:700;color:#ffffff;">${numbers}</p>` : ''}
-        <p style="margin:${numbers ? '8px' : '20px'} 0 0;font-size:16px;line-height:24px;color:#ffffff;">${lead}</p>
+        <p style="margin:20px 0 0;font-size:16px;line-height:24px;color:#ffffff;">${lead}</p>
         <p style="margin:16px 0 0;font-size:13px;line-height:20px;color:${MUTED};">Работаем ${esc(siteContacts.hours.toLowerCase())}</p>
       </td></tr>
     </table>
@@ -112,11 +143,7 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${PAPER};border-radius:20px;">
       <tr><td style="padding:24px 24px 26px;">
         <p style="margin:0;${HEAD}font-size:18px;line-height:22px;">Есть вопрос по&nbsp;заказу?</p>
-        <p style="margin:8px 0 0;font-size:15px;line-height:23px;">
-          <a href="${siteContacts.phoneHref}" style="color:${INK};font-weight:700;text-decoration:none;">${esc(siteContacts.phone)}</a>
-          &nbsp;·&nbsp; <a href="mailto:${siteContacts.email}" style="color:${INK};text-decoration:underline;">${siteContacts.email}</a>
-        </p>
-        <p style="margin:4px 0 0;font-size:13px;line-height:19px;color:${MUTED};">${esc(siteContacts.address)} · ${esc(siteContacts.hours)}</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:15px;line-height:22px;">${spacer(12, 2)}${contactRows}</table>
       </td></tr>
     </table>
   </td></tr>
@@ -135,7 +162,7 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
   const text = [
     'Спасибо за заказ!',
     data.numbers.length ? `${data.numbers.length > 1 ? 'Номера заявок' : 'Номер заявки'}: ${data.numbers.join(', ')}` : '',
-    'Менеджер свяжется с тобой в течение 15 минут в рабочее время, подтвердит заказ и пришлёт ссылку на оплату.',
+    'Менеджер напишет тебе в Telegram в рабочее время, подтвердит заказ и пришлёт ссылку на оплату.',
     '',
     'В твоём заказе:',
     ...data.items.map((x) => `— ${x.name}${x.details.length ? ` (${x.details.join('; ')})` : ''}: ${x.qty} шт, ${rub(x.total)}`),
@@ -143,13 +170,18 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
     `${data.delivery.kind === 'pickup' ? 'Самовывоз' : 'Доставка'}: ${data.delivery.text} — ${deliveryPrice(data.delivery.price)}`,
     `Итого: ${rub(data.total)}`,
     '',
-    `Вопросы по заказу: ${siteContacts.phone}, ${siteContacts.email}`,
+    `Вопросы по заказу: ${siteContacts.phone}, Telegram https://t.me/${siteContacts.managerTelegram}, ${siteContacts.email}`,
+    `Адрес: ${siteContacts.address}, ${siteContacts.hours.toLowerCase()}. Маршрут: ${studioRouteHref}`,
     'Отвечать на это письмо не нужно: адрес не читается. Менеджер сам напишет в Telegram или позвонит.',
     siteContacts.company,
   ].filter((line, i, all) => line || all[i - 1]).join('\n');
 
   return { subject: 'Спасибо за заказ в Пинхэд Студии', html, text, attachments };
 }
+
+/** Отступ над таблицей — пустой строкой: Outlook не применяет margin у таблиц. */
+const spacer = (px: number, cols: number) =>
+  `<tr><td colspan="${cols}" height="${px}" style="height:${px}px;line-height:${px}px;font-size:0;">&nbsp;</td></tr>`;
 
 function itemRow(item: MailItem, src: string | null): string {
   const thumb = src
