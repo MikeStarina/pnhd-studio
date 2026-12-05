@@ -294,6 +294,8 @@
   --promo-cursor-move: 720ms;
   /* Медленное проявление и пульс заглушек загрузки */
   --duration-fade: 800ms;
+  /* Спокойное «дыхание» знака состояния (полоска пройденного шага на «Спасибо»): половина цикла, туда или обратно */
+  --duration-breath: 1400ms;
   /* Один круг бегущей строки */
   --marquee-duration: 40s;
   /* Меню-бургер: выезд, уход (быстрее) и шаг задержки между пунктами */
@@ -426,6 +428,7 @@
     --duration-exit: 0ms;
     --duration-celebrate: 0ms;
     --duration-fade: 0ms;
+    --duration-breath: 0ms;
     --duration-menu-in: 0ms;
     --duration-menu-out: 0ms;
     --menu-stagger: 0ms;

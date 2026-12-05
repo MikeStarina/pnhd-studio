@@ -66,6 +66,10 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
           <td width="84" valign="top" style="width:84px;padding:6px 12px 6px 0;font-size:13px;line-height:22px;color:${MUTED};">${label}</td>
           <td valign="top" style="padding:6px 0;">${value}</td>
         </tr>`).join('');
+  // Адрес самовывоза — ссылкой на маршрут в Яндекс Картах: адрес простым текстом Gmail сам превращает в ссылку на Google Maps.
+  const pickupPlace = data.delivery.kind === 'pickup'
+    ? `<a href="${esc(studioRouteHref)}" style="color:${MUTED};text-decoration:underline;">${esc(data.delivery.text)}</a>`
+    : esc(data.delivery.text);
   const preheader = `В твоём заказе: ${data.items.map((x) => x.name).join(', ')}. Итого ${rub(data.total)}.`;
 
   const html = `<!DOCTYPE html>
@@ -127,7 +131,7 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
       <tr>
         <td style="padding:20px 0 4px;font-size:15px;line-height:22px;">
           ${data.delivery.kind === 'pickup' ? 'Самовывоз' : 'Доставка'}
-          <div style="font-size:13px;line-height:19px;color:${MUTED};">${esc(data.delivery.text)}</div>
+          <div style="font-size:13px;line-height:19px;color:${MUTED};">${pickupPlace}</div>
         </td>
         <td align="right" valign="top" style="padding:20px 0 4px 16px;font-size:15px;line-height:22px;white-space:nowrap;">${deliveryPrice(data.delivery.price)}</td>
       </tr>
