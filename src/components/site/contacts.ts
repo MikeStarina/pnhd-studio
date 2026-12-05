@@ -27,6 +27,9 @@ export const siteContacts = {
   kpp: '781301001',
 } as const;
 
+/** Маршрут до студии на машине в Яндекс Картах (на телефоне откроется приложение Карт, если оно есть) */
+export const studioRouteHref = `https://yandex.ru/maps/?rtext=~${siteContacts.coords.lat},${siteContacts.coords.lon}&rtt=auto`;
+
 export const siteNav = [
   { label: 'Каталог', href: '/shop' },
   { label: 'Методы нанесения', href: '/methods' },

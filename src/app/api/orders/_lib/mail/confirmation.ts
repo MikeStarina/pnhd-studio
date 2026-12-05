@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { siteContacts } from '@/components/site/contacts';
+import { siteContacts, studioRouteHref } from '@/components/site/contacts';
 import type { ConfirmationMail, MailItem } from './types';
 
 export interface MailAttachment { cid: string; content: Buffer; contentType: string; filename: string }
@@ -47,6 +47,19 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
             <div style="height:4px;line-height:4px;font-size:0;border-radius:2px;background:${i ? LINE_DARK : LIME};">&nbsp;</div>
             <div style="padding-top:8px;font-size:12px;line-height:16px;${i ? `color:${i === 1 ? '#ffffff' : MUTED};` : `color:${LIME};font-weight:700;`}">${label}</div>
           </td>`).join('');
+  const telegram = siteContacts.socials.find((x) => x.label === 'Telegram')!.href;
+  const link = `color:${INK};font-weight:700;text-decoration:none;`;
+  // Каждый способ связи — своей строкой, без разделителей-точек.
+  const contactRows = [
+    ['Телефон', `<a href="${siteContacts.phoneHref}" style="${link}">${esc(siteContacts.phone)}</a>`],
+    ['Telegram', `<a href="${telegram}" style="${link}">@${telegram.split('/').pop()}</a>`],
+    ['Почта', `<a href="mailto:${siteContacts.email}" style="${link}">${siteContacts.email}</a>`],
+    ['Адрес', `<a href="${esc(studioRouteHref)}" style="color:${INK};text-decoration:underline;">${esc(siteContacts.address).replace(/(ул\.|д\.) /g, '$1&nbsp;')}</a>
+            <div style="font-size:13px;line-height:19px;color:${MUTED};">${esc(siteContacts.hours)}, <a href="${esc(studioRouteHref)}" style="color:${MUTED};">построить маршрут</a></div>`],
+  ].map(([label, value]) => `<tr>
+          <td width="84" valign="top" style="width:84px;padding:6px 12px 6px 0;font-size:13px;line-height:22px;color:${MUTED};">${label}</td>
+          <td valign="top" style="padding:6px 0;">${value}</td>
+        </tr>`).join('');
   const preheader = `В твоём заказе: ${data.items.map((x) => x.name).join(', ')}. Итого ${rub(data.total)}.`;
 
   const html = `<!DOCTYPE html>
@@ -118,11 +131,7 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${PAPER};border-radius:20px;">
       <tr><td style="padding:24px 24px 26px;">
         <p style="margin:0;${HEAD}font-size:18px;line-height:22px;">Есть вопрос по&nbsp;заказу?</p>
-        <p style="margin:8px 0 0;font-size:15px;line-height:23px;">
-          <a href="${siteContacts.phoneHref}" style="color:${INK};font-weight:700;text-decoration:none;">${esc(siteContacts.phone)}</a>
-          &nbsp;·&nbsp; <a href="mailto:${siteContacts.email}" style="color:${INK};text-decoration:underline;">${siteContacts.email}</a>
-        </p>
-        <p style="margin:4px 0 0;font-size:13px;line-height:19px;color:${MUTED};">${esc(siteContacts.address)} · ${esc(siteContacts.hours)}</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:12px 0 0;font-size:15px;line-height:22px;">${contactRows}</table>
       </td></tr>
     </table>
   </td></tr>
@@ -149,7 +158,8 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
     `${data.delivery.kind === 'pickup' ? 'Самовывоз' : 'Доставка'}: ${data.delivery.text} — ${deliveryPrice(data.delivery.price)}`,
     `Итого: ${rub(data.total)}`,
     '',
-    `Вопросы по заказу: ${siteContacts.phone}, ${siteContacts.email}`,
+    `Вопросы по заказу: ${siteContacts.phone}, Telegram ${telegram}, ${siteContacts.email}`,
+    `Адрес: ${siteContacts.address}, ${siteContacts.hours.toLowerCase()}. Маршрут: ${studioRouteHref}`,
     'Отвечать на это письмо не нужно: адрес не читается. Менеджер сам напишет в Telegram или позвонит.',
     siteContacts.company,
   ].filter((line, i, all) => line || all[i - 1]).join('\n');
