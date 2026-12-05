@@ -1,11 +1,12 @@
 "use client";
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   useDeleteProductMutation,
   useGetCategoriesQuery,
   useGetProductsQuery,
 } from "@/api/api";
+import { apiBaseUrl } from "@/app/utils/constants";
 import { productPhotoSources } from "@/app/utils/product-photos";
 import { revalidateShopData } from "@/app/utils/server-actions";
 import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
@@ -64,7 +65,40 @@ const AdminProductsList: React.FC = () => {
     }
   };
 
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+
+  const downloadStock = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    setExportError("");
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/products/stock.csv`, { credentials: "include" });
+      if (!res.ok) throw new Error(String(res.status));
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `stock-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setExportError("Не\u00a0удалось скачать остатки. Проверь соединение и\u00a0попробуй ещё раз.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const create = <AdminButton href="/profile/products/new">Создать товар</AdminButton>;
+  const stockActions = (
+    <>
+      <AdminButton variant="secondary" disabled={isExporting} onClick={downloadStock}>
+        {isExporting ? "Готовим файл…" : "Скачать остатки"}
+      </AdminButton>
+      <AdminButton variant="secondary" href="/profile/products/stock">
+        Загрузить остатки
+      </AdminButton>
+    </>
+  );
 
   return (
     <>
@@ -72,9 +106,17 @@ const AdminProductsList: React.FC = () => {
         title="Товары"
         count={isLoading || error ? undefined : products.length}
         lead="Каталог магазина. Порядок задаёт выдачу: меньше число&nbsp;— раньше на&nbsp;сайте."
-        actions={products.length > 0 ? create : undefined}
+        actions={
+          products.length > 0 ? (
+            <>
+              {stockActions}
+              {create}
+            </>
+          ) : undefined
+        }
       />
 
+      {exportError && <AdminNotice tone="error">{exportError}</AdminNotice>}
       {deleteError && <AdminNotice tone="error">{getErrorMessage(deleteError)}</AdminNotice>}
 
       {isLoading ? (

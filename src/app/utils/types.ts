@@ -313,3 +313,31 @@ export type TBlogPostInput = {
   isActive: boolean;
   createdAt?: string;
 };
+export interface IStockRow {
+  row: number;
+  slug: string;
+  size: string;
+  qty: string;
+}
+
+export interface IStockChange {
+  slug: string;
+  name: string;
+  size: string;
+  from: number | null;
+  to: number;
+}
+
+export interface IStockRowError {
+  row: number;
+  slug: string;
+  size: string;
+  message: string;
+}
+
+export interface IStockImportResult {
+  applied: boolean;
+  changes: IStockChange[];
+  unchanged: number;
+  errors: IStockRowError[];
+}
