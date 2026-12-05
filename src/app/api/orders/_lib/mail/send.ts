@@ -28,7 +28,11 @@ export async function sendMail(to: string, mail: RenderedMail): Promise<boolean>
     return false;
   }
   const { createTransport } = await import('nodemailer');
-  await createTransport({ host: 'smtp.yandex.ru', port: 465, secure: true, auth: { user, pass } }).sendMail({
+  // Сроки короче стандартных двух минут: закрытый порт или молчащий сервер дают ошибку в логе сразу, а не зависший запрос.
+  await createTransport({
+    host: 'smtp.yandex.ru', port: 465, secure: true, auth: { user, pass },
+    connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000,
+  }).sendMail({
     from: { name: 'Пинхэд Студия', address: user },
     to,
     subject: mail.subject,
