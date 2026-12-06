@@ -74,7 +74,17 @@ async function send(url: string, token: string, body: string): Promise<void> {
     signal: AbortSignal.timeout(TIMEOUT_MS),
     cache: 'no-store',
   });
-  if (!res.ok) throw new Error(`backend_${res.status}`);
+  if (!res.ok) throw new BackendRefused(res.status);
+}
+
+class BackendRefused extends Error {
+  constructor(public status: number) {
+    super(`backend_${status}`);
+  }
+  /** Отказ по содержимому или токену: повтор того же запроса ничего не изменит. 408 и 429 — временные. */
+  get final() {
+    return this.status >= 400 && this.status < 500 && this.status !== 408 && this.status !== 429;
+  }
 }
 
 /** Отправляет копию заявки в бэкенд в фоне; ничего не бросает. */
@@ -82,19 +92,24 @@ export async function forwardToBackend(order: Order): Promise<void> {
   const token = process.env.ORDERS_INGEST_TOKEN;
   if (!token) return;
   const url = process.env.ORDERS_INGEST_URL || `${process.env.NEXT_PUBLIC_API_URL || 'https://api.pnhd.ru'}/api/orders/site`;
-  // Тело собираем один раз: повторы идут минутами и не должны держать в памяти файлы заявки.
-  const { number } = order;
-  const body = JSON.stringify(await backendPayload(order));
+  // Тело собираем один раз и повторяем уже без заявки: повторы идут минутами и не должны держать в памяти её файлы.
+  return sendWithRetries(url, token, order.number, JSON.stringify(await backendPayload(order)));
+}
+
+async function sendWithRetries(url: string, token: string, number: string, body: string): Promise<void> {
   let error = '';
+  let attempts = 0;
   for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
     if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, Number(process.env.ORDERS_INGEST_RETRY_MS) || RETRY_DELAYS_MS[attempt - 1]));
+    attempts = attempt + 1;
     try {
       await send(url, token, body);
-      await logEvent({ event: 'backend_saved', number, attempts: attempt + 1 });
+      await logEvent({ event: 'backend_saved', number, attempts });
       return;
     } catch (e) {
       error = String(e).slice(0, 200);
+      if (e instanceof BackendRefused && e.final) break;
     }
   }
-  await logEvent({ event: 'backend_failed', number, error, attempts: RETRY_DELAYS_MS.length + 1 });
+  await logEvent({ event: 'backend_failed', number, error, attempts });
 }

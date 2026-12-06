@@ -12,9 +12,8 @@ type ButtonProps = {
   /** Мелкая кнопка внутри строки */
   small?: boolean;
   href?: string;
-  /** Ссылка на файл или чужой адрес: обычный <a>, открывается в новой вкладке. С download — скачивание. */
+  /** Ссылка на файл или чужой адрес: обычный <a>, открывается в новой вкладке. */
   external?: boolean;
-  download?: string;
   children: React.ReactNode;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "className" | "style">;
 
@@ -25,7 +24,6 @@ export const AdminButton: React.FC<ButtonProps> = ({
   small = false,
   href,
   external = false,
-  download,
   children,
   type = "button",
   ...rest
@@ -35,7 +33,7 @@ export const AdminButton: React.FC<ButtonProps> = ({
     .join(" ");
   if (href && external) {
     return (
-      <a href={href} download={download} target="_blank" rel="noreferrer" className={className}>
+      <a href={href} target="_blank" rel="noreferrer" className={className}>
         {children}
       </a>
     );

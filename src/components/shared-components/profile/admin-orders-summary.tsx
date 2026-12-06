@@ -42,7 +42,7 @@ const AdminOrdersSummary: React.FC = () => {
     >
       {isLoading ? (
         <AdminLoading label="Загружаем сводку" rows={2} />
-      ) : error || !data ? (
+      ) : !data ? (
         <AdminError error={error} fallback="Сводка не загрузилась" onRetry={refetch} />
       ) : (
         <div className={styles.summary}>

@@ -22,10 +22,13 @@ export const formatDateTime = (iso: string): string => DATE_TIME.format(new Date
 export const orderSum = (order: { total_price: number; discounted_price?: number | null }): number =>
   order.discounted_price ?? order.total_price;
 
-/** «+7 (916) 123-45-67» из 11 цифр; другой вид номера показываем как есть. */
-/** Цифры номера; российский номер через 8 приводим к 7. */
-const phoneDigits = (phone: string): string => phone.replace(/\D/g, "").replace(/^8(?=\d{10}$)/, "7");
+/** Цифры номера; российский номер через 8 или без кода страны (10 цифр) приводим к виду с 7. */
+const phoneDigits = (phone: string): string => {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length === 10 ? `7${digits}` : digits.replace(/^8(?=\d{10}$)/, "7");
+};
 
+/** «+7 (916) 123-45-67» из 11 цифр; другой вид номера показываем как есть. */
 export const formatPhone = (phone: string): string => {
   const digits = phoneDigits(phone);
   if (digits.length !== 11) return phone;
@@ -92,6 +95,9 @@ const DAY = new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", day: "
 
 /** «06.12.2026» по Москве. */
 export const formatDay = (iso: string): string => DAY.format(new Date(iso));
+
+/** Адрес файла из заказа присылает клиент: ссылкой и картинкой он становится, только если это http или https. */
+export const fileUrl = (url: string): string | null => (/^https?:\/\//i.test(url) ? url : null);
 
 /** Размер файла: «1,2 МБ». */
 export const formatBytes = (bytes: number): string =>

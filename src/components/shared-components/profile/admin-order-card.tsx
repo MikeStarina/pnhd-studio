@@ -14,6 +14,7 @@ import { Icon } from "@/features/constructor/ui/icons";
 import { IAdminOrder, IAdminOrderFile, IAdminOrderItem, IAdminOrderPrint } from "@/app/utils/types";
 import {
   dpiLevel,
+  fileUrl,
   formatBytes,
   formatDateTime,
   formatDay,
@@ -50,7 +51,8 @@ const PrintFile: React.FC<{ item: IAdminOrderItem; print: IAdminOrderPrint; inde
   index,
 }) => {
   const [image, setImage] = useState<TImageSize | null>(null);
-  const [broken, setBroken] = useState(false);
+  const url = fileUrl(print.file);
+  const [broken, setBroken] = useState(!url);
   const place = printPlace(item, print);
   const size = parsePrintSize(print.size);
   const dpi = image && size ? printDpi(image.width, size.widthCm) : null;
@@ -58,16 +60,18 @@ const PrintFile: React.FC<{ item: IAdminOrderItem; print: IAdminOrderPrint; inde
 
   return (
     <li className={styles.print}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- файл клиента с API, размеры заранее неизвестны */}
-      <img
-        className={styles.printPreview}
-        src={print.file}
-        alt={`Превью файла ${print.name}`}
-        onLoad={(event) =>
-          setImage({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })
-        }
-        onError={() => setBroken(true)}
-      />
+      {url && (
+        // eslint-disable-next-line @next/next/no-img-element -- файл клиента с API, размеры заранее неизвестны
+        <img
+          className={styles.printPreview}
+          src={url}
+          alt={`Превью файла ${print.name}`}
+          onLoad={(event) =>
+            setImage({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })
+          }
+          onError={() => setBroken(true)}
+        />
+      )}
       <div className={styles.printInfo}>
         <p className={styles.printTitle}>{place ?? `Принт ${index + 1}`}</p>
         <p className={styles.printMeta}>
@@ -91,10 +95,12 @@ const PrintFile: React.FC<{ item: IAdminOrderItem; print: IAdminOrderPrint; inde
             <span className={styles.printMeta}>Считаем разрешение…</span>
           )}
         </p>
-        <AdminButton variant="secondary" small external href={print.file} download={print.name}>
-          <Icon name="arrowDown" size={16} />
-          Скачать файл
-        </AdminButton>
+        {url && (
+          <AdminButton variant="secondary" small external href={url}>
+            <Icon name="arrowDown" size={16} />
+            Открыть файл
+          </AdminButton>
+        )}
       </div>
     </li>
   );

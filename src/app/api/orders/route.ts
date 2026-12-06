@@ -60,8 +60,9 @@ export async function POST(req: Request) {
   }
 
   // Копия в базе бэкенда для админки — только у принятой заявки: в фоне, сбой на приём и доставку не влияет (см. _lib/backend.ts).
+  const { number } = order;
   const copyToBackend = () =>
-    void forwardToBackend(order).catch((e) => console.error('[order]', order.number, 'backend copy failed:', e));
+    void forwardToBackend(order).catch((e) => console.error('[order]', number, 'backend copy failed:', e));
 
   if (!hasChannel()) {
     logOrder(order);
