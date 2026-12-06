@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { ORDERS_DIR } from '../playwright.config';
-import { acceptedNumber, addToCart, fillCheckout, mainButton, openConstructor, readStored, solidPng, storedCount, uploadImage } from './helpers';
+import { acceptedNumber, addToCart, fillCheckout, isSite, mainButton, openConstructor, readStored, solidPng, storedCount, uploadImage } from './helpers';
 
 /**
  * Изделие из конструктора идёт в корзину (adr/0001): позиция «свой принт» с превью и окончательной ценой,
@@ -219,13 +219,13 @@ test('количество изделия с принтом меняется в 
 test('оформление отправляет изделие с принтом в заявку вместе с файлами; повтор шлёт только неотправленное', async ({ page }) => {
   // Заказ каталога (api.pnhd.ru) перехватываем: в настоящий бэкенд тестовые заказы не уходят.
   const catalogOrders: Array<Record<string, unknown>> = [];
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname !== 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/orders' && !isSite(url), async (route) => {
     catalogOrders.push(route.request().postDataJSON());
     await route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"cat-777","paymentUrl":""}' });
   });
   // Первая отправка изделия на наш сервер срывается, вторая проходит.
   let designPosts = 0;
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname === 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/orders' && isSite(url), async (route) => {
     designPosts += 1;
     if (designPosts === 1) return route.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false}' });
     return route.continue();
@@ -290,12 +290,12 @@ test('оформление отправляет изделие с принтом
 
 test('каталог принят, изделие сорвалось, страницу перезагрузили: повторное оформление не создаёт второй заказ каталога', async ({ page }) => {
   const catalogOrders: unknown[] = [];
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname !== 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/orders' && !isSite(url), async (route) => {
     catalogOrders.push(route.request().postDataJSON());
     await route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"cat-778","paymentUrl":""}' });
   });
   let designPosts = 0;
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname === 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/orders' && isSite(url), async (route) => {
     designPosts += 1;
     if (designPosts === 1) return route.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false}' });
     return route.continue();

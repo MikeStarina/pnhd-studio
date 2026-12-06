@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { MAIL_DIR } from '../playwright.config';
-import { acceptedNumber, fillCheckout, readStored, solidPng, storedCount, twoDesignsInCart } from './helpers';
+import { acceptedNumber, fillCheckout, isSite, readStored, solidPng, storedCount, twoDesignsInCart } from './helpers';
 
 /**
  * Несколько изделий со своим принтом из одного оформления — одна заявка: один номер, один набор файлов, одно ТЗ
@@ -13,7 +13,7 @@ test('две вещи со своим принтом в корзине уход�
   test.skip(isMobile, 'сборка заявки на сервере не зависит от экрана; выбор модели на телефоне идёт другими шагами');
   const posts: string[] = [];
   page.on('request', (r) => {
-    if (r.method() === 'POST' && new URL(r.url()).hostname === 'localhost' && new URL(r.url()).pathname === '/api/orders') posts.push(r.url());
+    if (r.method() === 'POST' && isSite(new URL(r.url())) && new URL(r.url()).pathname === '/api/orders') posts.push(r.url());
   });
   await twoDesignsInCart(page);
   await fillCheckout(page);
