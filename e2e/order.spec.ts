@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
-import { acceptedNumber, addToCart, dragLayer, fillCheckout, openConstructor, orderAndSubmit, readStored, solidPng, storedCount, uploadImage } from './helpers';
+import { acceptedNumber, addToCart, dragLayer, fillCheckout, isSite, openConstructor, orderAndSubmit, readStored, solidPng, storedCount, uploadImage } from './helpers';
 
 /**
  * Основной сценарий: изделие → своя картинка → размеры → корзина → оформление → заявка с номером.
@@ -11,7 +11,7 @@ test('заявка проходит от картинки через корзи�
   // Тело снимаем в перехвате: Chromium отдаёт тело запроса с файлами только перехваченному запросу.
   // Запрос пропускаем как есть (route.continue): route.fetch в WebKit теряет файлы multipart.
   let sent: { url: string; headers: Record<string, string>; body: Buffer } | undefined;
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname === 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/orders' && isSite(url), async (route) => {
     const r = route.request();
     sent = { url: r.url(), headers: r.headers(), body: r.postDataBuffer()! };
     await route.continue();

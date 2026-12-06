@@ -7,7 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
  * Каталог — живой API (NEXT_PUBLIC_PNHD_API_URL): без сети тесты не пройдут.
  */
 // E2E_PORT разводит параллельные прогоны: у каждого свой сервер, своя сборка и своё хранилище заявок.
-const PORT = Number(process.env.E2E_PORT ?? 3111);
+export const PORT = Number(process.env.E2E_PORT ?? 3111);
 const SUFFIX = process.env.E2E_PORT ? `-${PORT}` : '';
 /** Папка сборки сервера тестов; прогон на своём порту удаляет её вместе с заявками и письмами (e2e/global-teardown.ts). */
 export const DIST_DIR = `.next-e2e${SUFFIX}`;
