@@ -27,6 +27,8 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
+    // Страница без своего title иначе показывает во вкладке адрес.
+    title: "Пинхэд Студия",
     // Без него относительные картинки для соцсетей на страницах без своего metadataBase получают адрес localhost.
     metadataBase: new URL(SITE_INFO.domain),
     // Страница со своим openGraph заменяет этот целиком, поэтому siteName прописан и в страницах.

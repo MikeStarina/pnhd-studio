@@ -1,5 +1,8 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import StatusScreen from '@/components/site/status-screen/status-screen';
+
+export const metadata: Metadata = { title: 'Страница не найдена | Пинхэд Студия' };
 
 const NotFound: React.FC = () => (
   <StatusScreen
