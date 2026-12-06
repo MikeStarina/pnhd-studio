@@ -32,7 +32,8 @@ const Period: React.FC<{ title: string; summary: IOrdersPeriodSummary }> = ({ ti
 
 /** Сводка по заявкам на главной админки: сегодня и текущий месяц по Москве, без тестовых. */
 const AdminOrdersSummary: React.FC = () => {
-  const { data, isLoading, error, refetch } = useGetOrdersSummaryQuery();
+  // Вкладку с админкой держат открытой весь день: сводка сама обновляется раз в минуту.
+  const { data, isLoading, error, refetch } = useGetOrdersSummaryQuery(undefined, { pollingInterval: 60_000 });
 
   return (
     <AdminSection

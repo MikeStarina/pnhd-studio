@@ -116,7 +116,7 @@ const StoredFile: React.FC<{ file: IAdminOrderFile }> = ({ file }) => {
         </p>
         <p className={styles.quality}>
           <span className={styles.printMeta}>
-            {[pixels, centimeters, file.dpi ? `${file.dpi} dpi` : ""].filter(Boolean).join(", ") ||
+            {[pixels, centimeters, file.dpi ? `картинка клиента при печати — ${file.dpi} dpi` : ""].filter(Boolean).join(", ") ||
               "размер неизвестен"}
           </span>
           <QualityBadge level={level} />

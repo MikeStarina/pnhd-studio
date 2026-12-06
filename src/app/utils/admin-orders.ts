@@ -23,14 +23,17 @@ export const orderSum = (order: { total_price: number; discounted_price?: number
   order.discounted_price ?? order.total_price;
 
 /** «+7 (916) 123-45-67» из 11 цифр; другой вид номера показываем как есть. */
+/** Цифры номера; российский номер через 8 приводим к 7. */
+const phoneDigits = (phone: string): string => phone.replace(/\D/g, "").replace(/^8(?=\d{10}$)/, "7");
+
 export const formatPhone = (phone: string): string => {
-  const digits = phone.replace(/\D/g, "");
+  const digits = phoneDigits(phone);
   if (digits.length !== 11) return phone;
   return `+${digits[0]}${NBSP}(${digits.slice(1, 4)})${NBSP}${digits.slice(4, 7)}-${digits.slice(7, 9)}-${digits.slice(9)}`;
 };
 
 /** Телефон в заявке хранится без «+»: набираем его с «+». */
-export const phoneHref = (phone: string): string => `tel:+${phone.replace(/\D/g, "")}`;
+export const phoneHref = (phone: string): string => `tel:+${phoneDigits(phone)}`;
 
 /** «24 x 30 см.» (так пишет конструктор) в сантиметры; не разобрали — null. */
 export const parsePrintSize = (size: string): { widthCm: number; heightCm: number } | null => {

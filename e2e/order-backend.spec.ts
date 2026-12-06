@@ -29,6 +29,12 @@ test('заявка с принтом попадает в бэкенд после
   expect(png.widthPx).toBeGreaterThan(0);
   expect(png.heightPx).toBeGreaterThan(0);
   expect(png.type).toBe('image/png');
+  // Качество — по картинке клиента (800 px), а не по файлу печати: он всегда в полном разрешении.
+  const front = order.items[0].prints.find((p: { side: string }) => p.side === 'front');
+  expect(front.sourceDpi).toBe(150);
+  // У превью макета размеров нет: по ним нельзя судить о качестве.
+  const preview = order.files.find((f: { kind: string }) => f.kind === 'preview');
+  expect(preview.widthPx).toBeUndefined();
   // Самих файлов в теле нет — только сведения о них.
   expect(JSON.stringify(order)).not.toContain('base64');
 });

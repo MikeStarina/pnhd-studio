@@ -59,20 +59,24 @@ export async function POST(req: Request) {
     console.error('[order]', order.number, 'not stored:', e);
   }
 
-  // Копия в базе бэкенда для админки: в фоне, сбой на приём и доставку не влияет (см. _lib/backend.ts).
-  void forwardToBackend(order).catch((e) => console.error('[order]', order.number, 'backend copy failed:', e));
+  // Копия в базе бэкенда для админки — только у принятой заявки: в фоне, сбой на приём и доставку не влияет (см. _lib/backend.ts).
+  const copyToBackend = () =>
+    void forwardToBackend(order).catch((e) => console.error('[order]', order.number, 'backend copy failed:', e));
 
   if (!hasChannel()) {
     logOrder(order);
     if (stored) await markLogged(order.number).catch(() => undefined);
+    copyToBackend();
     return done('log');
   }
   if (stored) {
     void deliverAndMark(order).catch((e) => console.error('[order]', order.number, 'delivery failed:', e));
+    copyToBackend();
     return done('queued');
   }
   try {
     const res = await deliverAndMark(order);
+    copyToBackend();
     return done(res.channel, res.filesFailed.length);
   } catch (e) {
     console.error('[order]', order.number, 'delivery failed:', e);

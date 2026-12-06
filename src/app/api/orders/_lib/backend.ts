@@ -1,4 +1,3 @@
-import { PNHD_API_URL } from '@/features/constructor/api/catalog';
 import { logEvent } from './events';
 import { orderSource } from './ledger';
 import { itemsOf, type Order, type OrderFile } from './parse';
@@ -33,8 +32,11 @@ export async function imageSize(file: File): Promise<{ width: number; height: nu
   return null;
 }
 
+/** Размер в пикселях нужен только у файлов печати и исходников клиента: у превью и PDF он ни о чём не говорит. */
+const SIZED_KINDS: Array<OrderFile['kind']> = ['print_png', 'client'];
+
 async function fileInfo(f: OrderFile) {
-  const size = await imageSize(f.file).catch(() => null);
+  const size = SIZED_KINDS.includes(f.kind) ? await imageSize(f.file).catch(() => null) : null;
   return {
     name: f.name, title: f.title, kind: f.kind, side: f.side, item: f.item,
     type: f.file.type || undefined, sizeBytes: f.file.size,
@@ -42,7 +44,7 @@ async function fileInfo(f: OrderFile) {
   };
 }
 
-/** Заявка в виде, который принимает POST /api/orders/site: размер печати и dpi файла бэкенд считает сам по сторонам изделия. */
+/** Заявка в виде, который принимает POST /api/orders/site. Качество — sourceDpi стороны: разрешение картинок клиента при печати. */
 export async function backendPayload(order: Order) {
   const c = order.contacts;
   return {
@@ -57,18 +59,18 @@ export async function backendPayload(order: Order) {
     items: itemsOf(order).map((item) => ({
       garment: item.garment.name, method: item.method, qty: item.qty, total: item.total, fullTotal: item.fullTotal,
       lines: item.lines.map((l) => ({ color: l.color, qty: l.qty, perItem: l.perItem, total: l.total, sizes: l.sizes })),
-      prints: (item.prints ?? []).map((p) => ({ side: p.side, method: p.method, format: p.format, wCm: p.wCm, hCm: p.hCm })),
+      prints: (item.prints ?? []).map((p) => ({ side: p.side, method: p.method, format: p.format, wCm: p.wCm, hCm: p.hCm, sourceDpi: p.sourceDpi })),
     })),
     files: await Promise.all(order.files.map(fileInfo)),
     roistat: order.roistat,
   };
 }
 
-async function send(url: string, token: string, order: Order): Promise<void> {
+async function send(url: string, token: string, body: string): Promise<void> {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify(await backendPayload(order)),
+    body,
     signal: AbortSignal.timeout(TIMEOUT_MS),
     cache: 'no-store',
   });
@@ -79,17 +81,20 @@ async function send(url: string, token: string, order: Order): Promise<void> {
 export async function forwardToBackend(order: Order): Promise<void> {
   const token = process.env.ORDERS_INGEST_TOKEN;
   if (!token) return;
-  const url = process.env.ORDERS_INGEST_URL || `${PNHD_API_URL}/api/orders/site`;
+  const url = process.env.ORDERS_INGEST_URL || `${process.env.NEXT_PUBLIC_API_URL || 'https://api.pnhd.ru'}/api/orders/site`;
+  // Тело собираем один раз: повторы идут минутами и не должны держать в памяти файлы заявки.
+  const { number } = order;
+  const body = JSON.stringify(await backendPayload(order));
   let error = '';
   for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
     if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, Number(process.env.ORDERS_INGEST_RETRY_MS) || RETRY_DELAYS_MS[attempt - 1]));
     try {
-      await send(url, token, order);
-      await logEvent({ event: 'backend_saved', number: order.number, attempts: attempt + 1 });
+      await send(url, token, body);
+      await logEvent({ event: 'backend_saved', number, attempts: attempt + 1 });
       return;
     } catch (e) {
       error = String(e).slice(0, 200);
     }
   }
-  await logEvent({ event: 'backend_failed', number: order.number, error, attempts: RETRY_DELAYS_MS.length + 1 });
+  await logEvent({ event: 'backend_failed', number, error, attempts: RETRY_DELAYS_MS.length + 1 });
 }
