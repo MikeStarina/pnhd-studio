@@ -9,7 +9,8 @@ import AuthInit from "@/components/shared-components/auth/auth-init";
 import Script from "next/script";
 import { SITE_INFO } from "@/app/constants";
 import CookieNotice from "@/components/site/cookie-notice/cookie-notice";
-import { ANALYTICS_OFF_KEY, METRIKA_ID } from "@/components/site/analytics";
+import { ANALYTICS_OFF_KEY, ANALYTICS_QUIET_PREFIX, METRIKA_ID } from "@/components/site/analytics";
+import AnalyticsGate from "@/components/site/analytics-gate";
 import { SiteGoals } from "@/components/site/site-goals";
 import ContactButton from "@/components/site/contact-button/contact-button";
 import ChromeGate from "@/components/site/chrome-gate";
@@ -64,6 +65,7 @@ export default function RootLayout({
           </Suspense>
           <CookieNotice />
           <SiteGoals />
+          <AnalyticsGate />
           <RevealObserver />
           <AnchorLinks />
           <AuthInit />
@@ -80,6 +82,7 @@ export default function RootLayout({
           <Script id="roistat" strategy="lazyOnload">
             {`var analyticsOff = false;
           try { analyticsOff = localStorage.getItem("${ANALYTICS_OFF_KEY}") === "1"; } catch (e) {}
+          if (location.pathname.indexOf("${ANALYTICS_QUIET_PREFIX}") === 0) analyticsOff = true;
           if (!analyticsOff) (function(w, d, s, h, id) {
     w.roistatProjectId = id; w.roistatHost = h; w.roistatPage = d.location.href; w.roistatReferrer = d.referrer;
     var p = d.location.protocol == "https:" ? "https://" : "http://";
@@ -91,6 +94,7 @@ export default function RootLayout({
           <Script async id="metrika-counter" strategy="afterInteractive">
             {`var analyticsOff = false;
           try { analyticsOff = localStorage.getItem("${ANALYTICS_OFF_KEY}") === "1"; } catch (e) {}
+          if (location.pathname.indexOf("${ANALYTICS_QUIET_PREFIX}") === 0) analyticsOff = true;
           if (analyticsOff) { window.ym = window.ym || function () {}; } else {
           (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
           m[i].l=1*new Date();
@@ -120,6 +124,7 @@ export default function RootLayout({
           <Script id="uiscom" strategy="lazyOnload">
             {`var analyticsOff = false;
           try { analyticsOff = localStorage.getItem("${ANALYTICS_OFF_KEY}") === "1"; } catch (e) {}
+          if (location.pathname.indexOf("${ANALYTICS_QUIET_PREFIX}") === 0) analyticsOff = true;
           if (!analyticsOff) {
             var cs = document.createElement("script");
             cs.async = true;

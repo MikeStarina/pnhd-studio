@@ -9,6 +9,15 @@ export const METRIKA_ID = Number(process.env.NEXT_PUBLIC_YM_COUNTER_ID) || 86217
 /** Отказ от аналитики: посетитель нажал «Отказаться» в уведомлении о cookie. Ключ читают события и загрузчики в layout. */
 export const ANALYTICS_OFF_KEY = 'pinhead_analytics_off';
 
+/**
+ * Кабинет и админка: аналитика там не работает. Это рабочие экраны с данными клиентов, а действия сотрудников
+ * не должны попадать в статистику и запись визитов. Загрузчики в layout на этих адресах ничего не подключают;
+ * если счётчик уже загружен (вошли с сайта без перезагрузки), его глушит AnalyticsGate.
+ */
+export const ANALYTICS_QUIET_PREFIX = '/profile';
+
+export const analyticsQuietPath = (pathname: string): boolean => pathname.startsWith(ANALYTICS_QUIET_PREFIX);
+
 /** Посетитель уже ответил на уведомление о cookie (ключ остался от прежней плашки — ответившим её не показываем). */
 export const COOKIE_SEEN_KEY = 'COOKIE_AGREEMENT';
 
@@ -39,9 +48,13 @@ declare global {
 
 export function analyticsAllowed(): boolean {
   try {
-    return typeof window !== 'undefined' && localStorage.getItem(ANALYTICS_OFF_KEY) !== '1';
+    return (
+      typeof window !== 'undefined' &&
+      !analyticsQuietPath(window.location.pathname) &&
+      localStorage.getItem(ANALYTICS_OFF_KEY) !== '1'
+    );
   } catch {
-    return true; // хранилище недоступно — отказ запомнить негде
+    return !analyticsQuietPath(window.location.pathname); // хранилище недоступно — отказ запомнить негде
   }
 }
 
