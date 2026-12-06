@@ -1,5 +1,6 @@
 import { PNHD_API_URL } from '@/features/constructor/api/catalog';
 import { logEvent } from './events';
+import { orderSource } from './ledger';
 import { itemsOf, type Order, type OrderFile } from './parse';
 
 /**
@@ -46,6 +47,7 @@ export async function backendPayload(order: Order) {
   const c = order.contacts;
   return {
     number: order.number,
+    source: orderSource(order.page),
     contacts: {
       name: c.name, phone: c.phone, email: c.email, telegram: c.telegram, comment: c.comment,
       delivery: c.delivery, city: c.city, address: c.address,
