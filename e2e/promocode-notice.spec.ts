@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Ссылка с ?promocode=: код сохраняется для оформления заказа, посетитель видит уведомление и может его закрыть. */
 test('ссылка с промокодом показывает уведомление, его можно закрыть', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Блок «Цены на печать» на главной: цены по методу, цвету ткани и тиражу — из прайса студии */
 test('блок цен показывает цену по методу, ткани и тиражу', async ({ page }) => {

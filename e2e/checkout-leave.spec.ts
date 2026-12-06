@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /**
  * Уход с оформления после принятого заказа: пока грузится «Спасибо», покупатель не видит пустую корзину,

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 const isMapHost = (url: URL) => /(^|\.)(api-maps\.yandex\.ru|yastatic\.net)$/.test(url.hostname);
 

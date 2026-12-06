@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { mainButton, solidPng, uploadImage } from './helpers';
 
 /** Окно «Подобрать размер» в карточке товара: таблица модели цифрами, а не картинкой. */

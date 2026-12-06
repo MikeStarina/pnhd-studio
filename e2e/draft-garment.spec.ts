@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { layerCount, openConstructor } from './helpers';
 
 /** Свой каталог: у худи две модели по два цвета — тест не зависит от того, что сейчас в продаже. */

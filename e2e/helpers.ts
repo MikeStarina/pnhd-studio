@@ -176,7 +176,8 @@ export interface StoredMeta {
   order: {
     qty: number;
     method: string;
-    sides: string[];
+    /** Печать по сторонам: формат прайса и габарит принта в сантиметрах. */
+    prints: Array<{ side: string; format: string; wCm: number; hCm: number }>;
     lines: Array<{ qty: number; perItem: number }>;
     promo?: boolean;
     promocode?: { name: string; percent: number; fullTotal: number };

@@ -1,6 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { MAIL_DIR } from '../playwright.config';
 import { openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
 

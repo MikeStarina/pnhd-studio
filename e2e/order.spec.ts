@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { PDFDocument } from 'pdf-lib';
 import { acceptedNumber, addToCart, dragLayer, fillCheckout, isSite, openConstructor, orderAndSubmit, readStored, solidPng, storedCount, uploadImage } from './helpers';
 

@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { type APIRequestContext } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Содержимое тега: <title> и <meta name="description"> из HTML страницы, как их видит поисковик */
 const readMeta = async (request: APIRequestContext, path: string) => {

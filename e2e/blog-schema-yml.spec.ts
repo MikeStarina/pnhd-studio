@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 const ldBlocks = (html: string): Array<Record<string, unknown>> =>
   [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
@@ -13,6 +13,10 @@ test('статья блога: BlogPosting с заголовком и издат
   expect(post?.publisher).toEqual({ '@id': 'https://studio.pnhd.ru/#organization' });
   expect(post?.mainEntityOfPage).toBe('https://studio.pnhd.ru/blog/ne-delay-merch');
 });
+
+// Фото товара — либо с CDN (https), либо путь на бэкенде каталога: его адрес сайт берёт из NEXT_PUBLIC_API_URL,
+// и на локальном стенде это http://localhost, а не https://api.pnhd.ru.
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.pnhd.ru';
 
 test('YML-фид: валидная структура и все товары каталога', async ({ request }) => {
   const sitemap = await (await request.get('/sitemap.xml')).text();
@@ -30,7 +34,8 @@ test('YML-фид: валидная структура и все товары к�
   for (const offer of offers) {
     expect(offer).toMatch(/<price>\d+<\/price>/);
     expect(offer).toContain('<url>https://studio.pnhd.ru/shop/');
-    expect(offer).toMatch(/<picture>https:\/\//);
+    const picture = offer.match(/<picture>([^<]+)<\/picture>/)?.[1] ?? '';
+    expect(picture.startsWith('https://') || picture.startsWith(`${API_URL}/`), picture).toBe(true);
   }
 });
 

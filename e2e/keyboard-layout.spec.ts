@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { mainButton, openConstructor } from './helpers';
 
 test.skip(({ isMobile }) => !isMobile, 'Раскладка над экранной клавиатурой — только на телефоне');

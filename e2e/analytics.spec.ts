@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { openConstructor, orderAndSubmit, readStored, solidPng, uploadImage } from './helpers';
 
 /** Запуск: E2E_PORT=3112 npx playwright test e2e/analytics.spec.ts --project=desktop-1440 (поднимает свой сервер, рабочий не трогает). */
