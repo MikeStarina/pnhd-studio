@@ -16,7 +16,11 @@ export const ANALYTICS_OFF_KEY = 'pinhead_analytics_off';
  */
 export const ANALYTICS_QUIET_PREFIX = '/profile';
 
-export const analyticsQuietPath = (pathname: string): boolean => pathname.startsWith(ANALYTICS_QUIET_PREFIX);
+export const analyticsQuietPath = (pathname: string): boolean =>
+  pathname === ANALYTICS_QUIET_PREFIX || pathname.startsWith(`${ANALYTICS_QUIET_PREFIX}/`);
+
+/** То же правило для загрузчиков в layout: выражение JS, истинное на адресах кабинета. */
+export const ANALYTICS_QUIET_JS = `(location.pathname === "${ANALYTICS_QUIET_PREFIX}" || location.pathname.indexOf("${ANALYTICS_QUIET_PREFIX}/") === 0)`;
 
 /** Посетитель уже ответил на уведомление о cookie (ключ остался от прежней плашки — ответившим её не показываем). */
 export const COOKIE_SEEN_KEY = 'COOKIE_AGREEMENT';
@@ -43,6 +47,10 @@ declare global {
   interface Window {
     ym?: (id: number, method: string, ...args: unknown[]) => void;
     dataLayer?: unknown[];
+    /** Загрузчики Метрики, Roistat и коллтрекинга из layout: каждый срабатывает один раз. В кабинете ждут выхода на сайт. */
+    __analyticsLoaders?: Array<() => void>;
+    /** Посетитель отказался от аналитики на этой странице (CookieNotice): заглушку счётчика не снимать. */
+    __analyticsRefused?: boolean;
   }
 }
 

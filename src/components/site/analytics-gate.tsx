@@ -1,24 +1,32 @@
 'use client';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { ANALYTICS_OFF_KEY, METRIKA_ID, analyticsQuietPath } from './analytics';
+import { METRIKA_ID, analyticsQuietPath } from './analytics';
+
+const FLAG = `disableYaCounter${METRIKA_ID}`;
 
 /**
- * Глушит уже загруженный счётчик Метрики в кабинете и админке и включает его обратно на сайте.
- * Нужен для входа с сайта без перезагрузки: при прямом заходе загрузчики в layout счётчик не подключают вовсе.
- * Отказ посетителя от аналитики не снимает.
+ * Аналитика на границе кабинета. В кабинете глушит уже загруженный счётчик Метрики (вошли с сайта без перезагрузки),
+ * на сайте — снимает свою заглушку и запускает загрузчики из layout, если страница открылась с адреса кабинета
+ * и они ещё не сработали. Флаг, поставленный отказом посетителя (CookieNotice), не трогает.
  */
 const AnalyticsGate = () => {
   const pathname = usePathname() ?? '';
+  const muted = useRef(false);
   useEffect(() => {
-    let refused = false;
-    try {
-      refused = localStorage.getItem(ANALYTICS_OFF_KEY) === '1';
-    } catch {
-      // хранилище недоступно — отказ запомнить негде
+    const flags = window as unknown as Record<string, boolean | undefined>;
+    if (analyticsQuietPath(pathname)) {
+      if (!flags[FLAG]) {
+        flags[FLAG] = true;
+        muted.current = true;
+      }
+      return;
     }
-    (window as unknown as Record<string, boolean>)[`disableYaCounter${METRIKA_ID}`] =
-      refused || analyticsQuietPath(pathname);
+    if (muted.current) {
+      if (!window.__analyticsRefused) flags[FLAG] = false;
+      muted.current = false;
+    }
+    window.__analyticsLoaders?.forEach((load) => load());
   }, [pathname]);
   return null;
 };

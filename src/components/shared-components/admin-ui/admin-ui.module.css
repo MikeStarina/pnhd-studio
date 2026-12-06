@@ -16,14 +16,21 @@
   box-sizing: border-box;
 }
 
-/* Админка: шапки сайта нет, сверху узкая полоса с логотипом и ссылкой на сайт */
-.shell[data-admin] {
+/* Админка: шапки сайта нет, сверху узкая полоса с логотипом и ссылкой на сайт.
+   data-pending — /profile до ответа о роли: вид админки только у того, кто уже входил администратором (html[data-staff]) */
+.shell[data-admin],
+:global(html[data-staff]) .shell[data-pending] {
   row-gap: 20px;
   padding-top: var(--header-offset);
 }
 
-.shell[data-admin] .nav {
+.shell[data-admin] .nav,
+:global(html[data-staff]) .shell[data-pending] .nav {
   top: var(--header-offset);
+}
+
+:global(html:not([data-staff])) .shell[data-pending] .topbar {
+  display: none;
 }
 
 .topbar {
