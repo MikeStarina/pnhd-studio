@@ -125,11 +125,10 @@
   overflow-wrap: anywhere;
 }
 
-/* Сколько записей в разделе: чёрная таблетка «Всего 7» по центру высоты заголовка. */
+/* Сколько записей в разделе: чёрная таблетка с числом по центру высоты заголовка. */
 .count {
   display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
+  align-items: center;
   height: var(--count-pill-height);
   padding: 0 14px;
   border-radius: var(--radius-pill);
@@ -142,14 +141,6 @@
   font-variant-numeric: tabular-nums;
   text-transform: none;
   white-space: nowrap;
-}
-
-.countLabel {
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  opacity: 0.72;
 }
 
 .lead {
