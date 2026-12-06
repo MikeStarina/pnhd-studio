@@ -24,8 +24,19 @@
   gap: 8px;
 }
 
+.client {
+  display: block;
+}
+
+.positions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .sub {
   display: block;
+  white-space: nowrap;
   font-weight: var(--weight-regular);
   color: var(--color-ink-64);
 }

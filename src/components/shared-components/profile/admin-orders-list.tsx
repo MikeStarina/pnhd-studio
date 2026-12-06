@@ -128,10 +128,10 @@ const AdminOrdersList: React.FC = () => {
                     {item.anonymized ? (
                       <span className={styles.sub}>Данные удалены</span>
                     ) : (
-                      <>
+                      <span className={styles.client}>
                         {item.owner_name}
                         <span className={styles.sub}>{formatPhone(item.owner_phone)}</span>
-                      </>
+                      </span>
                     )}
                   </AdminCell>
                   <AdminCell label="Сумма">
@@ -147,8 +147,10 @@ const AdminOrdersList: React.FC = () => {
                     {item.isShipping ? "Доставка" : "Самовывоз"}
                   </AdminCell>
                   <AdminCell label="Позиции">
-                    {item.itemsCount}&nbsp;шт.{" "}
-                    {item.hasPrint && <AdminBadge tone="on">Принт</AdminBadge>}
+                    <span className={styles.positions}>
+                      {item.itemsCount}&nbsp;шт.
+                      {item.hasPrint && <AdminBadge tone="on">Принт</AdminBadge>}
+                    </span>
                   </AdminCell>
                 </tr>
               ))}

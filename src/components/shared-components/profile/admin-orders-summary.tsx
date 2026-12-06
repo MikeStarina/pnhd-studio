@@ -11,11 +11,15 @@ import { IOrdersPeriodSummary } from "@/app/utils/types";
 import { formatRub } from "@/app/utils/admin-orders";
 import styles from "./admin-orders.module.css";
 
+const ORDER_WORD = { one: "заявка", few: "заявки", many: "заявок", other: "заявки" } as const;
+const plural = new Intl.PluralRules("ru");
+const orderWord = (count: number) => ORDER_WORD[plural.select(count) as keyof typeof ORDER_WORD] ?? "заявок";
+
 const Period: React.FC<{ title: string; summary: IOrdersPeriodSummary }> = ({ title, summary }) => (
   <div className={styles.period}>
     <h3 className={styles.periodTitle}>{title}</h3>
     <p className={styles.periodNumbers}>
-      <span className={styles.periodCount}>{summary.count}&nbsp;заявок</span>
+      <span className={styles.periodCount}>{summary.count}&nbsp;{orderWord(summary.count)}</span>
       <span className={styles.periodSum}>{formatRub(summary.sum)}</span>
     </p>
     <p className={styles.periodPromo}>
