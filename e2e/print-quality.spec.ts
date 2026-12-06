@@ -17,11 +17,28 @@ test('маленькая картинка: заметное предупрежд
 
 test('картинка среднего размера: мягкое предупреждение', async ({ page }) => {
   await openConstructor(page);
-  // Принт 80% ширины зоны (около 24 см): 1700 пикселей — примерно 180 dpi.
-  await uploadImage(page, 'medium.png', solidPng(1700, 1700, [20, 20, 230]));
+  // Ширина зоны печати зависит от изделия, которое открылось первым: меряем её крупной картинкой,
+  // вторую подбираем под 175 dpi при той же ширине принта.
+  await uploadImage(page, 'probe.png', solidPng(4000, 4000, [20, 160, 20]));
+  const probeDpi = Number(/\((\d+)\sdpi\)/.exec((await page.locator('[data-quality="ok"]').textContent()) ?? '')?.[1]);
+  expect(probeDpi).toBeGreaterThan(200);
+  const side = Math.round((4000 * 175) / probeDpi);
+  await uploadImage(page, 'medium.png', solidPng(side, side, [20, 20, 230]));
 
   await expect(page.locator('[data-quality="soft"]')).toContainText(SOFT);
   await expect(page.getByTestId('quality-warn')).toContainText(SOFT);
+});
+
+test('слабая картинка на другой стороне: предупреждение у размеров называет сторону', async ({ page }) => {
+  await openConstructor(page);
+  await page.getByRole('button', { name: 'Спина', exact: true }).click();
+  await uploadImage(page, 'small.png', solidPng(200, 200, [230, 20, 20]));
+  await page.getByRole('button', { name: 'Перед', exact: true }).click();
+  await uploadImage(page, 'large.png', solidPng(4000, 4000, [20, 160, 20]));
+
+  await expect(page.locator('[data-quality="ok"]')).toBeVisible();
+  await expect(page.getByTestId('quality-warn')).toContainText('Спина');
+  await expect(page.getByTestId('quality-warn')).toContainText(LOW);
 });
 
 test('крупная картинка: предупреждения нет', async ({ page }) => {
