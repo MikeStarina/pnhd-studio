@@ -13,7 +13,7 @@ import {
   AdminTable,
 } from "@/components/shared-components/admin-ui/admin-ui";
 import { CheckField, TextField } from "@/components/shared-components/admin-ui/fields";
-import { formatDateTime, formatPhone, formatRub, orderSum, SOURCE_LABEL } from "@/app/utils/admin-orders";
+import { formatDateShort, formatPhone, formatRub, orderSum, SOURCE_LABEL, splitOwnerName } from "@/app/utils/admin-orders";
 import styles from "./admin-orders.module.css";
 
 const PAGE_SIZE = 20;
@@ -26,6 +26,8 @@ const AdminOrdersList: React.FC = () => {
   const [to, setTo] = useState("");
   const [hideTest, setHideTest] = useState(false);
   const [page, setPage] = useState(1);
+  // On a phone the dates and the test switch are folded under «Фильтры»: the list stays on the first screen.
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // The search goes to the server once typing pauses; a changed filter starts again from page 1.
   useEffect(() => {
@@ -47,6 +49,7 @@ const AdminOrdersList: React.FC = () => {
 
   const items = data?.data ?? [];
   const hasFilters = Boolean(search || from || to || hideTest);
+  const foldedCount = [from, to, hideTest].filter(Boolean).length;
 
   const changeFilter = <T,>(setter: (value: T) => void) => (value: T) => {
     setter(value);
@@ -79,9 +82,23 @@ const AdminOrdersList: React.FC = () => {
           placeholder="Номер, ST-номер, телефон или имя"
           autoComplete="off"
         />
-        <TextField label="С даты" type="date" value={from} onChange={changeFilter(setFrom)} />
-        <TextField label="По дату" type="date" value={to} onChange={changeFilter(setTo)} />
-        <CheckField label="Скрыть тестовые" checked={hideTest} onChange={changeFilter(setHideTest)} />
+        <div className={styles.filtersToggle}>
+          <AdminButton
+            variant="secondary"
+            aria-expanded={filtersOpen}
+            aria-controls="orders-filters-more"
+            onClick={() => setFiltersOpen(!filtersOpen)}
+          >
+            {foldedCount ? `Фильтры: ${foldedCount}` : "Фильтры"}
+          </AdminButton>
+        </div>
+        <div id="orders-filters-more" className={styles.filtersMore} data-open={filtersOpen || undefined}>
+          <TextField label="С даты" type="date" value={from} onChange={changeFilter(setFrom)} />
+          <TextField label="По дату" type="date" value={to} onChange={changeFilter(setTo)} />
+          <div className={styles.filtersCheck}>
+            <CheckField label="Скрыть тестовые" checked={hideTest} onChange={changeFilter(setHideTest)} />
+          </div>
+        </div>
       </div>
 
       {isLoading ? (
@@ -122,15 +139,19 @@ const AdminOrdersList: React.FC = () => {
                     </span>
                   </AdminCell>
                   <AdminCell label="Дата" kind="muted">
-                    {formatDateTime(item.createdAt)}
+                    {formatDateShort(item.createdAt)}
                   </AdminCell>
                   <AdminCell label="Клиент">
                     {item.anonymized ? (
                       <span className={styles.sub}>Данные удалены</span>
                     ) : (
                       <span className={styles.client}>
-                        {item.owner_name}
-                        <span className={styles.sub}>{formatPhone(item.owner_phone)}</span>
+                        {splitOwnerName(item.owner_name).name}
+                        <span className={styles.sub}>
+                          {[formatPhone(item.owner_phone), splitOwnerName(item.owner_name).nick]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </span>
                       </span>
                     )}
                   </AdminCell>
@@ -141,7 +162,7 @@ const AdminOrdersList: React.FC = () => {
                     )}
                   </AdminCell>
                   <AdminCell label="Промокод" kind="muted">
-                    {item.promocode || "нет"}
+                    {item.promocode || "—"}
                   </AdminCell>
                   <AdminCell label="Получение" kind="muted">
                     {item.isShipping ? "Доставка" : "Самовывоз"}

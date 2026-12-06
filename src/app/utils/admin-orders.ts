@@ -18,6 +18,28 @@ const DATE_TIME = new Intl.DateTimeFormat("ru-RU", {
 /** «06.12.2026, 14:05» по Москве. */
 export const formatDateTime = (iso: string): string => DATE_TIME.format(new Date(iso));
 
+const DAY_MONTH = new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", day: "numeric", month: "short" });
+const YEAR = new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", year: "numeric" });
+const TIME = new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", hour: "2-digit", minute: "2-digit" });
+
+/** Дата для строки списка, в одну строку: «6 дек, 14:05» по Москве; год — только если он не текущий. */
+export const formatDateShort = (iso: string, now: Date = new Date()): string => {
+  const date = new Date(iso);
+  const dayMonth = DAY_MONTH.format(date).replace(".", "");
+  const year = YEAR.format(date);
+  const day = year === YEAR.format(now) ? dayMonth : `${dayMonth} ${year}`;
+  return `${day},${NBSP}${TIME.format(date)}`.replace(/ /g, NBSP);
+};
+
+/**
+ * Имя и ник в Telegram. Оформление заказа дописывает ник в имя через « · », пока бэкенд не хранит его отдельно
+ * (checkoutOrderObjectCreateFunc); в админке показываем их раздельно.
+ */
+export const splitOwnerName = (ownerName: string): { name: string; nick?: string } => {
+  const [name, nick] = ownerName.split(" · ");
+  return nick?.startsWith("@") ? { name, nick } : { name: ownerName };
+};
+
 /** Сумма заявки по расчёту сайта: со скидкой, если она была. */
 export const orderSum = (order: { total_price: number; discounted_price?: number | null }): number =>
   order.discounted_price ?? order.total_price;

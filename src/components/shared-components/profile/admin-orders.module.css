@@ -9,6 +9,20 @@
   gap: 24px;
 }
 
+/* Даты и «Скрыть тестовые»: на широком экране стоят в сетке фильтров, на телефоне сложены под кнопку «Фильтры» */
+.filtersMore {
+  display: contents;
+}
+
+.filtersToggle {
+  display: none;
+}
+
+/* Галочка встаёт на одну линию с текстом полей, у которых снизу отступ и линия */
+.filtersCheck {
+  padding-bottom: 4px;
+}
+
 .list {
   transition: opacity var(--duration) var(--ease);
 }
@@ -268,6 +282,36 @@
 }
 
 @media (max-width: 767px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 16px 12px;
+  }
+
+  .filters > :first-child {
+    grid-column: auto;
+  }
+
+  .filtersToggle {
+    display: block;
+    padding-bottom: 6px;
+  }
+
+  .filtersMore {
+    display: none;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+
+  .filtersMore[data-open] {
+    display: grid;
+  }
+
+  .filtersCheck {
+    grid-column: 1 / -1;
+    padding-bottom: 0;
+  }
+
   .summary {
     grid-template-columns: minmax(0, 1fr);
   }
