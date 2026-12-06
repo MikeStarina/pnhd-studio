@@ -72,3 +72,26 @@ export const orderedSizes = (item: IAdminOrderItem): string =>
     .filter((size) => (size.userQty ?? 0) > 0)
     .map((size) => `${size.name}${NBSP}×${NBSP}${size.userQty}`)
     .join(", ");
+
+export const SOURCE_LABEL = { cart: "Корзина", constructor: "Конструктор" } as const;
+
+const SIDE_LABEL: Record<string, string> = {
+  front: "Грудь",
+  back: "Спина",
+  pocket: "Карман",
+  sleeve_left: "Левый рукав",
+  sleeve_right: "Правый рукав",
+};
+
+export const sideLabel = (side: string): string => SIDE_LABEL[side] ?? side;
+
+const DAY = new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", day: "2-digit", month: "2-digit", year: "numeric" });
+
+/** «06.12.2026» по Москве. */
+export const formatDay = (iso: string): string => DAY.format(new Date(iso));
+
+/** Размер файла: «1,2 МБ». */
+export const formatBytes = (bytes: number): string =>
+  bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")}${NBSP}МБ`
+    : `${Math.max(1, Math.round(bytes / 1024))}${NBSP}КБ`;

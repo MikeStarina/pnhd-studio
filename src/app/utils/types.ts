@@ -358,7 +358,13 @@ export interface IAdminOrderListItem {
   itemsCount: number;
   hasPrint: boolean;
   isTest: boolean;
+  /** Корзина каталога или заявка с принтом из конструктора (у неё shortId — номер ST-XXXX) */
+  source: TOrderSource;
+  /** Данные клиента стёрты (срок хранения или просьба клиента) */
+  anonymized: boolean;
 }
+
+export type TOrderSource = "cart" | "constructor";
 
 export interface IAdminOrdersPage {
   data: IAdminOrderListItem[];
@@ -400,6 +406,26 @@ export interface IAdminOrderItem {
   back_print?: string;
   lsleeve_print?: string;
   rsleeve_print?: string;
+  /** Только у заявок конструктора */
+  method?: string;
+  lines?: Array<{ color: string; qty: number; perItem: number; total: number; sizes: Array<{ name: string; qty: number }> }>;
+  sides?: Array<{ side: string; method: string; format: string; wCm: number; hCm: number }>;
+}
+
+/** Сведения о файле заявки конструктора: самого файла в базе нет, он в сделке Битрикса. */
+export interface IAdminOrderFile {
+  name: string;
+  title?: string;
+  kind?: string;
+  side?: string;
+  item?: number;
+  type?: string;
+  sizeBytes?: number;
+  widthPx?: number;
+  heightPx?: number;
+  widthCm?: number;
+  heightCm?: number;
+  dpi?: number;
 }
 
 export interface IAdminOrder {
@@ -420,6 +446,13 @@ export interface IAdminOrder {
   shipping_point?: { name?: string; location?: { address_full?: string } };
   comment?: string;
   order_details: IAdminOrderItem[];
+  source?: TOrderSource;
+  /** ST-XXXX у заявок конструктора */
+  order_number?: string;
+  owner_telegram?: string;
+  shipping_address?: string;
+  anonymizedAt?: string;
+  print_files?: IAdminOrderFile[];
 }
 
 export interface IOrdersPeriodSummary {

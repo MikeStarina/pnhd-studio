@@ -26,6 +26,8 @@ export type OrderEvent =
   | { event: 'rejected'; code: string; status: number; bytes?: number }
   | { event: 'delivered'; number: string; channel: string; ms: number; filesFailed: string[]; retry: boolean }
   | { event: 'delivery_failed'; number: string; error: string; retry: boolean }
+  | { event: 'backend_saved'; number: string; attempts: number }
+  | { event: 'backend_failed'; number: string; error: string; attempts: number }
   | { event: 'client_failed'; stage: string; code: string; status?: number; detail?: string; number?: string; clientAt?: string };
 
 /** Пишет событие в журнал и в лог сервера. Сбой записи не мешает приёму заявки. */

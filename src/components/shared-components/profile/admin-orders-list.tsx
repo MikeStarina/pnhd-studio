@@ -13,7 +13,7 @@ import {
   AdminTable,
 } from "@/components/shared-components/admin-ui/admin-ui";
 import { CheckField, TextField } from "@/components/shared-components/admin-ui/fields";
-import { formatDateTime, formatPhone, formatRub, orderSum } from "@/app/utils/admin-orders";
+import { formatDateTime, formatPhone, formatRub, orderSum, SOURCE_LABEL } from "@/app/utils/admin-orders";
 import styles from "./admin-orders.module.css";
 
 const PAGE_SIZE = 20;
@@ -76,7 +76,7 @@ const AdminOrdersList: React.FC = () => {
           type="search"
           value={searchInput}
           onChange={setSearchInput}
-          placeholder="Номер, телефон или имя"
+          placeholder="Номер, ST-номер, телефон или имя"
           autoComplete="off"
         />
         <TextField label="С даты" type="date" value={from} onChange={changeFilter(setFrom)} />
@@ -114,7 +114,10 @@ const AdminOrdersList: React.FC = () => {
                 <tr key={item._id}>
                   <AdminCell kind="main">
                     <span className={styles.numberCell}>
-                      <Link href={`/profile/orders/${item._id}`}>№&nbsp;{item.shortId}</Link>
+                      <Link href={`/profile/orders/${item._id}`}>
+                        {item.source === "constructor" ? item.shortId : <>№&nbsp;{item.shortId}</>}
+                      </Link>
+                      <AdminBadge tone="off">{SOURCE_LABEL[item.source]}</AdminBadge>
                       {item.isTest && <AdminBadge tone="off">Тестовая</AdminBadge>}
                     </span>
                   </AdminCell>
@@ -122,8 +125,14 @@ const AdminOrdersList: React.FC = () => {
                     {formatDateTime(item.createdAt)}
                   </AdminCell>
                   <AdminCell label="Клиент">
-                    {item.owner_name}
-                    <span className={styles.sub}>{formatPhone(item.owner_phone)}</span>
+                    {item.anonymized ? (
+                      <span className={styles.sub}>Данные удалены</span>
+                    ) : (
+                      <>
+                        {item.owner_name}
+                        <span className={styles.sub}>{formatPhone(item.owner_phone)}</span>
+                      </>
+                    )}
                   </AdminCell>
                   <AdminCell label="Сумма">
                     {formatRub(orderSum(item))}

@@ -723,6 +723,13 @@ export const api = createApi({
       query: (id) => ({ url: `/api/orders/admin/${id}`, method: "GET" }),
       providesTags: (_result, _error, id) => [{ type: "Orders", id }],
     }),
+    forgetOrderCustomer: builder.mutation<{ data: IAdminOrder }, string>({
+      query: (id) => ({ url: `/api/orders/admin/${id}/forget`, method: "POST" }),
+      invalidatesTags: (_result, _error, id) => [
+        { type: "Orders", id },
+        { type: "Orders", id: "LIST" },
+      ],
+    }),
     getOrdersSummary: builder.query<IOrdersSummary, void>({
       query: () => ({ url: "/api/orders/admin/summary", method: "GET" }),
       providesTags: [{ type: "Orders", id: "SUMMARY" }],
@@ -799,4 +806,5 @@ export const {
   useGetAdminOrderQuery,
   useGetOrdersSummaryQuery,
   useSetOrderTestFlagMutation,
+  useForgetOrderCustomerMutation,
 } = api;

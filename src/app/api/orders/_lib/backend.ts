@@ -1,0 +1,93 @@
+import { PNHD_API_URL } from '@/features/constructor/api/catalog';
+import { logEvent } from './events';
+import { itemsOf, type Order, type OrderFile } from './parse';
+
+/**
+ * Копия заявки в базе бэкенда (админка «Заявки»): без файлов, они остаются в сделке Битрикса.
+ * Включается переменными окружения: ORDERS_INGEST_TOKEN (без него шаг пропускается молча — dev и e2e)
+ * и ORDERS_INGEST_URL (по умолчанию `${NEXT_PUBLIC_API_URL}/api/orders/site`).
+ * Сбой бэкенда не мешает заявке клиента и доставке: ошибка попадает в журнал событий.
+ */
+const TIMEOUT_MS = 10_000;
+/** Паузы перед повторами: бэкенд может перезапускаться во время выкладки. */
+const RETRY_DELAYS_MS = [5_000, 30_000, 120_000];
+
+/** Размер картинки в пикселях из заголовка файла: PNG и JPEG. Другие форматы и повреждённые файлы — null. */
+export async function imageSize(file: File): Promise<{ width: number; height: number } | null> {
+  const head = new DataView(await file.slice(0, 65_536).arrayBuffer());
+  if (head.byteLength >= 24 && head.getUint32(0) === 0x89504e47) {
+    return { width: head.getUint32(16), height: head.getUint32(20) };
+  }
+  if (head.byteLength < 4 || head.getUint16(0) !== 0xffd8) return null;
+  // JPEG: идём по сегментам до кадра SOF (0xC0–0xCF, кроме 0xC4, 0xC8 и 0xCC) — в нём высота и ширина.
+  let at = 2;
+  while (at + 9 < head.byteLength) {
+    if (head.getUint8(at) !== 0xff) return null;
+    const marker = head.getUint8(at + 1);
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      return { height: head.getUint16(at + 5), width: head.getUint16(at + 7) };
+    }
+    at += 2 + head.getUint16(at + 2);
+  }
+  return null;
+}
+
+async function fileInfo(f: OrderFile) {
+  const size = await imageSize(f.file).catch(() => null);
+  return {
+    name: f.name, title: f.title, kind: f.kind, side: f.side, item: f.item,
+    type: f.file.type || undefined, sizeBytes: f.file.size,
+    widthPx: size?.width, heightPx: size?.height,
+  };
+}
+
+/** Заявка в виде, который принимает POST /api/orders/site: размер печати и dpi файла бэкенд считает сам по сторонам изделия. */
+export async function backendPayload(order: Order) {
+  const c = order.contacts;
+  return {
+    number: order.number,
+    contacts: {
+      name: c.name, phone: c.phone, email: c.email, telegram: c.telegram, comment: c.comment,
+      delivery: c.delivery, city: c.city, address: c.address,
+    },
+    promocode: order.promocode ?? null,
+    total: order.total,
+    items: itemsOf(order).map((item) => ({
+      garment: item.garment.name, method: item.method, qty: item.qty, total: item.total, fullTotal: item.fullTotal,
+      lines: item.lines.map((l) => ({ color: l.color, qty: l.qty, perItem: l.perItem, total: l.total, sizes: l.sizes })),
+      prints: (item.prints ?? []).map((p) => ({ side: p.side, method: p.method, format: p.format, wCm: p.wCm, hCm: p.hCm })),
+    })),
+    files: await Promise.all(order.files.map(fileInfo)),
+    roistat: order.roistat,
+  };
+}
+
+async function send(url: string, token: string, order: Order): Promise<void> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(await backendPayload(order)),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(`backend_${res.status}`);
+}
+
+/** Отправляет копию заявки в бэкенд в фоне; ничего не бросает. */
+export async function forwardToBackend(order: Order): Promise<void> {
+  const token = process.env.ORDERS_INGEST_TOKEN;
+  if (!token) return;
+  const url = process.env.ORDERS_INGEST_URL || `${PNHD_API_URL}/api/orders/site`;
+  let error = '';
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, Number(process.env.ORDERS_INGEST_RETRY_MS) || RETRY_DELAYS_MS[attempt - 1]));
+    try {
+      await send(url, token, order);
+      await logEvent({ event: 'backend_saved', number: order.number, attempts: attempt + 1 });
+      return;
+    } catch (e) {
+      error = String(e).slice(0, 200);
+    }
+  }
+  await logEvent({ event: 'backend_failed', number: order.number, error, attempts: RETRY_DELAYS_MS.length + 1 });
+}
