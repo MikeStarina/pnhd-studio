@@ -18,6 +18,7 @@ concurrency:
 permissions:
   contents: read
   packages: write
+  pull-requests: read
 
 jobs:
   deploy:
@@ -154,6 +155,7 @@ jobs:
           TG_THREAD: ${{ vars.RELEASES_TELEGRAM_THREAD }}
           JOB_STATUS: ${{ job.status }}
           BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           [ -n "$TG_TOKEN" ] && [ -n "$TG_CHAT" ] || exit 0
           if [ "$JOB_STATUS" = "success" ] && git log -1 --format=%B | grep -qF '[без релиза]'; then
@@ -168,7 +170,20 @@ jobs:
           if [ -n "$BEFORE" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             RANGE="${BEFORE}..${GITHUB_SHA}"; COUNT=30
           fi
-          NOTES="$(git log --reverse -n "$COUNT" --format='<b>%s</b>%n%b' "$RANGE" | esc | sed -e 's#^&lt;b&gt;#<b>#' -e 's#&lt;/b&gt;$#</b>#' | cat -s)"
+          # Коммит из PR (склейка, «… (#N)») несёт технические тексты всех коммитов ветки. Для Ильи берётся
+          # раздел «## Для релиза» из описания PR; нет раздела — только заголовок. Коммит без PR — как написан.
+          NOTES="$(git log --reverse -n "$COUNT" --format=%H "$RANGE" | while read -r C; do
+            SUBJ="$(git log -1 --format=%s "$C")"
+            PR="$(printf '%s' "$SUBJ" | sed -nE 's/.*\(#([0-9]+)\)$/\1/p')"
+            if [ -n "$PR" ]; then
+              SUBJ="${SUBJ% (#$PR)}"
+              BODY="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '.body // ""' </dev/null 2>/dev/null \
+                | tr -d '\r' | awk '/^##[[:space:]]+Для релиза/ {f=1; next} /^#/ {f=0} f')"
+            else
+              BODY="$(git log -1 --format=%b "$C")"
+            fi
+            printf '<b>%s</b>\n%s\n\n' "$(printf '%s' "$SUBJ" | esc)" "$(printf '%s' "$BODY" | tr -d '`' | sed 's/\*\*//g' | esc)"
+          done | cat -s)"
           TITLE="$(git log -1 --format=%s | esc)"
           URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
           if [ "$JOB_STATUS" = "success" ]; then
