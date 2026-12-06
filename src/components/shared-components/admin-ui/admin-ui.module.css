@@ -112,6 +112,10 @@
 }
 
 .title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--display-m);
@@ -121,13 +125,31 @@
   overflow-wrap: anywhere;
 }
 
+/* Сколько записей в разделе: чёрная таблетка «Всего 7» по центру высоты заголовка. */
 .count {
-  margin-left: 0.25em;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  height: var(--count-pill-height);
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-white);
   font-family: var(--font-text);
   font-size: var(--text-l);
+  font-weight: var(--weight-bold);
+  line-height: var(--count-pill-height);
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.countLabel {
+  font-size: var(--text-caption);
   font-weight: var(--weight-medium);
-  vertical-align: top;
-  color: var(--color-ink-64);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  opacity: 0.72;
 }
 
 .lead {

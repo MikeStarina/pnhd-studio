@@ -74,7 +74,12 @@ export const AdminHead: React.FC<{
       )}
       <h1 className={styles.title}>
         {title}
-        {count !== undefined && <span className={styles.count}>{count}</span>}
+        {count !== undefined && (
+          <span className={styles.count}>
+            <span className={styles.countLabel}>Всего</span>
+            {count}
+          </span>
+        )}
       </h1>
       {lead && <p className={styles.lead}>{lead}</p>}
     </div>
