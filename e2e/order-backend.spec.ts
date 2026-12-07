@@ -1,5 +1,7 @@
+import { readFile, rm } from 'node:fs/promises';
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { INGEST_STUB_PORT } from '../playwright.config';
+import { INGEST_STUB_PORT, ORDERS_DIR } from '../playwright.config';
 import { openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
 
 /**
@@ -37,4 +39,38 @@ test('заявка с принтом попадает в бэкенд после
   expect(preview.widthPx).toBeUndefined();
   // Самих файлов в теле нет — только сведения о них.
   expect(JSON.stringify(order)).not.toContain('base64');
+});
+
+test('журнал прежних заявок уходит в бэкенд один раз: после отметки новая заявка его не повторяет', async ({ page, request }, info) => {
+  test.skip(info.project.name !== 'desktop-1440', 'передача серверная — хватает одного прогона');
+  const marker = path.resolve(ORDERS_DIR, 'ledger-sent.json');
+  const ledgers = async (): Promise<Array<{ authorization: string; entries: Array<{ number: string; qty: number; total: number }> }>> =>
+    (await request.get(`http://localhost:${INGEST_STUB_PORT}/ledger`)).json();
+  // Отметка могла остаться от прежнего прогона или старта сервера: без неё следующая заявка шлёт журнал заново.
+  await rm(marker, { force: true });
+  const sentBefore = (await ledgers()).length;
+
+  await openConstructor(page);
+  await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
+  const number = await orderAndSubmit(page, { M: 2, L: 1 });
+
+  await expect.poll(async () => (await ledgers()).length, { timeout: 30_000 }).toBe(sentBefore + 1);
+  const sent = (await ledgers()).at(-1)!;
+  expect(sent.authorization).toBe('Bearer e2e-ingest');
+  const entry = sent.entries.find((e) => e.number === number)!;
+  expect(entry.qty).toBe(3);
+  expect(entry.total).toBeGreaterThan(0);
+  // В журнале нет контактов клиента — в бэкенд они этим путём не попадают.
+  expect(JSON.stringify(sent.entries)).not.toContain('autotest@example.com');
+  expect(JSON.parse(await readFile(marker, 'utf8')).count).toBe(sent.entries.length);
+
+  // Вторая заявка: журнал уже отмечен перенесённым и больше не уходит.
+  await openConstructor(page);
+  await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
+  const second = await orderAndSubmit(page, { M: 1 });
+  await expect.poll(async () => {
+    const accepted = await (await request.get(`http://localhost:${INGEST_STUB_PORT}/accepted`)).json();
+    return accepted.some((a: { order: { number: string } }) => a.order.number === second);
+  }, { timeout: 30_000 }).toBe(true);
+  expect((await ledgers()).length).toBe(sentBefore + 1);
 });

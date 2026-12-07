@@ -278,6 +278,8 @@ const AdminOrdersList: React.FC = () => {
                   <AdminCell label="Клиент">
                     {item.anonymized ? (
                       <span className={styles.sub}>Данные удалены</span>
+                    ) : item.imported ? (
+                      <span className={styles.sub}>В&nbsp;сделке Битрикса</span>
                     ) : (
                       <span className={styles.client}>
                         {splitOwnerName(item.owner_name).name}
@@ -299,7 +301,7 @@ const AdminOrdersList: React.FC = () => {
                     {item.promocode || "—"}
                   </AdminCell>
                   <AdminCell label="Получение" kind="muted">
-                    {item.isShipping ? "Доставка" : "Самовывоз"}
+                    {item.imported ? "—" : item.isShipping ? "Доставка" : "Самовывоз"}
                   </AdminCell>
                   <AdminCell label="Позиции">
                     <span className={styles.positions}>

@@ -188,6 +188,7 @@ const OrderItem: React.FC<{ item: IAdminOrderItem; files: IAdminOrderFile[] }> =
 };
 
 const deliveryText = (order: IAdminOrder): string => {
+  if (order.imported) return "в\u00a0сделке Битрикса";
   if (!order.isShipping) return "Самовывоз из студии";
   if (order.anonymizedAt) return "Доставка";
   if (order.shipping_address) return `Доставка, ${order.shipping_address}`;
@@ -251,7 +252,7 @@ const AdminOrderCard: React.FC<{ order: IAdminOrder }> = ({ order }) => {
             <AdminButton variant="secondary" disabled={isLoading} onClick={toggleTest}>
               {isLoading ? "Сохраняем…" : order.isTest ? "Снять пометку" : "Пометить тестовой"}
             </AdminButton>
-            {!order.anonymizedAt && (
+            {!order.anonymizedAt && !order.imported && (
               <AdminButton variant="danger" disabled={isForgetting} onClick={forgetHandler}>
                 {isForgetting ? "Удаляем…" : "Удалить данные клиента"}
               </AdminButton>
@@ -262,8 +263,14 @@ const AdminOrderCard: React.FC<{ order: IAdminOrder }> = ({ order }) => {
 
       {error && <AdminNotice tone="error">{getErrorMessage(error)}</AdminNotice>}
       {forgetError && <AdminNotice tone="error">{getErrorMessage(forgetError)}</AdminNotice>}
+      {order.imported && (
+        <AdminNotice tone="info">
+          Заявка перенесена из&nbsp;журнала сайта: здесь только номер, дата, изделие, количество и&nbsp;сумма. Контакты
+          клиента, размеры, способ получения и&nbsp;файлы&nbsp;&mdash; в&nbsp;сделке Битрикса с&nbsp;этим номером.
+        </AdminNotice>
+      )}
 
-      <AdminSection title="Клиент">
+      {!order.imported && <AdminSection title="Клиент">
         {order.anonymizedAt ? (
           <AdminNotice tone="info">Данные удалены {formatDay(order.anonymizedAt)}.</AdminNotice>
         ) : (
@@ -295,7 +302,7 @@ const AdminOrderCard: React.FC<{ order: IAdminOrder }> = ({ order }) => {
             ]}
           />
         )}
-      </AdminSection>
+      </AdminSection>}
 
       <AdminSection title="Получение и оплата">
         <AdminFacts
@@ -303,7 +310,7 @@ const AdminOrderCard: React.FC<{ order: IAdminOrder }> = ({ order }) => {
             { label: "Получение", value: deliveryText(order) },
             ...(order.isShipping && !isConstructor ? [{ label: "Доставка", value: formatRub(order.shipping_price ?? 0) }] : []),
             { label: "Промокод", value: promocodeText(order) },
-            { label: "Сумма без скидки", value: formatRub(order.total_price) },
+            ...(order.imported ? [] : [{ label: "Сумма без скидки", value: formatRub(order.total_price) }]),
             { label: hasDiscount ? "Сумма со скидкой" : "Сумма по расчёту сайта", value: formatRub(orderSum(order)) },
           ]}
         />

@@ -366,6 +366,8 @@ export interface IAdminOrderListItem {
   source: TOrderSource;
   /** Данные клиента стёрты (срок хранения или просьба клиента) */
   anonymized: boolean;
+  /** Короткая запись из журнала сайта: без контактов, размеров и файлов */
+  imported: boolean;
 }
 
 export type TOrderSource = "cart" | "constructor";
@@ -466,6 +468,8 @@ export interface IAdminOrder {
   owner_telegram?: string;
   shipping_address?: string;
   anonymizedAt?: string;
+  /** Короткая запись из журнала сайта: без контактов, размеров и файлов */
+  imported?: boolean;
   print_files?: IAdminOrderFile[];
 }
 
