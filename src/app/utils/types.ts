@@ -300,6 +300,8 @@ export interface IBlogPost {
   blog: { __html: string };
   author: string;
   isActive: boolean;
+  /** «import» — черновик, созданный автоматически */
+  source?: string;
 }
 
 export type TBlogPostInput = {

@@ -150,6 +150,11 @@ export const AdminBadge: React.FC<{ tone: keyof typeof badgeClass; children: Rea
   children,
 }) => <span className={`${styles.badge} ${badgeClass[tone]}`}>{children}</span>;
 
+/** Несколько меток в ряд */
+export const AdminBadges: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <span className={styles.badges}>{children}</span>
+);
+
 /** Загрузка: серые строки-заглушки; экранному диктору — текст. */
 export const AdminLoading: React.FC<{ label: string; rows?: number }> = ({ label, rows = 5 }) => (
   <div className={styles.skeleton} role="status" aria-live="polite">

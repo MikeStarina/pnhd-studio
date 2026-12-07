@@ -8,6 +8,7 @@ import {
 import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
 import {
   AdminBadge,
+  AdminBadges,
   AdminButton,
   AdminCell,
   AdminEmpty,
@@ -27,7 +28,10 @@ const AdminBlogList: React.FC = () => {
   const [deleteBlog, { isLoading: isDeleting, error: deleteError }] =
     useDeleteBlogMutation();
 
-  const posts = data?.data ?? [];
+  // Черновики сверху; внутри групп порядок остаётся таким, как отдал сервер
+  const posts = [...(data?.data ?? [])].sort(
+    (a, b) => Number(a.isActive !== false) - Number(b.isActive !== false)
+  );
 
   const deleteHandler = async (post: IBlogPost) => {
     if (!window.confirm(`Удалить пост «${post.title}»? Это нельзя отменить.`)) return;
@@ -79,9 +83,12 @@ const AdminBlogList: React.FC = () => {
                 {post.createdAt}
               </AdminCell>
               <AdminCell label="Статус">
-                <AdminBadge tone={post.isActive !== false ? "on" : "off"}>
-                  {post.isActive !== false ? "Включён" : "Выключен"}
-                </AdminBadge>
+                <AdminBadges>
+                  <AdminBadge tone={post.isActive !== false ? "on" : "off"}>
+                    {post.isActive !== false ? "Включён" : "Черновик"}
+                  </AdminBadge>
+                  {post.source === "import" && <AdminBadge tone="off">Автостатья</AdminBadge>}
+                </AdminBadges>
               </AdminCell>
               <AdminCell kind="actions">
                 <AdminButton variant="secondary" href={`/profile/blog/${post._id}`}>
