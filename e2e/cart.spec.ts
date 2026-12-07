@@ -137,6 +137,50 @@ test('оформление: ошибки полей, сбой отправки �
   await expect(page.getByRole('link', { name: 'Корзина, товаров: 0' })).toBeVisible();
 });
 
+/** Заполняет оформление заказа из каталога (самовывоз). */
+async function fillCatalogCheckout(page: Page) {
+  await page.goto('/checkout');
+  await page.getByLabel('Имя', { exact: true }).fill('Тест');
+  await page.getByLabel('Фамилия').fill('Тестов');
+  await page.getByLabel('Телефон').fill('9991234567');
+  await page.getByLabel('Почта').fill('autotest@example.com');
+  await page.getByLabel('Ник в Telegram').fill('@pinhead_test');
+  await page.getByLabel(/согласие\sна\sобработку/).check();
+}
+
+test('заказ из каталога получает номер ST: он уходит в бэкенд и показан на «Спасибо»', async ({ page }) => {
+  const bodies: Array<{ order_number?: string }> = [];
+  await page.route('**/api/orders', async (route) => {
+    bodies.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"test","paymentUrl":""}' });
+  });
+  await addOne(page);
+  await fillCatalogCheckout(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks\?from=checkout$/);
+
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0].order_number).toMatch(/^ST-\d{4,}$/);
+  await expect(page.locator('main')).toContainText(bodies[0].order_number!);
+});
+
+test('номер не выдался — заказ из каталога всё равно оформляется, без номера', async ({ page }) => {
+  const bodies: Array<{ order_number?: string }> = [];
+  await page.route('**/api/orders/number', (route) => route.fulfill({ status: 500, body: '' }));
+  await page.route('**/api/orders', async (route) => {
+    bodies.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"test","paymentUrl":""}' });
+  });
+  await addOne(page);
+  await fillCatalogCheckout(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks\?from=checkout$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Спасибо за заказ' })).toBeVisible();
+
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0].order_number).toBeUndefined();
+});
+
 /** СДЭК и промокод: ответы API подменяются, заказ перехватывается и разбирается. */
 const CITY = (code: number, city: string, region: string) => ({
   city, code, region, country: 'Россия', latitude: 59.9, longitude: 30.3,

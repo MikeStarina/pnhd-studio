@@ -233,6 +233,8 @@ export interface IOrderBody {
   /** Бэкенд каталога пока это поле не хранит: ник дублируется в owner_name (см. checkoutOrderObjectCreateFunc) */
   owner_telegram: string,
   order_key: string,
+  /** Номер заказа ST-…, выданный сервером сайта; без него бэкенд сохранит заказ без номера */
+  order_number?: string,
   items: Array<TUserOrderItem>,
   isShipping: boolean,
   shipping_city?: ICdekCitySearchResponse,

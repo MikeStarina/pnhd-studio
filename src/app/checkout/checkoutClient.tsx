@@ -53,6 +53,7 @@ const sendConfirmation = (cart: TCartState, done: SentOrders, delivery: OrderSum
       designs: [...new Set(done.designs.values())],
       catalog: done.catalog && order.length ? {
         id: done.catalog,
+        number: done.catalogNumber,
         items: order.map((elem, i) => ({
           productId: elem.item._id,
           sizes: Object.fromEntries(elem.item.sizes.filter((s) => (s.userQty ?? 0) > 0).map((s) => [s.name, s.userQty])),
@@ -335,7 +336,13 @@ const CheckoutPage: React.FC = () => {
     let number: string | undefined;
     try {
       if (order.length && !done.catalog) {
-        const result = await createOrder(checkoutOrderObjectCreateFunc(cart, readRoistatVisitId() || 'n/a'));
+        // Номер заказу каталога — тот же счётчик, что у заявок с принтом. Не выдался — заказ уходит без номера.
+        done.catalogNumber ??= await issueNumber().catch(() => undefined);
+        saveSent(cart.order, done);
+        const result = await createOrder({
+          ...checkoutOrderObjectCreateFunc(cart, readRoistatVisitId() || 'n/a'),
+          order_number: done.catalogNumber,
+        });
         if ('error' in result) throw catalogFailure(result.error);
         done.catalog = result.data.id;
         saveSent(cart.order, done);
@@ -351,7 +358,7 @@ const CheckoutPage: React.FC = () => {
         // Файлы для печати — в заявку с первым изделием корзины. Оно уже принято прежде отдельной заявкой — в новой ссылка на неё.
         const withFiles = waiting[0].id === designs[0].id;
         const built = await buildDesignOrder(
-          waiting, designContacts(cart, done.catalog, feedback, !withFiles && printFiles.length ? done.designs.get(designs[0].id) : undefined), number,
+          waiting, designContacts(cart, done.catalog && (done.catalogNumber ?? done.catalog), feedback, !withFiles && printFiles.length ? done.designs.get(designs[0].id) : undefined), number,
           withFiles ? printFiles : [], validPromoCode.name,
         );
         stage = 'send';
@@ -407,7 +414,8 @@ const CheckoutPage: React.FC = () => {
     }
     // Картинки изделий удаляем сами — до ухода со страницы.
     await Promise.all(designs.map((design) => deleteDesignAssets(design.id).catch(() => undefined)));
-    saveOrderNumbers([...new Set(done.designs.values())]);
+    // В смешанном заказе покупатель видит один номер — заявки с принтом (adr/0001); номер заказа каталога — когда он один.
+    saveOrderNumbers(done.designs.size ? [...new Set(done.designs.values())] : done.catalogNumber ? [done.catalogNumber] : []);
     clearSent();
     // Корзину стираем только в хранилище: сброс Redux показал бы «В корзине пока пусто», пока грузится «Спасибо».
     clearSavedCart();
