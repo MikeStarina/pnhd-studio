@@ -1,5 +1,4 @@
 'use client';
-import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchCatalog, findBySlug, photosOf } from '../api/catalog';
 import { track } from '../analytics/events';
@@ -42,12 +41,19 @@ import { StepGuide, type GuideStep } from './StepGuide';
 import { TemplatePicker } from './TemplatePicker';
 import s from './constructor.module.css';
 
-// Konva работает только в браузере.
-const DesignStage = dynamic(() => import('../canvas/DesignStage').then((m) => m.DesignStage), {
-  ssr: false,
-  loading: () => <div className={s.stub}>Загружаем редактор…</div>,
-});
-
+type StageComponent = typeof import('../canvas/DesignStage').DesignStage;
+let stageLoading: Promise<StageComponent> | null = null;
+/**
+ * Холст (Konva) — отдельный файл: работает только в браузере. Неудачную попытку не запоминаем — следующий вызов грузит заново.
+ * Не next/dynamic: тот прячет холст за Suspense, а React держит его заглушку не меньше 300 мс, даже если файл уже пришёл,
+ * и сбой загрузки роняет всю страницу.
+ */
+const loadStage = () => (stageLoading ??= import('../canvas/DesignStage').then((m) => m.DesignStage, (e) => {
+  stageLoading = null;
+  throw e;
+}));
+// Загрузка начинается вместе с кодом страницы, не дожидаясь первого рендера.
+if (typeof window !== 'undefined') loadStage().catch(() => {});
 
 /** Стрелка отмены; для повтора — зеркально. Символы ↶ ↷ в системных шрифтах выглядят по-разному. */
 const HistoryIcon = ({ redo }: { redo?: boolean }) => (
@@ -69,6 +75,8 @@ const SumRow = ({ title, meta, onClick }: { title: string; meta: string; onClick
 
 /** Шаги на телефоне: изделие → принт → размеры; четвёртый шаг — корзина — открывает кнопка в итоге. */
 type Tab = 'garment' | 'design' | 'order';
+/** Подсказка, когда «В корзину» нажали, а холст не загрузился: кнопка повтора — на месте холста. */
+const STAGE_FAILED_HINT ='Редактор не\u00a0загрузился. Проверь интернет и\u00a0нажми «Повторить».';
 /** Сколько ждать после ухода фокуса из поля, пока экранная клавиатура закроется (мс). */
 const KEYBOARD_CLOSE_MS = 400;
 
@@ -91,6 +99,13 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
   const garment = useConstructor(selectGarment);
   const variant = useConstructor(selectVariant);
   const stageRef = useRef<DesignStageHandle>(null);
+  const [DesignStage, setDesignStage] = useState<StageComponent | null>(null);
+  const [stageFailed, setStageFailed] = useState(false);
+  const mountStage = () => {
+    setStageFailed(false);
+    loadStage().then((Stage) => setDesignStage(() => Stage), () => setStageFailed(true));
+  };
+  useEffect(mountStage, []);
   const fileRef = useRef<HTMLInputElement>(null);
   // Масштаб холста — кнопки в панели под холстом; DesignStage сбрасывает его при смене стороны и модели.
   const [zoom, setZoom] = useState(1);
@@ -554,10 +569,17 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     return true;
   };
   const [adding, setAdding] = useState(false);
+  // «В корзину» нажали раньше, чем появился холст: нажатие ждёт его и выполняется один раз.
+  const [queued, setQueued] = useState(false);
   // Телефон: с «Изделия» идём в «Принт», даже если принт уже есть, — там выбирают метод печати.
   const toPrint = narrow && tab === 'garment' && hasDesign;
-  const addToCart = async () => {
-    if (adding || !ready() || !garment || !price || !stageRef.current) return;
+  const addToCart = async (resumed = false) => {
+    if (adding || (queued && !resumed) || !ready() || !garment || !price) return;
+    if (!stageRef.current) {
+      if (stageFailed) setHint(STAGE_FAILED_HINT);
+      else setQueued(true);
+      return;
+    }
     setAdding(true);
     try {
       const design = await captureDesign(stageRef, garment, price);
@@ -573,6 +595,15 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
       setAdding(false);
     }
   };
+
+  // Холст появился — выполняем отложенное нажатие; не загрузился — снимаем ожидание и говорим, что делать.
+  useEffect(() => {
+    if (!queued || (!DesignStage && !stageFailed)) return;
+    setQueued(false);
+    if (DesignStage) addToCart(true);
+    else setHint(STAGE_FAILED_HINT);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queued, DesignStage, stageFailed]);
 
   // Телефон: шагов сверху нет — вперёд ведёт кнопка итога внизу, назад — эта строка в начале листа.
   const backRow = narrow && tab !== 'garment' && !selected && !st.selectedGroup && (
@@ -622,14 +653,23 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false); }}
           onDrop={(e) => { e.preventDefault(); setDragOver(false); onFile(e.dataTransfer.files?.[0]); }}
         >
-          <DesignStage
-            apiRef={stageRef}
-            empty={{ onUpload: pickFile, dragging: dragOver }}
-            zoom={zoom}
-            onZoom={setZoom}
-            focus={narrow && !!st.selectedLayerId}
-            onCrop={setCropId}
-          />
+          {DesignStage ? (
+            <DesignStage
+              apiRef={stageRef}
+              empty={{ onUpload: pickFile, dragging: dragOver }}
+              zoom={zoom}
+              onZoom={setZoom}
+              focus={narrow && !!st.selectedLayerId}
+              onCrop={setCropId}
+            />
+          ) : stageFailed ? (
+            <div className={s.stageError} role="alert">
+              <p className={s.err}>Редактор не&nbsp;загрузился. Проверь интернет и&nbsp;попробуй ещё раз.</p>
+              <button type="button" className={s.btn} onClick={mountStage}>Повторить</button>
+            </div>
+          ) : (
+            <div className={s.stub}>Загружаем редактор…</div>
+          )}
           {dragOver && <div className={s.dropHint}>Отпусти файл, чтобы добавить</div>}
           {/* Фото выбранной модели из каталога — в углу поля, где обычно пусто */}
           {garment && photosOf(garment).length > 0 && !(narrow && st.selectedLayerId) && (
@@ -739,7 +779,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
         {/* Итог — на мобильном закреплён внизу */}
         <OrderFooter
           price={price} hasDesign={hasDesign} blocked={blocked}
-          onAddToCart={toPrint ? () => setTab('design') : addToCart} adding={adding} addLabel={addLabel}
+          onAddToCart={toPrint ? () => setTab('design') : () => addToCart()} adding={adding || queued} addLabel={addLabel}
           stepLabel={toPrint ? 'К\u00a0принту' : undefined}
         />
       </aside>
