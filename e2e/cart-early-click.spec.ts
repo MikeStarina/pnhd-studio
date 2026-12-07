@@ -81,7 +81,36 @@ test('«В корзину» до появления холста: нажатие
   expect(sent).toEqual([]);
 });
 
-test('холст не загрузился: сообщение и «Повторить», после повтора изделие ложится в корзину', async ({ page, isMobile }) => {
+test('ушёл с шага, пока холст грузится: отложенное нажатие отменяется', async ({ page, isMobile }) => {
+  const sent = await readOnlyOutside(page);
+  await designFromCart(page);
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(STAGE_CHUNK, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  if (isMobile) await page.getByRole('button', { name: 'К\u00a0принту', exact: true }).click({ timeout: 60_000 });
+  const add = page.getByRole('button', { name: 'В корзину', exact: true });
+  await expect(add).toBeVisible({ timeout: 60_000 });
+  await add.click();
+  await expect(page.getByRole('button', { name: 'Сохраняем…', exact: true })).toBeVisible();
+
+  // Открыли готовые принты — добавлять в корзину за спиной у окна нельзя.
+  await page.getByRole('button', { name: /Готовые\sпринты/ }).click();
+  await expect(page.getByRole('button', { name: 'Сохраняем…', exact: true })).toHaveCount(0);
+
+  release();
+  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole('dialog', { name: 'Добавлено в корзину' })).toHaveCount(0);
+  expect(await cartDesigns(page)).toBe(0);
+  expect(sent).toEqual([]);
+});
+
+test('холст не загрузился: сообщение и «Загрузить заново», после второй неудачи — «Обновить страницу»', async ({ page, isMobile }) => {
   const sent = await readOnlyOutside(page);
   await designFromCart(page);
 
@@ -100,8 +129,16 @@ test('холст не загрузился: сообщение и «Повтор
   await expect(add).toBeVisible();
   await expect(page.getByRole('button', { name: 'Сохраняем…', exact: true })).toHaveCount(0);
 
+  // Повтор тоже не удался (файла может уже не быть после выкладки) — предлагаем обновить страницу.
+  await failed.getByRole('button', { name: 'Загрузить заново' }).click();
+  const reload = failed.getByRole('button', { name: 'Обновить страницу' });
+  await expect(reload).toBeVisible({ timeout: 60_000 });
+  // Кнопка одна: с «Повторить» из истории действий её не спутать.
+  await expect(failed.getByRole('button')).toHaveCount(1);
+
   failing = false;
-  await failed.getByRole('button', { name: 'Повторить' }).click();
+  await reload.click();
+  if (isMobile) await page.getByRole('button', { name: 'К\u00a0принту', exact: true }).click({ timeout: 60_000 });
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
   await add.click();
   await expect(page.getByRole('dialog', { name: 'Добавлено в корзину' })).toBeVisible({ timeout: 90_000 });
