@@ -147,7 +147,7 @@
   color: var(--ink); font: inherit; font-size: 15px; font-weight: 800; line-height: 1; cursor: pointer;
 }
 .history button:not(:disabled):hover, .zoom button:not(:disabled):hover { background: var(--surface); }
-.history button:disabled, .zoom button:disabled { opacity: .35; cursor: default; }
+.history button:disabled, .zoom button:disabled { opacity: var(--disabled-opacity); cursor: default; }
 .zoomValue { min-width: 56px !important; font-size: var(--fs-xs) !important; font-variant-numeric: tabular-nums; }
 
 /* Цвет: та же рамка-сегмент, внутри — круглые образцы ткани */
@@ -253,7 +253,7 @@
   font-size: 14px; font-weight: 800; text-transform: uppercase; cursor: pointer; white-space: nowrap;
 }
 .cta:hover { background: var(--lime-hover); }
-.cta:disabled { opacity: .6; cursor: default; }
+.cta:disabled { opacity: var(--disabled-opacity); cursor: default; }
 
 /* Заявка */
 .modalBg { position: fixed; inset: 0; background: rgb(0 0 0 / .5); display: grid; place-items: center; padding: 16px; z-index: var(--z-modal, 100); }
