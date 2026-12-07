@@ -49,8 +49,8 @@ const SORT_OPTIONS = [
   { value: "total:asc", label: "Сумма: по возрастанию" },
   { value: "promo:asc", label: "Промокод: А–Я" },
   { value: "promo:desc", label: "Промокод: Я–А" },
-  { value: "delivery:asc", label: "Получение: А–Я" },
-  { value: "delivery:desc", label: "Получение: Я–А" },
+  { value: "delivery:asc", label: "Получение: сначала самовывоз" },
+  { value: "delivery:desc", label: "Получение: сначала доставка" },
   { value: "items:desc", label: "Позиции: больше" },
   { value: "items:asc", label: "Позиции: меньше" },
 ];
@@ -163,7 +163,7 @@ const AdminOrdersList: React.FC = () => {
       <AdminHead
         title="Заявки"
         count={data ? data.total : undefined}
-        lead="Заявки с&nbsp;сайта. Порядок&nbsp;&mdash; по столбцам таблицы. Сумма&nbsp;&mdash; по&nbsp;расчёту сайта, со&nbsp;скидкой."
+        lead="Заявки с&nbsp;сайта. Сумма&nbsp;&mdash; по&nbsp;расчёту сайта, со&nbsp;скидкой. Качество файла известно только у&nbsp;заявок из&nbsp;конструктора."
       />
 
       <div className={styles.filters}>
@@ -233,7 +233,6 @@ const AdminOrdersList: React.FC = () => {
             onChange={changeFilter(setQuality)}
             options={QUALITY_OPTIONS}
             placeholder="Любое"
-            hint="Только заявки из&nbsp;конструктора"
           />
         </div>
       </div>
