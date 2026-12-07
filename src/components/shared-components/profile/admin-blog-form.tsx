@@ -136,7 +136,8 @@ const AdminBlogForm: React.FC<AdminBlogFormProps> = ({ mode, post }) => {
       setFormError("Укажи адрес статьи");
       return;
     }
-    if (!form.cover.trim()) {
+    // Черновик можно сохранить без обложки, на сайт без неё статья не выходит
+    if ((publish || form.isActive) && !form.cover.trim()) {
       setFormError("Загрузи обложку");
       return;
     }
