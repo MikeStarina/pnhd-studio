@@ -25,6 +25,8 @@ import AnchorLinks from "@/components/site/anchor-links/anchor-links";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Как --color-page: строка браузера в цвет шапки
+  themeColor: "#ffffff",
 };
 
 export async function generateMetadata(): Promise<Metadata> {
