@@ -87,6 +87,7 @@ const AdminBlogForm: React.FC<AdminBlogFormProps> = ({ mode, post }) => {
   );
   const [successMessage, setSuccessMessage] = useState("");
   const [formError, setFormError] = useState("");
+  const [isPublishing, setIsPublishing] = useState(false);
 
   const [createBlog, { isLoading: isCreating, error: createError }] =
     useCreateBlogMutation();
@@ -123,8 +124,7 @@ const AdminBlogForm: React.FC<AdminBlogFormProps> = ({ mode, post }) => {
     }
   };
 
-  const submitHandler = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const save = async (publish: boolean) => {
     setSuccessMessage("");
     setFormError("");
 
@@ -146,7 +146,8 @@ const AdminBlogForm: React.FC<AdminBlogFormProps> = ({ mode, post }) => {
       return;
     }
 
-    const body = formToPayload(form);
+    const body = formToPayload(publish ? { ...form, isActive: true } : form);
+    setIsPublishing(publish);
     try {
       if (mode === "create") {
         const res = await createBlog(body).unwrap();
@@ -157,10 +158,15 @@ const AdminBlogForm: React.FC<AdminBlogFormProps> = ({ mode, post }) => {
       if (!post?._id) return;
       await updateBlog({ id: post._id, body }).unwrap();
       await revalidateBlogData(body.slug, post.slug);
-      setSuccessMessage("Сохранено.");
+      setSuccessMessage(publish ? "Опубликовано." : "Сохранено.");
     } catch {
       /* error from mutation */
     }
+  };
+
+  const submitHandler = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    return save(false);
   };
 
   const deleteHandler = async () => {
@@ -179,6 +185,7 @@ const AdminBlogForm: React.FC<AdminBlogFormProps> = ({ mode, post }) => {
   const mutationError = createError || updateError || uploadError || deleteError;
   const isSaving = isCreating || isUpdating;
   const isBusy = isSaving || isUploading;
+  const canPublish = mode === "edit" && post?.isActive === false;
 
   return (
     <>
@@ -262,9 +269,23 @@ const AdminBlogForm: React.FC<AdminBlogFormProps> = ({ mode, post }) => {
           deleting={isDeleting}
           disabled={isBusy || isDeleting}
         >
-          <AdminButton type="submit" disabled={isBusy || isDeleting}>
-            {isSaving ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
+          {canPublish && (
+            <AdminButton disabled={isBusy || isDeleting} onClick={() => save(true)}>
+              {isSaving && isPublishing ? "Публикуем…" : "Опубликовать"}
+            </AdminButton>
+          )}
+          <AdminButton
+            type="submit"
+            variant={canPublish ? "secondary" : "primary"}
+            disabled={isBusy || isDeleting}
+          >
+            {isSaving && !isPublishing ? "Сохраняем…" : mode === "create" ? "Создать" : "Сохранить"}
           </AdminButton>
+          {mode === "edit" && post?._id && (
+            <AdminButton variant="secondary" href={`/profile/blog/${post._id}/preview`}>
+              Предпросмотр
+            </AdminButton>
+          )}
         </AdminFormActions>
       </AdminForm>
     </>

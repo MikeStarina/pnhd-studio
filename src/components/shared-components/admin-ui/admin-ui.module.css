@@ -415,6 +415,12 @@
   white-space: nowrap;
 }
 
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .badgeOn {
   background: var(--color-lime);
   color: var(--color-ink);
