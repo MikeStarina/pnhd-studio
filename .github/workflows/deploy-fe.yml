@@ -75,10 +75,6 @@ jobs:
         env:
           FE_IMAGE: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
           ORDER_BITRIX_WEBHOOK: ${{ secrets.ORDER_BITRIX_WEBHOOK }}
-          ORDER_BITRIX_CATEGORY_ID: ${{ vars.ORDER_BITRIX_CATEGORY_ID }}
-          ORDER_BITRIX_SOURCE_ID: ${{ vars.ORDER_BITRIX_SOURCE_ID }}
-          ORDER_BITRIX_MARK_FIELD: ${{ vars.ORDER_BITRIX_MARK_FIELD }}
-          ORDER_BITRIX_CLIENTID_FIELD: ${{ vars.ORDER_BITRIX_CLIENTID_FIELD }}
           ORDER_TELEGRAM_BOT_TOKEN: ${{ secrets.ORDER_TELEGRAM_BOT_TOKEN }}
           ORDER_TELEGRAM_CHAT_ID: ${{ vars.ORDER_TELEGRAM_CHAT_ID }}
           ORDER_LEDGER_TOKEN: ${{ secrets.ORDER_LEDGER_TOKEN }}
@@ -101,8 +97,7 @@ jobs:
           # ящик для письма покупателю о принятой заявке (пустые — письмо не отправляется)
           # и токен копии заявки в базе бэкенда (пустой — копия не отправляется).
           {
-            for key in ORDER_BITRIX_WEBHOOK ORDER_BITRIX_CATEGORY_ID ORDER_BITRIX_SOURCE_ID ORDER_BITRIX_MARK_FIELD \
-              ORDER_BITRIX_CLIENTID_FIELD ORDER_TELEGRAM_BOT_TOKEN ORDER_TELEGRAM_CHAT_ID ORDER_LEDGER_TOKEN \
+            for key in ORDER_BITRIX_WEBHOOK ORDER_TELEGRAM_BOT_TOKEN ORDER_TELEGRAM_CHAT_ID ORDER_LEDGER_TOKEN \
               AVITO_CLIENT_ID AVITO_CLIENT_SECRET MAIL_LOGIN MAIL_PASS ORDERS_INGEST_TOKEN; do
               echo "${key}=${!key}"
             done
