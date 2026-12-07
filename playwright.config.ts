@@ -7,7 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
  * Каталог — живой API (NEXT_PUBLIC_PNHD_API_URL): без сети тесты не пройдут.
  */
 // E2E_PORT разводит параллельные прогоны: у каждого свой сервер, своя сборка и своё хранилище заявок.
-const PORT = Number(process.env.E2E_PORT ?? 3111);
+export const PORT = Number(process.env.E2E_PORT ?? 3111);
 const SUFFIX = process.env.E2E_PORT ? `-${PORT}` : '';
 /** Папка сборки сервера тестов; прогон на своём порту удаляет её вместе с заявками и письмами (e2e/global-teardown.ts). */
 export const DIST_DIR = `.next-e2e${SUFFIX}`;
@@ -18,6 +18,8 @@ export const MAIL_DIR = `data/e2e-mail${SUFFIX}`;
 const PROMOCODE_STUB_PORT = PORT + 1000;
 /** Заглушка площадок отзывов (e2e/reviews-stub.mjs): API Авито и виджет Яндекс Карт с известными цифрами. */
 const REVIEWS_STUB_PORT = PORT + 1001;
+/** Заглушка приёма заявок бэкенда (e2e/ingest-stub.mjs): копия заявки уходит в неё, а не на боевой API. */
+export const INGEST_STUB_PORT = PORT + 1002;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -40,6 +42,7 @@ export default defineConfig({
   webServer: [
     { command: `node e2e/promocode-stub.mjs ${PROMOCODE_STUB_PORT}`, port: PROMOCODE_STUB_PORT, reuseExistingServer: false },
     { command: `node e2e/reviews-stub.mjs ${REVIEWS_STUB_PORT}`, port: REVIEWS_STUB_PORT, reuseExistingServer: false },
+    { command: `node e2e/ingest-stub.mjs ${INGEST_STUB_PORT}`, port: INGEST_STUB_PORT, reuseExistingServer: false },
     {
       command: `npx next dev -p ${PORT}`,
       url: `http://localhost:${PORT}/constructor`,
@@ -57,6 +60,9 @@ export default defineConfig({
         ORDER_TELEGRAM_CHAT_ID: '',
         NEXT_PUBLIC_YM_COUNTER_ID: '',
         ORDER_LEDGER_TOKEN: 'e2e-ledger-password',
+        ORDERS_INGEST_TOKEN: 'e2e-ingest',
+        ORDERS_INGEST_URL: `http://localhost:${INGEST_STUB_PORT}/api/orders/site`,
+        ORDERS_INGEST_RETRY_MS: '300',
         ORDER_PROMOCODE_API_URL: `http://localhost:${PROMOCODE_STUB_PORT}`,
         AVITO_API_URL: `http://localhost:${REVIEWS_STUB_PORT}`,
         AVITO_CLIENT_ID: 'e2e-client',

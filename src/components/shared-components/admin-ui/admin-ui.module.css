@@ -430,6 +430,11 @@
   color: var(--color-error);
 }
 
+.badgeWarn {
+  background: var(--color-warn-tint);
+  color: var(--color-ink);
+}
+
 /* ── Состояния: загрузка, пусто, ошибка; сообщения после действия ── */
 
 .state {

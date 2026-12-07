@@ -21,6 +21,7 @@ import {
   AdminTextButton,
 } from "@/components/shared-components/admin-ui/admin-ui";
 import { TextField } from "@/components/shared-components/admin-ui/fields";
+import AdminOrdersSummary from "@/components/shared-components/profile/admin-orders-summary";
 
 const AccountView: React.FC = () => {
   const router = useRouter();
@@ -90,6 +91,8 @@ const AccountView: React.FC = () => {
           </AdminButton>
         }
       />
+
+      {user.role === "admin" && <AdminOrdersSummary />}
 
       <AdminFacts
         items={[

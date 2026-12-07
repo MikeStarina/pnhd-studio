@@ -2,9 +2,11 @@
 import { getClientId, readEntry } from '@/components/site/analytics';
 import { getUtm } from '../analytics/utm';
 import { fetchCatalog } from '../api/catalog';
+import { printAreaFor } from '../config/print-areas';
 import { calcPrice, priceVariants } from '../model/pricing';
+import { imageDpi } from '../model/quality';
 import { visibleLayers } from '../model/visibility';
-import type { OrderContacts, Side } from '../model/types';
+import type { Garment, OrderContacts, Side } from '../model/types';
 import { buildOrderPdf, type OrderPdfData } from '../pdf/orderPdf';
 import { getAsset } from './assets';
 import type { CartDesign } from './types';
@@ -88,8 +90,14 @@ export async function buildDesignOrder(
     garment: { id: garment.id, name: garment.name },
     method: design.method,
     lines: price.lines.map((l) => ({ productId: l.productId, color: l.color, sizes: Object.fromEntries(l.sizes) })),
-    printSizes: (price.lines[0]?.sides ?? []).map(({ side, wCm, hCm }) => ({ side, wCm, hCm })),
+    printSizes: (price.lines[0]?.sides ?? []).map(({ side, wCm, hCm }) => ({ side, wCm, hCm, ...sourceDpi(design, garment, side) })),
   });
+  // Самое слабое разрешение растровых картинок клиента на стороне: файл печати его не показывает — он всегда в полном dpi.
+  const sourceDpi = (design: CartDesign, garment: Garment, side: Side) => {
+    const values = visibleLayers(design.layers).flatMap((l) =>
+      l.kind === 'image' && l.side === side && !l.isVector && !l.placeholder ? [imageDpi(l, printAreaFor(garment, side).widthCm)] : []);
+    return values.length ? { sourceDpi: Math.min(...values) } : {};
+  };
   form.append('order', JSON.stringify({
     number,
     ...itemOf(parts[0]),

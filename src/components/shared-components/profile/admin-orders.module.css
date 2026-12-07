@@ -1,0 +1,344 @@
+/* Заявки в админке: фильтры списка, страницы, позиции заявки, файлы принтов, сводка. Базовые элементы — admin-ui. */
+
+/* ── Список ───────────────────────────────────────────── */
+
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 24px;
+}
+
+/* Даты и «Скрыть тестовые»: на широком экране стоят в сетке фильтров, на телефоне сложены под кнопку «Фильтры» */
+.filtersMore {
+  display: contents;
+}
+
+.filtersToggle {
+  display: none;
+}
+
+/* Галочка встаёт на одну линию с текстом полей, у которых снизу отступ и линия */
+.filtersCheck {
+  padding-bottom: 4px;
+}
+
+.list {
+  transition: opacity var(--duration) var(--ease);
+}
+
+.listBusy {
+  opacity: 0.6;
+}
+
+.numberCell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.client {
+  display: block;
+}
+
+.positions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sub {
+  display: block;
+  white-space: nowrap;
+  font-weight: var(--weight-regular);
+  color: var(--color-ink-64);
+}
+
+.struck {
+  margin-left: 8px;
+  font-size: var(--text-xs);
+  text-decoration: line-through;
+  color: var(--color-ink-64);
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pagerStatus {
+  font-size: var(--text-s);
+  color: var(--color-ink-64);
+}
+
+.pagerButtons {
+  display: flex;
+  gap: 8px;
+}
+
+/* ── Карточка заявки ──────────────────────────────────── */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-line);
+  text-underline-offset: 4px;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px;
+  border-radius: var(--radius-card-s);
+  background: var(--color-surface);
+}
+
+.itemHead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.itemThumb {
+  flex: none;
+  display: block;
+  width: var(--admin-order-thumb);
+  height: var(--admin-order-thumb);
+  border-radius: var(--radius-control);
+  background: var(--color-stage);
+  object-fit: cover;
+}
+
+.itemText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.itemName {
+  margin: 0;
+  font-size: var(--text-m);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.itemMeta {
+  margin: 0;
+  font-size: var(--text-s);
+  color: var(--color-ink-64);
+}
+
+.itemPrice {
+  flex: none;
+  font-size: var(--text-m);
+  font-weight: var(--weight-bold);
+  text-align: right;
+}
+
+.prints {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--color-line);
+  list-style: none;
+}
+
+.print {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.printPreview {
+  flex: none;
+  display: block;
+  width: var(--admin-print-preview);
+  height: var(--admin-print-preview);
+  border-radius: var(--radius-control);
+  background: var(--color-page);
+  object-fit: contain;
+}
+
+.printInfo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.printTitle {
+  margin: 0;
+  font-size: var(--text-s);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.printMeta {
+  margin: 0;
+  font-size: var(--text-s);
+  color: var(--color-ink-64);
+}
+
+.quality {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Сводка на главной админки ────────────────────────── */
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-width: var(--admin-form-width);
+}
+
+.period {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 24px;
+  border-radius: var(--radius-card-s);
+  background: var(--color-surface);
+}
+
+.periodTitle {
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-ink-64);
+}
+
+.periodNumbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.periodCount {
+  font-family: var(--font-display);
+  font-size: var(--admin-section-title);
+  font-weight: var(--weight-black);
+  line-height: var(--display-leading);
+  text-transform: uppercase;
+}
+
+.periodSum {
+  font-size: var(--text-m);
+  font-weight: var(--weight-bold);
+}
+
+.periodPromo {
+  margin: 0;
+  font-size: var(--text-s);
+  line-height: 1.4;
+  color: var(--color-ink-64);
+}
+
+@media (max-width: 1023px) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filters > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 767px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 16px 12px;
+  }
+
+  .filters > :first-child {
+    grid-column: auto;
+  }
+
+  .filtersToggle {
+    display: block;
+    padding-bottom: 6px;
+  }
+
+  .filtersMore {
+    display: none;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+
+  .filtersMore[data-open] {
+    display: grid;
+  }
+
+  .filtersCheck {
+    grid-column: 1 / -1;
+    padding-bottom: 0;
+  }
+
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .item {
+    padding: 16px;
+  }
+
+  .itemHead {
+    flex-wrap: wrap;
+  }
+
+  .itemPrice {
+    width: 100%;
+    text-align: left;
+  }
+
+  .print {
+    align-items: flex-start;
+  }
+
+  .pager {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pagerButtons > * {
+    flex: 1 1 0;
+  }
+}
