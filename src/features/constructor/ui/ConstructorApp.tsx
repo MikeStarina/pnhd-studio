@@ -1,6 +1,5 @@
 'use client';
-import dynamic from 'next/dynamic';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fetchCatalog, findBySlug, photosOf } from '../api/catalog';
 import { track } from '../analytics/events';
 import { getUtm } from '../analytics/utm';
@@ -42,12 +41,23 @@ import { StepGuide, type GuideStep } from './StepGuide';
 import { TemplatePicker } from './TemplatePicker';
 import s from './constructor.module.css';
 
-// Konva работает только в браузере.
-const DesignStage = dynamic(() => import('../canvas/DesignStage').then((m) => m.DesignStage), {
-  ssr: false,
-  loading: () => <div className={s.stub}>Загружаем редактор…</div>,
-});
-
+type StageComponent = typeof import('../canvas/DesignStage').DesignStage;
+let stageLoading: Promise<StageComponent> | null = null;
+/** Уже загруженный холст: при повторном входе в конструктор он рисуется сразу, без заглушки. */
+let stageLoaded: StageComponent | null = null;
+/** Неудачные попытки загрузки, которые видел конструктор: одна попытка — один счёт, сколько бы раз её ни ждали. */
+const stageFailures = new Set<Promise<StageComponent>>();
+/**
+ * Холст (Konva) — отдельный файл: работает только в браузере. Неудачную попытку не запоминаем — следующий вызов грузит заново.
+ * Не next/dynamic: тот прячет холст за Suspense, а React держит его заглушку не меньше 300 мс, даже если файл уже пришёл,
+ * и сбой загрузки роняет всю страницу.
+ */
+const loadStage = () => (stageLoading ??= import('../canvas/DesignStage').then((m) => (stageLoaded = m.DesignStage), (e) => {
+  stageLoading = null;
+  throw e;
+}));
+// Загрузка начинается вместе с кодом страницы, не дожидаясь первого рендера.
+if (typeof window !== 'undefined') loadStage().catch(() => {});
 
 /** Стрелка отмены; для повтора — зеркально. Символы ↶ ↷ в системных шрифтах выглядят по-разному. */
 const HistoryIcon = ({ redo }: { redo?: boolean }) => (
@@ -69,6 +79,15 @@ const SumRow = ({ title, meta, onClick }: { title: string; meta: string; onClick
 
 /** Шаги на телефоне: изделие → принт → размеры; четвёртый шаг — корзина — открывает кнопка в итоге. */
 type Tab = 'garment' | 'design' | 'order';
+/** Подсказка, когда «В корзину» нажали, а холст не загрузился: кнопка — на месте холста. */
+const STAGE_FAILED_HINT = 'Редактор не\u00a0загрузился. Нажми кнопку на\u00a0его месте, чтобы загрузить заново.';
+/** Сколько отложенное «В корзину» ждёт холст (мс): запрос может зависнуть без ошибки, браузер сдаётся только через минуты. */
+const SAVE_FAILED_HINT = 'Не\u00a0получилось сохранить принт. Попробуй ещё раз.';
+const QUEUE_WAIT_MS = 20_000;
+/** Сколько отложенное «В корзину» ждёт мокап и картинки только что появившегося холста (мс): они ещё не начали грузиться. */
+const FIRST_FRAME_MS = 30_000;
+/** После стольких неудач подряд дело не в сети: файла холста может уже не быть (вышла новая версия сайта) — нужна свежая страница. */
+const RELOAD_AFTER_FAILS = 2;
 /** Сколько ждать после ухода фокуса из поля, пока экранная клавиатура закроется (мс). */
 const KEYBOARD_CLOSE_MS = 400;
 
@@ -91,6 +110,23 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
   const garment = useConstructor(selectGarment);
   const variant = useConstructor(selectVariant);
   const stageRef = useRef<DesignStageHandle>(null);
+  const [DesignStage, setDesignStage] = useState<StageComponent | null>(null);
+  const [stageFailed, setStageFailed] = useState(false);
+  const [stageFails, setStageFails] = useState(0);
+  const mountStage = () => {
+    setStageFailed(false);
+    const attempt = loadStage();
+    attempt.then((Stage) => setDesignStage(() => Stage), () => {
+      setStageFailed(true);
+      setStageFails(stageFailures.add(attempt).size);
+    });
+  };
+  // До первой отрисовки: уже загруженный холст встаёт без заглушки.
+  useLayoutEffect(() => {
+    if (stageLoaded) setDesignStage(() => stageLoaded);
+    else mountStage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const fileRef = useRef<HTMLInputElement>(null);
   // Масштаб холста — кнопки в панели под холстом; DesignStage сбрасывает его при смене стороны и модели.
   const [zoom, setZoom] = useState(1);
@@ -557,12 +593,22 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     return true;
   };
   const [adding, setAdding] = useState(false);
+  // «В корзину» нажали раньше, чем появился холст: нажатие ждёт его и выполняется один раз.
+  const [queued, setQueued] = useState(false);
   // Телефон: с «Изделия» идём в «Принт», даже если принт уже есть, — там выбирают метод печати.
   const toPrint = narrow && tab === 'garment' && hasDesign;
-  const addToCart = async () => {
-    if (adding || !ready() || !garment || !price || !stageRef.current) return;
+  const addToCart = async (resumed = false) => {
+    if (adding || (queued && !resumed) || !ready() || !garment || !price) return;
+    if (!stageRef.current) {
+      if (stageFailed) setHint(STAGE_FAILED_HINT);
+      // Возобновлённое нажатие второй раз в очередь не встаёт: её некому будет разобрать.
+      else if (resumed) setHint(SAVE_FAILED_HINT);
+      else setQueued(true);
+      return;
+    }
     setAdding(true);
     try {
+      if (resumed) await stageRef.current.whenReady(FIRST_FRAME_MS);
       const design = await captureDesign(stageRef, garment, price);
       track('cart_add', { product: garment.name, method: st.method, qty: price.qty, order_price: price.total, colors: price.lines.length });
       onAddToCart(design);
@@ -571,11 +617,30 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
       if (initial && draftScope) clearDraft(draftScope);
     } catch (e) {
       console.error('[constructor] add to cart failed', e);
-      setHint('Не\u00a0получилось сохранить принт. Попробуй ещё раз.');
+      setHint(SAVE_FAILED_HINT);
     } finally {
       setAdding(false);
     }
   };
+
+  // Холст появился — выполняем отложенное нажатие; не загрузился — снимаем ожидание и говорим, что делать.
+  useEffect(() => {
+    if (!queued || (!DesignStage && !stageFailed)) return;
+    setQueued(false);
+    if (DesignStage) addToCart(true);
+    else setHint(STAGE_FAILED_HINT);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queued, DesignStage, stageFailed]);
+  // Ушли на другой шаг или открыли окно — отложенное нажатие больше не к месту: за спиной у окна в корзину не кладём.
+  useEffect(() => { setQueued(false); }, [tab, templatesOpen, photosOpen, cropId, chartOpen]);
+  useEffect(() => {
+    if (!queued) return;
+    const t = setTimeout(() => {
+      setQueued(false);
+      setHint('Редактор всё ещё загружается. Попробуй ещё раз чуть позже.');
+    }, QUEUE_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [queued]);
 
   // Телефон: шагов сверху нет — вперёд ведёт кнопка итога внизу, назад — эта строка в начале листа.
   const backRow = narrow && tab !== 'garment' && !selected && !st.selectedGroup && (
@@ -625,14 +690,32 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false); }}
           onDrop={(e) => { e.preventDefault(); setDragOver(false); onFile(e.dataTransfer.files?.[0]); }}
         >
-          <DesignStage
-            apiRef={stageRef}
-            empty={{ onUpload: pickFile, dragging: dragOver }}
-            zoom={zoom}
-            onZoom={setZoom}
-            focus={narrow && !!st.selectedLayerId}
-            onCrop={setCropId}
-          />
+          {DesignStage ? (
+            <DesignStage
+              apiRef={stageRef}
+              empty={{ onUpload: pickFile, dragging: dragOver }}
+              zoom={zoom}
+              onZoom={setZoom}
+              focus={narrow && !!st.selectedLayerId}
+              onCrop={setCropId}
+            />
+          ) : stageFailed ? (
+            <div className={s.stageError} role="alert">
+              {stageFails < RELOAD_AFTER_FAILS ? (
+                <>
+                  <p className={s.err}>Редактор не&nbsp;загрузился. Проверь интернет и&nbsp;попробуй ещё раз.</p>
+                  <button type="button" className={s.btn} onClick={mountStage}>Загрузить заново</button>
+                </>
+              ) : (
+                <>
+                  <p className={s.err}>Редактор не&nbsp;загрузился. Обнови страницу.</p>
+                  <button type="button" className={s.btn} onClick={() => window.location.reload()}>Обновить страницу</button>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className={s.stub}>Загружаем редактор…</div>
+          )}
           {dragOver && <div className={s.dropHint}>Отпусти файл, чтобы добавить</div>}
           {/* Фото выбранной модели из каталога — в углу поля, где обычно пусто */}
           {garment && photosOf(garment).length > 0 && !(narrow && st.selectedLayerId) && (
@@ -749,7 +832,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
         {/* Итог — на мобильном закреплён внизу */}
         <OrderFooter
           price={price} hasDesign={hasDesign} blocked={blocked}
-          onAddToCart={toPrint ? () => setTab('design') : addToCart} adding={adding} addLabel={addLabel}
+          onAddToCart={toPrint ? () => setTab('design') : () => addToCart()} adding={adding || queued} addLabel={addLabel}
           stepLabel={toPrint ? 'К\u00a0принту' : undefined}
         />
       </aside>

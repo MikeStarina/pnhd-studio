@@ -121,6 +121,8 @@
 .warn { color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: var(--r-ctl); padding: 8px 10px; font-size: 13px; margin: 0; }
 .warnLow { color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger); border-radius: var(--r-ctl); padding: 8px 10px; font-size: 13px; margin: 0; }
 .stub { color: var(--muted); }
+/* Холст не загрузился: сообщение и «Повторить» по центру его места */
+.stageError { height: 100%; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; text-align: center; }
 
 .colors { display: flex; gap: 12px; min-width: 0; overflow-x: auto; padding: 6px; margin: -6px; scrollbar-width: none; }
 .colors::-webkit-scrollbar { display: none; }
