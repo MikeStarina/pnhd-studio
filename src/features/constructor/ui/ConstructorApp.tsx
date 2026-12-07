@@ -12,7 +12,7 @@ import { designBounds } from '../model/bounds';
 import { clearDraft, hasContent, loadDraft, restoreImages, saveDraft, type Draft, type DraftState, type SaveResult } from '../model/draft';
 import { ensureFont, onFontLoaded } from '../model/fonts';
 import { calcPrice, MAX_PRINT_CM, priceVariants } from '../model/pricing';
-import { validateFile, ACCEPT_ATTR, convertHeic, isHeic, MIN_DPI } from '../model/quality';
+import { validateFile, ACCEPT_ATTR, convertHeic, isHeic, MIN_DPI, qualityMessage, qualityOf, weakestImage } from '../model/quality';
 import { overflowingLayers, oversizedSides } from '../model/overflow';
 import { sideHasLayers, visibleLayers } from '../model/visibility';
 import { canRedo, canUndo, selectGarment, selectVariant, useConstructor, variantQty } from '../model/store';
@@ -504,6 +504,9 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     const s = { garments: st.garments, garmentId: st.garmentId, layers: st.layers };
     return overflowingLayers(s).length ? 'zone' as const : oversizedSides(s).length ? 'size' as const : false;
   }, [st.garments, st.garmentId, st.layers, st.fontTick]);
+  // Слабое разрешение не блокирует заявку: напоминаем рядом с кнопкой «В корзину».
+  const weak = useMemo(() => (garment ? weakestImage(garment, shown) : null), [garment, shown]);
+  const weakQuality = weak ? qualityOf(weak.dpi) : 'ok';
   const guideActive: GuideStep = hasDesign ? 3 : picked ? 2 : 1;
   const leftRef = useRef<HTMLElement>(null);
   const designRef = useRef<HTMLElement>(null);
@@ -732,6 +735,13 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
             <SumRow title="Размеры" meta={price?.qty ? `${price.qty}\u00a0шт` : 'не\u00a0выбраны'} onClick={() => finishTo('order')} />
           </div>
           <div className={s.full}>
+            {weak && garment && weakQuality !== 'ok' && (
+              <p className={weakQuality === 'low' ? s.warnLow : s.warn} role="status" data-testid="quality-warn">
+                {/* Картинка может лежать не на той стороне, что открыта: называем сторону, если их несколько. */}
+                {sidesFor(garment).length > 1 && <b>{SIDE_LABEL[weak.side]}. </b>}
+                {qualityMessage(weakQuality, weak.dpi)}
+              </p>
+            )}
             <OrderPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} withMethod={!narrow} />
           </div>
         </section>
