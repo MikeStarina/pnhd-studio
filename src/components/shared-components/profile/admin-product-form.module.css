@@ -82,3 +82,20 @@
     height: 64px;
   }
 }
+
+.colorHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+}
+
+.nameActions {
+  display: flex;
+}
