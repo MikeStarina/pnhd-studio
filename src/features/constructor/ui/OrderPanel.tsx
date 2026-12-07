@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { sizeChartFor } from '@/components/catalog/size-charts';
 import { track } from '../analytics/events';
 import { METHOD_INFO } from '../config/pricing';
 import { PROMO_TEXT } from '../config/promo';
 import { STOCK_HINTS } from '../config/stock';
-import { SIZE_CHART } from '../config/size-chart';
 import type { calcPrice } from '../model/pricing';
 import { selectGarment, selectSizes, useConstructor, variantQty } from '../model/store';
 import { isSleeve, sideMethod, SIDE_LABEL, type GarmentVariant, type PrintMethod } from '../model/types';
@@ -13,6 +14,8 @@ import s from './constructor.module.css';
 import o from './order.module.css';
 
 type Price = ReturnType<typeof calcPrice>;
+/** Взрослая буквенная шкала: у шоппера, кепки (ONE SIZE) и детских моделей таблицы размеров нет. */
+const LETTER_SIZE = /^X*[SML]$/;
 const rub = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
 const sizeList = (sizes: Array<[string, number]>) => sizes.map(([k, n]) => `${k}×${n}`).join(', ');
 /** 1 цвет, 2 цвета, 5 цветов. */
@@ -100,10 +103,18 @@ export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
 
       <div className={o.subRow}>
         <h3 className={s.h} style={{ margin: 0 }}><span className={s.hNum} aria-hidden>3</span>Размеры</h3>
-        {SIZE_CHART.some((r) => variant?.sizes.includes(r.size)) && (
-          <button type="button" className={o.chartLink} onClick={onSizeChart}>
-            <Icon name="ruler" size={16} />Подобрать размер
-          </button>
+        {garment && variant?.sizes.some((size) => LETTER_SIZE.test(size)) && (
+          sizeChartFor(garment) ? (
+            <button type="button" className={o.chartLink} aria-haspopup="dialog" onClick={onSizeChart}>
+              <Icon name="ruler" size={16} />Подобрать размер
+            </button>
+          ) : (
+            // Своей таблицы у модели нет — как в карточке товара, ведём на общую страницу размеров
+            <Link href="/size_chart" className={o.chartLink} target="_blank">
+              <Icon name="ruler" size={16} />Подобрать размер
+              <span className="visually-hidden"> (откроется в&nbsp;новой вкладке)</span>
+            </Link>
+          )
         )}
       </div>
       {variant && garment && garment.variants.length > 1 && (
