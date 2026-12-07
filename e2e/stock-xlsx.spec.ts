@@ -25,12 +25,12 @@ const cors = (origin: string) => ({
 const json = (route: Route, origin: string, body: unknown) =>
   route.fulfill({ status: 200, contentType: 'application/json', headers: cors(origin), body: JSON.stringify(body) });
 
-const mockAdmin = async (page: Page, origin: string) => {
+const mockAdmin = async (page: Page, origin: string, products: unknown[] = PRODUCTS) => {
   await page.route('**/api/auth/me', (route) =>
     json(route, origin, { user: { _id: 'e2e', email: 'e2e@example.com', name: 'E2E', role: 'admin' } }),
   );
   await page.route(/\/api\/products$/, (route) =>
-    route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors(origin) }) : json(route, origin, { data: PRODUCTS }),
+    route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors(origin) }) : json(route, origin, { data: products }),
   );
 };
 
@@ -156,4 +156,89 @@ test('остатки: Excel-шахматка с детским листом, п�
   await page.getByRole('button', { name: 'Применить' }).click();
   await expect(page.getByText(/Готово: обновлено 3/)).toBeVisible();
   expect(sent.map((body) => body.dryRun)).toEqual([true, true, false]);
+});
+
+const downloadStock = async (page: Page) => {
+  await page.goto('/profile/products');
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Скачать остатки' }).click();
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.readFile((await (await downloading).path())!);
+  return book;
+};
+
+test('остатки: размеры-синонимы у одного товара, формула, длинный текст и повтор', async ({ page, baseURL }, testInfo) => {
+  const origin = baseURL!;
+  await mockAdmin(page, origin, [
+    { _id: 'd1', slug: 'dup-test', type: 'tshirt', name: 'Футболка DUP', color: 'белый', sizes: [{ name: 'XXL', qty: 4 }, { name: '2XL', qty: 9 }, { name: 'M', qty: 1 }] },
+    { _id: 'd2', slug: 'noname-test', type: 'hoodie', color: 'черный', sizes: [{ name: 'M', qty: 2 }] },
+  ]);
+
+  const book = await downloadStock(page);
+  const sheet = book.getWorksheet('Остатки')!;
+  expect(sheetTable(sheet)).toEqual([
+    { slug: 'slug', cells: ['Товар', 'Цвет', 'Код 1С', 'M', 'XXL', '2XL', 'Всего'] },
+    { slug: null, cells: ['Футболки'] },
+    { slug: 'dup-test', cells: ['Футболка DUP', 'белый', null, 1, 4, 9, 14] },
+    { slug: null, cells: ['Худи'] },
+    { slug: 'noname-test', cells: [null, 'черный', null, 2, null, null, 2] },
+  ]);
+
+  findCell(sheet, 'dup-test', 'XXL').value = 5;
+  findCell(sheet, 'dup-test', '2XL').value = 8;
+  findCell(sheet, 'dup-test', 'M').value = 'уточнить у склада после инвентаризации 123';
+  findCell(sheet, 'noname-test', 'M').value = { formula: '1+1' } as ExcelJS.CellFormulaValue;
+  const edited = testInfo.outputPath('edited.xlsx');
+  await writeFile(edited, Buffer.from(await book.xlsx.writeBuffer()));
+
+  let sent: { row: number; slug: string; size: string; qty: string }[] = [];
+  await page.route('**/api/products/stock-import', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors(origin) });
+    sent = route.request().postDataJSON().rows;
+    const first = sent.find((r) => r.size === 'XXL')!;
+    const second = sent.find((r) => r.size === '2XL')!;
+    return json(route, origin, {
+      data: { applied: false, changes: [], unchanged: 0, errors: [{ row: second.row, slug: 'dup-test', size: '2XL', message: `Повтор строки ${first.row}` }] },
+    });
+  });
+  await page.goto('/profile/products/stock');
+  await page.locator('input[type="file"]').setInputFiles(edited);
+
+  await expect(page.getByRole('cell', { name: 'Повтор: Остатки, строка 5, XXL' })).toBeVisible();
+  expect(sent.map(({ slug, size, qty }) => [slug, size, qty]).sort((a, b) => a.join().localeCompare(b.join()))).toEqual([
+    ['dup-test', '2XL', '8'],
+    ['dup-test', 'M', 'уточнитьускладапослеинвентариз'],
+    ['dup-test', 'XXL', '5'],
+    ['noname-test', 'M', 'формула'],
+  ]);
+});
+
+test('остатки: товар без размеров не ломает файл; сбой сети при выборе файла виден, второй файл выбрать нельзя', async ({ page, baseURL }, testInfo) => {
+  const origin = baseURL!;
+  await mockAdmin(page, origin, [
+    { _id: 'n1', slug: 'nosize-test', type: 'tshirt', name: 'Без размеров', color: 'белый', sizes: [] },
+    { _id: 'n2', slug: 'kids-only', type: 'tshirt', name: 'Футболка KIDS', color: 'черный', sizes: [{ name: '3-4 года 92-98 см', qty: 2 }] },
+  ]);
+
+  const book = await downloadStock(page);
+  expect(book.worksheets.map((sheet) => sheet.name)).toEqual(['Остатки', 'Детские', 'Как пользоваться']);
+  expect(sheetTable(book.getWorksheet('Остатки')!)).toEqual([
+    { slug: 'slug', cells: ['Товар', 'Цвет', 'Код 1С', 'Всего'] },
+    { slug: null, cells: ['Футболки'] },
+    { slug: 'nosize-test', cells: ['Без размеров', 'белый', null, 0] },
+  ]);
+  expect(book.getWorksheet('Остатки')!.getCell('E5').value).toBe(0);
+  const file = testInfo.outputPath('stock.xlsx');
+  await writeFile(file, Buffer.from(await book.xlsx.writeBuffer()));
+
+  await page.goto('/profile/products/stock');
+  await page.unroute(/\/api\/products$/);
+  await page.route(/\/api\/products$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.abort();
+  });
+  await page.locator('input[type="file"]').setInputFiles(file);
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  await expect(page.getByText(/Нет связи с.сервером/)).toBeVisible();
+  await expect(page.locator('input[type="file"]')).toHaveCount(1);
 });

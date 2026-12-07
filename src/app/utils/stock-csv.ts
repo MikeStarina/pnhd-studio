@@ -85,7 +85,7 @@ export const parseStockCsv = (buffer: ArrayBuffer): StockCsvResult => {
   if (missing.length > 0) {
     return {
       ok: false,
-      message: `В\u00a0файле нет столбцов: ${missing.join(", ")}. Скачай остатки заново и\u00a0поправь только столбец «Остаток».`,
+      message: `В\u00a0файле нет столбцов: ${missing.join(", ")}. Скачай остатки заново кнопкой «Скачать остатки» и\u00a0меняй в\u00a0файле только цифры.`,
     };
   }
 

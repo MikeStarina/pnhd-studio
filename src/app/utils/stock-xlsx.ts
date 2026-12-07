@@ -42,6 +42,24 @@ export const sizeKey = (name: string) => {
   return SIZE_ALIASES[upper] ?? upper;
 };
 
+const rawKey = (name: string) => name.trim().replace(/\s+/g, " ").toUpperCase();
+
+/**
+ * Размеры товара по столбцам. Если у товара есть и «XXL», и «2XL», второй получает свой столбец
+ * с исходным именем: иначе клетка показывала бы один размер, а загрузка писала бы в другой.
+ */
+const sizeColumns = (sizes: IProduct["sizes"] | undefined) => {
+  const columns = new Map<string, IProduct["sizes"][number]>();
+  (sizes ?? []).forEach((s) => {
+    const key = sizeKey(s.name);
+    columns.set(columns.has(key) ? rawKey(s.name) : key, s);
+  });
+  return columns;
+};
+
+/** Ключ столбца по его заголовку: «2XL» в шапке бывает только у отдельного столбца размера-синонима. */
+const headerKey = (label: string) => (rawKey(label) in SIZE_ALIASES ? rawKey(label) : sizeKey(label));
+
 const isKidsSize = (name: string) => /\d\s*(лет|года?|мес)/i.test(name);
 
 const compareSizes = (a: string, b: string) => {
@@ -81,9 +99,8 @@ const box = { top: thin, left: thin, bottom: thin, right: thin };
 const fillStockSheet = (sheet: Worksheet, products: IProduct[], title: string) => {
   const labels = new Map<string, string>();
   products
-    .flatMap((p) => p.sizes ?? [])
-    .forEach((s) => {
-      const key = sizeKey(s.name);
+    .flatMap((p) => [...sizeColumns(p.sizes)])
+    .forEach(([key, s]) => {
       if (!labels.has(key)) labels.set(key, SIZE_ORDER.includes(key) ? key : s.name.trim());
     });
   const sizes = [...labels].sort(([, a], [, b]) => compareSizes(a, b));
@@ -138,10 +155,10 @@ const fillStockSheet = (sheet: Worksheet, products: IProduct[], title: string) =
 
       byBlock
         .get(block)!
-        .sort((a, b) => a.name.localeCompare(b.name, "ru"))
+        .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "ru"))
         .forEach((p) => {
-          const own = new Map((p.sizes ?? []).map((s) => [sizeKey(s.name), s.qty]));
-          const row = sheet.addRow([p.slug, p.name, p.color || null, p.oneCCode || null]);
+          const own = sizeColumns(p.sizes);
+          const row = sheet.addRow([p.slug, p.name || null, p.color || null, p.oneCCode || null]);
           sizes.forEach(([key], index) => {
             const cell = row.getCell(FIRST_SIZE_COL + index);
             cell.border = box;
@@ -150,7 +167,7 @@ const fillStockSheet = (sheet: Worksheet, products: IProduct[], title: string) =
               cell.fill = fill(COLOR.absent);
               return;
             }
-            const qty = own.get(key);
+            const qty = own.get(key)?.qty;
             cell.value = typeof qty === "number" ? qty : null;
             cell.dataValidation = {
               type: "whole",
@@ -163,10 +180,12 @@ const fillStockSheet = (sheet: Worksheet, products: IProduct[], title: string) =
             };
           });
           const total = row.getCell(totalCol);
-          total.value = {
-            formula: `SUM(${columnLetter(FIRST_SIZE_COL)}${row.number}:${lastSize}${row.number})`,
-            result: (p.sizes ?? []).reduce((sum, s) => sum + (typeof s.qty === "number" ? s.qty : 0), 0),
-          };
+          const sum = (p.sizes ?? []).reduce((acc, s) => acc + (typeof s.qty === "number" ? s.qty : 0), 0);
+          // Без столбцов размеров диапазон суммы вывернулся бы в саму клетку «Всего».
+          total.value =
+            sizes.length > 0
+              ? { formula: `SUM(${columnLetter(FIRST_SIZE_COL)}${row.number}:${lastSize}${row.number})`, result: sum }
+              : sum;
           total.font = { bold: true };
           total.alignment = { horizontal: "center" };
           total.border = box;
@@ -177,6 +196,7 @@ const fillStockSheet = (sheet: Worksheet, products: IProduct[], title: string) =
         });
     });
 
+  if (sizes.length === 0 || sheet.rowCount < 4) return;
   const first = `${columnLetter(FIRST_SIZE_COL)}4`;
   sheet.addConditionalFormatting({
     ref: `${first}:${lastSize}${sheet.rowCount}`,
@@ -222,7 +242,7 @@ export const stockWorkbook = async (products: IProduct[], now: Date): Promise<Ar
   const kids = products.filter((p) => (p.sizes ?? []).some((s) => isKidsSize(s.name)));
   const adults = products.filter((p) => !kids.includes(p));
   const stamp = moscow(now, true);
-  fillStockSheet(book.addWorksheet("Остатки"), adults, `Остатки на ${stamp}`);
+  if (adults.length > 0 || kids.length === 0) fillStockSheet(book.addWorksheet("Остатки"), adults, `Остатки на ${stamp}`);
   if (kids.length > 0) fillStockSheet(book.addWorksheet("Детские"), kids, `Детские остатки на ${stamp}`);
 
   const help = book.addWorksheet("Как пользоваться");
@@ -243,16 +263,28 @@ const cellText = (value: CellValue): string => {
   if (typeof value === "number") return String(value);
   if (typeof value === "string") return value.trim();
   if (value instanceof Date) return value.toISOString();
-  if (typeof value === "object" && "result" in value) return cellText(value.result as CellValue);
+  // Формула без сохранённого результата — не пустая клетка: иначе остаток молча не обновился бы.
+  if (typeof value === "object" && ("formula" in value || "sharedFormula" in value)) {
+    return value.result === undefined || value.result === null ? "формула" : cellText(value.result as CellValue);
+  }
   if (typeof value === "object" && "richText" in value) return value.richText.map((part) => part.text).join("").trim();
   if (typeof value === "object" && "text" in value) return String(value.text).trim();
   return String(value);
 };
 
-export const isXlsx = (buffer: ArrayBuffer) => {
-  const [p, k] = new Uint8Array(buffer.slice(0, 2));
-  return p === 0x50 && k === 0x4b;
+const startsWith = (buffer: ArrayBuffer, signature: number[]) => {
+  const head = new Uint8Array(buffer.slice(0, signature.length));
+  return signature.every((byte, index) => head[index] === byte);
 };
+
+/** .xlsx — zip-архив. */
+export const isXlsx = (buffer: ArrayBuffer) => startsWith(buffer, [0x50, 0x4b]);
+/** Старый двоичный .xls: его не читаем, просим пересохранить. */
+export const isOldExcel = (buffer: ArrayBuffer) => startsWith(buffer, [0xd0, 0xcf, 0x11, 0xe0]);
+
+// Пределы валидатора API: длиннее — запрос отклоняется целиком, без указания клетки.
+const MAX_QTY_LENGTH = 30;
+const MAX_SIZE_LENGTH = 50;
 
 /** where — место остатка в файле для таблицы ошибок; у CSV его нет, там номер строки. */
 export type StockFileResult =
@@ -261,8 +293,8 @@ export type StockFileResult =
 
 /**
  * Читает шахматку: на каждом листе — строки ниже шапки со slug в скрытом столбце.
- * Пустая клетка остаток не меняет. Размер из столбца сопоставляется с размером товара по sizeKey,
- * чтобы столбец «XXL» нашёл размер, записанный у товара как «2Xl».
+ * Пустая клетка остаток не меняет. Размер из столбца сопоставляется с размером товара теми же sizeColumns,
+ * что и при выгрузке: столбец «XXL» находит размер, записанный у товара как «2Xl».
  */
 export const parseStockXlsx = async (buffer: ArrayBuffer, products: IProduct[]): Promise<StockFileResult> => {
   const { default: ExcelJS } = await import("exceljs");
@@ -292,15 +324,15 @@ export const parseStockXlsx = async (buffer: ArrayBuffer, products: IProduct[]):
         return;
       }
       if (!sizes || !slug) return;
-      const own = bySlug.get(slug)?.sizes ?? [];
+      const own = sizeColumns(bySlug.get(slug)?.sizes);
       sizes.forEach(({ col, label }) => {
-        const qty = cellText(row.getCell(col).value).replace(/\s/g, "");
+        const qty = cellText(row.getCell(col).value).replace(/\s/g, "").slice(0, MAX_QTY_LENGTH);
         if (qty === "") return;
         const id = rows.length + 1;
         rows.push({
           row: id,
           slug,
-          size: own.find((s) => sizeKey(s.name) === sizeKey(label))?.name ?? label,
+          size: (own.get(headerKey(label))?.name ?? label).slice(0, MAX_SIZE_LENGTH),
           qty,
         });
         where.set(id, `${sheet.name}, строка ${row.number}, ${label}`);
