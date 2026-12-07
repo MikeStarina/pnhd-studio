@@ -77,7 +77,7 @@ export default function RootLayout({
           <ChromeGate part="header">
             <SiteHeader />
           </ChromeGate>
-          <main id="main" tabIndex={-1}>{children}</main>
+          <main id="main">{children}</main>
           <ChromeGate part="footer">
             {/* Год считается на сервере: в браузере в первые часы 1 января он другой, и гидрация не сошлась бы */}
             <SiteFooter year={new Date().getFullYear()} />

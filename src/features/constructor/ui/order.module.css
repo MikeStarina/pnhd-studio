@@ -50,7 +50,7 @@
   background: #fff; cursor: pointer; transition: background-color var(--t-fast);
 }
 .step button:not(:disabled):hover { background: var(--lime-soft); }
-.step button:disabled { opacity: var(--disabled-opacity); cursor: default; }
+.step button:disabled { opacity: var(--disabled-opacity, .4); cursor: default; }
 .step input {
   width: 100%; min-width: 0; box-sizing: border-box; padding: 0; text-align: center; border: 0; background: transparent;
   font: inherit; font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; -moz-appearance: textfield;

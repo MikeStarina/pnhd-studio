@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { type Page, type Route } from '@playwright/test';
 import ExcelJS from 'exceljs';
 
 /**

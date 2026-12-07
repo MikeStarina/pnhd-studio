@@ -13,6 +13,10 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       { src: "/icon.svg", type: "image/svg+xml", sizes: "any" },
       { src: "/apple-icon.png", type: "image/png", sizes: "180x180" },
+      // Знак занимает 62% поля: помещается в безопасную зону и не обрезается круглой маской Android
+      { src: "/icons/icon-192.png", type: "image/png", sizes: "192x192", purpose: "any" },
+      { src: "/icons/icon-512.png", type: "image/png", sizes: "512x512", purpose: "any" },
+      { src: "/icons/icon-512.png", type: "image/png", sizes: "512x512", purpose: "maskable" },
     ],
   };
 }
