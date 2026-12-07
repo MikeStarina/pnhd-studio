@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { openConstructor } from './helpers';
 
 // Щипок на тачпаде браузер присылает колесом с зажатым Ctrl; Ctrl+колесо мыши — то же событие.

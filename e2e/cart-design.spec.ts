@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { ORDERS_DIR } from '../playwright.config';
-import { acceptedNumber, addToCart, fillCheckout, mainButton, openConstructor, readStored, solidPng, storedCount, uploadImage } from './helpers';
+import { acceptedNumber, addToCart, fillCheckout, isSite, mainButton, openConstructor, readStored, solidPng, storedCount, uploadImage } from './helpers';
 
 /**
  * Изделие из конструктора идёт в корзину (adr/0001): позиция «свой принт» с превью и окончательной ценой,
@@ -144,6 +145,8 @@ test('«Нанести принт» из корзины: перезагрузк�
   const add = addButton(page);
   await expect(add).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('dialog', { name: 'Продолжить дизайн?' })).toHaveCount(0);
+  // Кнопка появляется раньше холста, а без холста превью для корзины снять не с чего — нажатие ничего не делает.
+  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
 
   // Возврат фокуса нужен тем, кто идёт с клавиатуры. Нажимаем кнопку с клавиатуры: Safari на macOS
   // по клику мышью фокус на кнопку не ставит, и возвращать его было бы некуда.
@@ -219,13 +222,13 @@ test('количество изделия с принтом меняется в 
 test('оформление отправляет изделие с принтом в заявку вместе с файлами; повтор шлёт только неотправленное', async ({ page }) => {
   // Заказ каталога (api.pnhd.ru) перехватываем: в настоящий бэкенд тестовые заказы не уходят.
   const catalogOrders: Array<Record<string, unknown>> = [];
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname !== 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/orders' && !isSite(url), async (route) => {
     catalogOrders.push(route.request().postDataJSON());
     await route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"cat-777","paymentUrl":""}' });
   });
   // Первая отправка изделия на наш сервер срывается, вторая проходит.
   let designPosts = 0;
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname === 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/orders' && isSite(url), async (route) => {
     designPosts += 1;
     if (designPosts === 1) return route.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false}' });
     return route.continue();
@@ -290,12 +293,12 @@ test('оформление отправляет изделие с принтом
 
 test('каталог принят, изделие сорвалось, страницу перезагрузили: повторное оформление не создаёт второй заказ каталога', async ({ page }) => {
   const catalogOrders: unknown[] = [];
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname !== 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/orders' && !isSite(url), async (route) => {
     catalogOrders.push(route.request().postDataJSON());
     await route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"cat-778","paymentUrl":""}' });
   });
   let designPosts = 0;
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname === 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/orders' && isSite(url), async (route) => {
     designPosts += 1;
     if (designPosts === 1) return route.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false}' });
     return route.continue();

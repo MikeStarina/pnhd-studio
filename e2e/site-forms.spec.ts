@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { isSite } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
@@ -29,7 +30,7 @@ test('форма расчёта: телефон стирается клавиш�
 test('форма расчёта отправляет заявку на бэкенд и благодарит', async ({ page }) => {
   let sent: unknown = null;
   // В настоящий бэкенд тестовая заявка не уходит.
-  await page.route((url) => url.hostname !== 'localhost' && url.pathname.startsWith('/api/leads'), (route) => {
+  await page.route((url) => !isSite(url) && url.pathname.startsWith('/api/leads'), (route) => {
     sent = route.request().postDataJSON();
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{"message":"Заявка отправлена"}' });
   });

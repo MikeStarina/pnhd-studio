@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { openConstructor } from './helpers';
 
 const models = (page: import('@playwright/test').Page) => page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio');

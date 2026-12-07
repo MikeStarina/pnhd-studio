@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Калькулятор DTF на странице метода: расчёт, ошибки ввода и принт шире плёнки. */
 test.describe('калькулятор DTF', () => {

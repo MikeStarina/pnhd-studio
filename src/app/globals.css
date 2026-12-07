@@ -136,6 +136,16 @@ a.breadcrumb-item:focus-visible{
   }
 }
 
+/* Шапка и подвал сайта на /profile, пока роль не пришла (ChromeGate): у администратора скрыты с первого кадра.
+   display: contents — обёртка не ломает липкую шапку */
+.staff-hidden {
+  display: contents;
+}
+
+html[data-staff] .staff-hidden {
+  display: none;
+}
+
 /* Страницы в новом дизайне сами задают ширину секций */
 main:has(> [data-layout='wide']) {
   display: block;

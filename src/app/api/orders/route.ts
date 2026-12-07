@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { forwardToBackend } from './_lib/backend';
 import { deliverAndMark, ensureRetryLoop, hasChannel, logOrder } from './_lib/deliver';
 import { logEvent } from './_lib/events';
 import { BadOrder, DuplicateOrder, parseOrder, type Order } from './_lib/parse';
@@ -16,6 +17,7 @@ import { markLogged, saveOrder } from './_lib/store';
  *    Битрикс принимает файлы минутами — так долго клиента не держим: телефон обрывает запрос, и покупатель видит
  *    ошибку, хотя заявка принята. Не дошла — уходит при повторных попытках.
  *    Если диск недоступен, заявка отправляется сразу и считается принятой, только если дошла до канала.
+ * 4. Копия заявки без файлов уходит в бэкенд для админки (ORDERS_INGEST_TOKEN, _lib/backend.ts).
  * Без настроенных каналов (локальная разработка) заявка остаётся на диске и в логе сервера.
  * Каждый отказ и каждая принятая заявка пишутся в журнал событий (_lib/events.ts).
  */
@@ -57,17 +59,25 @@ export async function POST(req: Request) {
     console.error('[order]', order.number, 'not stored:', e);
   }
 
+  // Копия в базе бэкенда для админки — только у принятой заявки: в фоне, сбой на приём и доставку не влияет (см. _lib/backend.ts).
+  const { number } = order;
+  const copyToBackend = () =>
+    void forwardToBackend(order).catch((e) => console.error('[order]', number, 'backend copy failed:', e));
+
   if (!hasChannel()) {
     logOrder(order);
     if (stored) await markLogged(order.number).catch(() => undefined);
+    copyToBackend();
     return done('log');
   }
   if (stored) {
     void deliverAndMark(order).catch((e) => console.error('[order]', order.number, 'delivery failed:', e));
+    copyToBackend();
     return done('queued');
   }
   try {
     const res = await deliverAndMark(order);
+    copyToBackend();
     return done(res.channel, res.filesFailed.length);
   } catch (e) {
     console.error('[order]', order.number, 'delivery failed:', e);

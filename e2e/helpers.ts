@@ -3,7 +3,13 @@ import { deflateSync } from 'node:zlib';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
-import { ORDERS_DIR } from '../playwright.config';
+import { ORDERS_DIR, PORT } from '../playwright.config';
+
+/**
+ * Запрос к самому сайту (сервер тестов), а не к бэкенду каталога. Различаем по порту, а не по имени хоста:
+ * на локальном стенде бэкенд тоже на localhost, и перехват «всё, кроме localhost» пропускал бы тестовые заказы в него.
+ */
+export const isSite = (url: URL) => url.hostname === 'localhost' && url.port === String(PORT);
 
 /** PNG одного цвета без сторонних библиотек: RGBA, без фильтров строк. */
 export function solidPng(width: number, height: number, [r, g, b]: [number, number, number]): Buffer {
@@ -144,7 +150,7 @@ export async function acceptedNumber(page: Page): Promise<() => Promise<string>>
   let number = '';
   page.on('response', async (response) => {
     const url = new URL(response.url());
-    if (url.hostname !== 'localhost' || response.request().method() !== 'POST' || !response.ok()) return;
+    if (!isSite(url) || response.request().method() !== 'POST' || !response.ok()) return;
     if (url.pathname === '/api/orders/number') issued = response.json().then((body) => String(body.number ?? ''));
     if (url.pathname === '/api/orders') number = await issued;
   });
@@ -170,7 +176,8 @@ export interface StoredMeta {
   order: {
     qty: number;
     method: string;
-    sides: string[];
+    /** Печать по сторонам: формат прайса и габарит принта в сантиметрах. */
+    prints: Array<{ side: string; format: string; wCm: number; hCm: number }>;
     lines: Array<{ qty: number; perItem: number }>;
     promo?: boolean;
     promocode?: { name: string; percent: number; fullTotal: number };

@@ -25,6 +25,10 @@ import {
   TPromocodeInput,
   IStockRow,
   IStockImportResult,
+  IAdminOrdersPage,
+  IAdminOrder,
+  IOrdersSummary,
+  TAdminOrdersQuery,
 } from "@/app/utils/types";
 
 const rawBaseQuery = fetchBaseQuery({
@@ -83,7 +87,7 @@ export type TOtpPurpose = "register" | "reset" | "change";
 export const api = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithAuth,
-  tagTypes: ["Auth", "Products", "Banners", "Blog", "Categories", "Tags", "Promocodes"],
+  tagTypes: ["Auth", "Products", "Banners", "Blog", "Categories", "Tags", "Promocodes", "Orders"],
   endpoints: (builder) => ({
     register: builder.mutation<
       { message: string; email: string },
@@ -702,6 +706,47 @@ export const api = createApi({
         { type: "Promocodes", id: "LIST" },
       ],
     }),
+    getAdminOrders: builder.query<IAdminOrdersPage, TAdminOrdersQuery>({
+      query: ({ search, from, to, hideTest, page, limit }) => {
+        const params = new URLSearchParams();
+        if (search) params.set("search", search);
+        if (from) params.set("from", from);
+        if (to) params.set("to", to);
+        if (hideTest) params.set("hideTest", "1");
+        if (page) params.set("page", String(page));
+        if (limit) params.set("limit", String(limit));
+        return { url: `/api/orders/admin?${params}`, method: "GET" };
+      },
+      providesTags: [{ type: "Orders", id: "LIST" }],
+    }),
+    getAdminOrder: builder.query<{ data: IAdminOrder }, string>({
+      query: (id) => ({ url: `/api/orders/admin/${id}`, method: "GET" }),
+      providesTags: (_result, _error, id) => [{ type: "Orders", id }],
+    }),
+    forgetOrderCustomer: builder.mutation<{ data: IAdminOrder }, string>({
+      query: (id) => ({ url: `/api/orders/admin/${id}/forget`, method: "POST" }),
+      invalidatesTags: (_result, _error, id) => [
+        { type: "Orders", id },
+        { type: "Orders", id: "LIST" },
+      ],
+    }),
+    getOrdersSummary: builder.query<IOrdersSummary, void>({
+      query: () => ({ url: "/api/orders/admin/summary", method: "GET" }),
+      providesTags: [{ type: "Orders", id: "SUMMARY" }],
+    }),
+    setOrderTestFlag: builder.mutation<{ data: IAdminOrder }, { id: string; isTest: boolean }>({
+      query: ({ id, isTest }) => ({
+        url: `/api/orders/admin/${id}`,
+        method: "PATCH",
+        body: JSON.stringify({ isTest }),
+        headers: { "Content-Type": "application/json" },
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: "Orders", id },
+        { type: "Orders", id: "LIST" },
+        { type: "Orders", id: "SUMMARY" },
+      ],
+    }),
   }),
 });
 
@@ -757,4 +802,9 @@ export const {
   useCreatePromocodeMutation,
   useUpdatePromocodeMutation,
   useDeletePromocodeMutation,
+  useGetAdminOrdersQuery,
+  useGetAdminOrderQuery,
+  useGetOrdersSummaryQuery,
+  useSetOrderTestFlagMutation,
+  useForgetOrderCustomerMutation,
 } = api;

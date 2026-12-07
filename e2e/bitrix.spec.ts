@@ -1,5 +1,6 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { acceptedNumber, addToCart, fillCheckout, mainButton, openConstructor, orderAndSubmit, solidPng, twoDesignsInCart, uploadImage } from './helpers';
 
 /** Клиент получает номер сразу, а в Битрикс заявка уходит в фоне: журнал заглушки читаем после доставки. */

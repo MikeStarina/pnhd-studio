@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
 
 test('на странице «Спасибо» — список заказанного: изделие, размеры, превью и итог', async ({ page }) => {

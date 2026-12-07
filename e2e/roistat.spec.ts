@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Бот берёт номер визита из параметра start и пишет его в сделку: по нему Roistat ставит источник.
 test.beforeEach(async ({ page, context, baseURL }) => {

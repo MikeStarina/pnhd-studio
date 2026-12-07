@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Отзывы на главной: Яндекс Карты и Авито из заглушки e2e/reviews-stub.mjs (Яндекс 5,0 и 396 отзывов, Авито 4,9 и 24). */
 test.beforeEach(async ({ page }) => {

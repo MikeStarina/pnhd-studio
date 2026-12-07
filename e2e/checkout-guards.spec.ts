@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
-import { addToCart, fillCheckout, openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { addToCart, fillCheckout, isSite, openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
@@ -9,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 /** Заказы каталога (api.pnhd.ru) перехватываем: в настоящий бэкенд тестовые не уходят. */
 async function catchCatalogOrders(page: Page) {
   const orders: unknown[] = [];
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname !== 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/orders' && !isSite(url), async (route) => {
     orders.push(route.request().postDataJSON());
     await route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"cat-900","paymentUrl":""}' });
   });
@@ -69,12 +70,12 @@ test('«Спасибо» показывает номер заявки на из�
 test('размер пропал из каталога: заявка с меньшим количеством не уходит, покупателю сказано почему', async ({ page }) => {
   await designInCart(page);
   let designPosts = 0;
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname === 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/orders' && isSite(url), async (route) => {
     designPosts += 1;
     await route.continue();
   });
   // В каталоге больше нет размера L.
-  await page.route((url) => url.pathname === '/api/products' && url.hostname !== 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/products' && !isSite(url), async (route) => {
     const response = await route.fetch();
     const json = (await response.json()) as { data: Array<{ sizes: Array<{ name: string }> }> };
     for (const product of json.data) product.sizes = product.sizes.filter((size) => size.name !== 'L');
@@ -114,7 +115,7 @@ test('цена и остаток товара изменились в катал
   await expect(page.getByRole('link', { name: /Корзина,\sтоваров:\s1/ })).toBeVisible();
 
   // Пока товар лежал в корзине, он подорожал до 1 700 ₽, а размера M осталась одна штука.
-  await page.route((url) => url.pathname === '/api/products' && url.hostname !== 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/products' && !isSite(url), async (route) => {
     const response = await route.fetch();
     const json = (await response.json()) as { data: Array<{ slug: string; price: number; sizes: Array<{ name: string; qty: number }> }> };
     const product = json.data.find((item) => item.slug === 'futbolka-regular-chernaya')!;
@@ -133,7 +134,7 @@ test('цена и остаток товара изменились в катал
 
 test('слишком много заявок подряд: покупателю сказано, через сколько минут повторить', async ({ page }) => {
   await designInCart(page);
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname === 'localhost', (route) =>
+  await page.route((url) => url.pathname === '/api/orders' && isSite(url), (route) =>
     route.fulfill({ status: 429, headers: { 'Retry-After': '420' }, contentType: 'application/json', body: '{"ok":false,"error":"too_many_requests"}' }));
   await fillCheckout(page);
   await page.getByRole('button', { name: 'Оформить заказ' }).click();
@@ -153,14 +154,14 @@ test('каталог принят, изделие с принтом не ушл�
   await designInCart(page);
   // Заявка на изделие с принтом срывается по связи.
   let offline = true;
-  await page.route((url) => url.pathname === '/api/orders' && url.hostname === 'localhost', (route) => (offline ? route.abort() : route.continue()));
+  await page.route((url) => url.pathname === '/api/orders' && isSite(url), (route) => (offline ? route.abort() : route.continue()));
   await fillCheckout(page);
   await page.getByRole('button', { name: 'Оформить заказ' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'часть уже принята' })).toBeVisible({ timeout: 60_000 });
   expect(orders).toHaveLength(1);
 
   // Принятый заказ уже списал остаток: размера M в каталоге осталась одна штука.
-  await page.route((url) => url.pathname === '/api/products' && url.hostname !== 'localhost', async (route) => {
+  await page.route((url) => url.pathname === '/api/products' && !isSite(url), async (route) => {
     const response = await route.fetch();
     const json = (await response.json()) as { data: Array<{ slug: string; sizes: Array<{ name: string; qty: number }> }> };
     json.data.find((item) => item.slug === 'futbolka-regular-chernaya')!.sizes.find((size) => size.name === 'M')!.qty = 1;

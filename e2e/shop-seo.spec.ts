@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Каталог в поиске: свой title и H1, не как у главной; в разметке ItemList — все товары каталога. */
 test('каталог: свой title, H1 и полный ItemList', async ({ page, request }) => {

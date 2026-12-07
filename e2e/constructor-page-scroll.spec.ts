@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { openConstructor } from './helpers';
 
 test('шаг сверху прокручивает только панель: шапка сайта и шаги остаются на месте', async ({ page, isMobile }) => {

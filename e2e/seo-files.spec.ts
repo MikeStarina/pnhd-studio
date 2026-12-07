@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Служебные файлы для поисковиков и ИИ: sitemap без priority/changefreq, security.txt и llms.txt отдаются. */
 test('sitemap без priority и changefreq', async ({ request }) => {

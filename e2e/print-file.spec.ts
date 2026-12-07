@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { dragLayer, openConstructor, orderAndSubmit, readStored, solidPng, uploadImage } from './helpers';
 
 /** Рамка пикселей заданного цвета на картинке (считается в браузере через canvas). */
@@ -47,11 +48,11 @@ test('файл печати совпадает с превью и с разме�
   // 1. Размер файла печати = габарит принта (см) при dpi из имени файла.
   const dpi = Number(print.name.match(/_(\d+)dpi/)?.[1]);
   expect(dpi).toBeGreaterThanOrEqual(150);
-  const cm = meta.order.sides[0].match(/≈(\d+)×(\d+)\sсм/)!;
+  const cm = meta.order.prints[0];
   const pr = await colorBox(page, print.buf, 'red');
   const pb = await colorBox(page, print.buf, 'blue');
-  expect(Math.abs((pr.imgW / dpi) * 2.54 - Number(cm[1]))).toBeLessThanOrEqual(1);
-  expect(Math.abs((pr.imgH / dpi) * 2.54 - Number(cm[2]))).toBeLessThanOrEqual(1);
+  expect(Math.abs((pr.imgW / dpi) * 2.54 - cm.wCm)).toBeLessThanOrEqual(1);
+  expect(Math.abs((pr.imgH / dpi) * 2.54 - cm.hCm)).toBeLessThanOrEqual(1);
 
   // 2. Элементы стоят так же, как на превью: сравниваем в долях ширины красного квадрата.
   const vr = await colorBox(page, preview.buf, 'red');
@@ -72,12 +73,12 @@ test('файл печати переда не обрезан по зоне ру�
   const { meta, file } = await readStored(number);
   const print = await file('print_front');
   const dpi = Number(print.name.match(/_(\d+)dpi/)?.[1]);
-  const cm = meta.order.sides.find((x) => x.startsWith('перед'))!.match(/≈(\d+)×(\d+)\sсм/)!;
+  const cm = meta.order.prints.find((x) => x.side === 'front')!;
   const box = await colorBox(page, print.buf, 'red');
   // Квадрат целиком в файле и в заявленном размере.
   expect(Math.abs(box.imgW / box.imgH - 1)).toBeLessThan(0.05);
-  expect(Math.abs((box.imgW / dpi) * 2.54 - Number(cm[1]))).toBeLessThanOrEqual(1);
-  expect(Math.abs((box.imgH / dpi) * 2.54 - Number(cm[2]))).toBeLessThanOrEqual(1);
+  expect(Math.abs((box.imgW / dpi) * 2.54 - cm.wCm)).toBeLessThanOrEqual(1);
+  expect(Math.abs((box.imgH / dpi) * 2.54 - cm.hCm)).toBeLessThanOrEqual(1);
 });
 
 test('превью снимается со всем изделием, даже если холст приближен', async ({ page }) => {

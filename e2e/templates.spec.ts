@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { layerCount, openConstructor } from './helpers';
 
 /** Пока у принтов нет фото вживую, карточка — одно превью без карусели, а применение шаблона работает как раньше. */
