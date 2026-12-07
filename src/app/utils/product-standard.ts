@@ -39,7 +39,7 @@ export const STANDARD_COLORS = [
 /** Буквенная шкала; детские размеры («3-4 года 92-98 см») вводятся текстом. */
 export const STANDARD_SIZES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "ONE SIZE"];
 
-const COMPOSITION = /^\d{2}\/\d{2}$/;
+const COMPOSITION = /^\d+\/\d+$/;
 
 export const isStandardColor = (color?: string): boolean =>
   STANDARD_COLORS.includes(normalizeColorKey(color));
@@ -73,7 +73,9 @@ export const parseProductName = (
 ): { model: string; composition: string } => {
   const tokens = name.trim().split(/\s+/).filter(Boolean);
   if (tokens[0]?.toLowerCase() === PRODUCT_TYPE_LABELS[type]?.toLowerCase()) tokens.shift();
-  const composition = COMPOSITION.test(tokens[tokens.length - 1] ?? "") ? (tokens.pop() ?? "") : "";
+  // Состав ищем в любом месте: в старых названиях он бывает и перед цветом («Худи REGULAR 70/30 белый»)
+  const compositionIndex = tokens.findIndex((token) => COMPOSITION.test(token));
+  const composition = compositionIndex === -1 ? "" : tokens.splice(compositionIndex, 1)[0];
   const colorIndex = tokens.findLastIndex((token) => resolveColorHex(token) !== null);
   if (colorIndex !== -1) tokens.splice(colorIndex, 1);
   return { model: tokens.join(" ").toUpperCase(), composition };
