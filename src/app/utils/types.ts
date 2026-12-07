@@ -381,9 +381,19 @@ export type TAdminOrdersQuery = {
   from?: string;
   to?: string;
   hideTest?: boolean;
+  source?: TOrderSource | "";
+  delivery?: "pickup" | "delivery" | "";
+  promo?: "yes" | "no" | "";
+  print?: "yes" | "no" | "";
+  /** Худший файл печати заявки; известен только у заявок конструктора */
+  quality?: "low" | "medium" | "ok" | "";
+  sort?: TAdminOrdersSort;
+  dir?: "asc" | "desc";
   page?: number;
   limit?: number;
 };
+
+export type TAdminOrdersSort = "date" | "number" | "client" | "total" | "promo" | "delivery" | "items";
 
 export interface IAdminOrderPrint {
   file: string;

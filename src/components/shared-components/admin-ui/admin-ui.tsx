@@ -92,19 +92,45 @@ export const AdminHead: React.FC<{
   </header>
 );
 
+export type AdminSortDir = "asc" | "desc";
+
+export type AdminColumn = string | { label: string; sortKey: string };
+
+type AdminTableProps = {
+  columns: AdminColumn[];
+  /** Активная сортировка; столбцы с `sortKey` становятся кнопками */
+  sort?: { key: string; dir: AdminSortDir };
+  onSort?: (key: string) => void;
+  children: React.ReactNode;
+};
+
 /** Таблица списка. На телефоне строки становятся карточками: подпись столбца берётся из label ячейки. */
-export const AdminTable: React.FC<{ columns: string[]; children: React.ReactNode }> = ({
-  columns,
-  children,
-}) => (
+export const AdminTable: React.FC<AdminTableProps> = ({ columns, sort, onSort, children }) => (
   <table className={styles.table}>
     <thead>
       <tr>
-        {columns.map((column, index) => (
-          <th key={index} scope="col">
-            {column}
-          </th>
-        ))}
+        {columns.map((column, index) => {
+          if (typeof column === "string") {
+            return (
+              <th key={index} scope="col">
+                {column}
+              </th>
+            );
+          }
+          const active = sort?.key === column.sortKey;
+          return (
+            <th
+              key={index}
+              scope="col"
+              aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+            >
+              <button type="button" className={styles.sortButton} onClick={() => onSort?.(column.sortKey)}>
+                {column.label}
+                {active && <Icon name={sort.dir === "asc" ? "arrowUp" : "arrowDown"} size={14} />}
+              </button>
+            </th>
+          );
+        })}
       </tr>
     </thead>
     <tbody>{children}</tbody>
