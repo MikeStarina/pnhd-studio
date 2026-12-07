@@ -61,3 +61,12 @@ test('?product с неизвестным slug — обычный старт, п�
   await expect(page.getByRole('radiogroup', { name: 'Тип изделия' })).toBeVisible();
   expect(new URL(page.url()).searchParams.get('product')).toBeNull();
 });
+
+test('товар с ценой 0 в конструктор не попадает: ссылка на него открывает обычный старт', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
+  const free = { ...product('hoodie-free', 'hoodie', 'Худи OVERSIZE розовое', 'розовое', '#f4c2c9'), price: 0 };
+  await page.route('**/api/products', (route) => route.fulfill({ json: { data: [...FAKE_CATALOG.slice(0, 3), free] } }));
+  await page.goto('/constructor?product=hoodie-free');
+  await expect(page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio', { checked: true })).toContainText('REGULAR', { timeout: 60_000 });
+  await expect(page.getByRole('radio', { name: /розовое/i })).toHaveCount(0);
+});
