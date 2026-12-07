@@ -9,6 +9,8 @@ import type { TCartState } from '@/redux/cart-slice/cart.slice';
 export interface SentOrders {
   /** id принятого заказа каталога */
   catalog?: string;
+  /** Номер заказа каталога: выдан до отправки, повтор после сбоя берёт тот же */
+  catalogNumber?: string;
   /** Принятые изделия: id позиции → номер заявки (у изделий одного оформления он общий) */
   designs: Map<string, string>;
   /** Выданные номера заявок: с тем же номером сервер узнаёт повтор */
@@ -17,7 +19,7 @@ export interface SentOrders {
 
 const KEY = 'checkout-sent';
 
-interface Stored { cart: string; catalog?: string; designs: Array<[string, string]>; numbers: Array<[string, string]> }
+interface Stored { cart: string; catalog?: string; catalogNumber?: string; designs: Array<[string, string]>; numbers: Array<[string, string]> }
 
 /** Состав товаров каталога: принятый заказ относится только к той корзине, с которой ушёл. */
 const cartKey = (order: TCartState['order']) =>
@@ -28,8 +30,10 @@ export function readSent(order: TCartState['order']): SentOrders {
   try {
     const stored = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Stored | null;
     if (!stored) return empty;
+    const sameCart = stored.cart === cartKey(order);
     return {
-      catalog: stored.cart === cartKey(order) ? stored.catalog : undefined,
+      catalog: sameCart ? stored.catalog : undefined,
+      catalogNumber: sameCart ? stored.catalogNumber : undefined,
       designs: new Map(stored.designs),
       numbers: new Map(stored.numbers),
     };
@@ -52,7 +56,7 @@ export function hasSentCatalog(): boolean {
 }
 
 export function saveSent(order: TCartState['order'], sent: SentOrders): void {
-  const stored: Stored = { cart: cartKey(order), catalog: sent.catalog, designs: [...sent.designs], numbers: [...sent.numbers] };
+  const stored: Stored = { cart: cartKey(order), catalog: sent.catalog, catalogNumber: sent.catalogNumber, designs: [...sent.designs], numbers: [...sent.numbers] };
   try {
     sessionStorage.setItem(KEY, JSON.stringify(stored));
   } catch {

@@ -1,7 +1,8 @@
 "use client";
 import React, { useRef, useState } from "react";
-import { useImportProductStockMutation } from "@/api/api";
+import { useGetProductsQuery, useImportProductStockMutation } from "@/api/api";
 import { parseStockCsv } from "@/app/utils/stock-csv";
+import { isOldExcel, isXlsx, parseStockXlsx, StockFileResult } from "@/app/utils/stock-xlsx";
 import { revalidateShopData } from "@/app/utils/server-actions";
 import { IStockImportResult, IStockRow } from "@/app/utils/types";
 import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
@@ -35,27 +36,35 @@ type Step =
 
 const AdminStockImport: React.FC = () => {
   const [importStock] = useImportProductStockMutation();
+  const products = useGetProductsQuery();
   const [step, setStep] = useState<Step>({ name: "pick" });
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<IStockRow[]>([]);
+  const [where, setWhere] = useState<Map<number, string>>(new Map());
   const [message, setMessage] = useState("");
   const busy = useRef(false);
 
   const reset = () => {
     setStep({ name: "pick" });
     setRows([]);
+    setWhere(new Map());
     setFileName("");
     setMessage("");
   };
 
-  const check = async (nextRows: IStockRow[]) => {
+  const verify = async (nextRows: IStockRow[]) => {
+    const { data } = await importStock({ rows: nextRows, dryRun: true }).unwrap();
+    setStep({ name: "review", result: data });
+  };
+
+  /** Одна проверка за раз: пока она идёт, поле выбора файла скрыто и второй файл не подменит строки. */
+  const checking = async (work: () => Promise<void>) => {
     if (busy.current) return;
     busy.current = true;
     setMessage("");
     setStep({ name: "checking" });
     try {
-      const { data } = await importStock({ rows: nextRows, dryRun: true }).unwrap();
-      setStep({ name: "review", result: data });
+      await work();
     } catch (error) {
       setMessage(getErrorMessage(error));
       setStep({ name: "pick" });
@@ -64,18 +73,37 @@ const AdminStockImport: React.FC = () => {
     }
   };
 
-  const pickFile = async (files: File[]) => {
+  const check = (nextRows: IStockRow[]) => checking(() => verify(nextRows));
+
+  const parseFile = async (buffer: ArrayBuffer): Promise<StockFileResult> => {
+    if (isOldExcel(buffer)) {
+      return {
+        ok: false,
+        message: "Это старый формат Excel (.xls). Сохрани файл как «Книга Excel (.xlsx)» и\u00a0загрузи снова.",
+      };
+    }
+    return isXlsx(buffer)
+      ? parseStockXlsx(buffer, (await products.refetch().unwrap()).data)
+      : parseStockCsv(buffer);
+  };
+
+  const pickFile = (files: File[]) => {
     const file = files[0];
     if (!file) return;
-    setMessage("");
-    const parsed = parseStockCsv(await file.arrayBuffer());
-    if (!parsed.ok) {
-      setMessage(parsed.message);
-      return;
-    }
     setFileName(file.name);
-    setRows(parsed.rows);
-    await check(parsed.rows);
+    return checking(async () => {
+      const parsed = await parseFile(await file.arrayBuffer());
+      if (!parsed.ok) {
+        setRows([]);
+        setWhere(new Map());
+        setMessage(parsed.message);
+        setStep({ name: "pick" });
+        return;
+      }
+      setRows(parsed.rows);
+      setWhere(parsed.where ?? new Map());
+      await verify(parsed.rows);
+    });
   };
 
   const apply = async (result: IStockImportResult) => {
@@ -105,7 +133,7 @@ const AdminStockImport: React.FC = () => {
     <AdminHead
       title="Загрузка остатков"
       back={{ href: "/profile/products", label: "Товары" }}
-      lead="Скачай остатки, поправь столбец «Остаток» в&nbsp;Excel и&nbsp;загрузи файл обратно. Сначала покажем, что изменится, и&nbsp;только потом применим."
+      lead="Скачай остатки на&nbsp;странице «Товары», впиши новые цифры в&nbsp;белые клетки и&nbsp;загрузи файл обратно. Сначала покажем, что изменится, и&nbsp;только потом применим."
     />
   );
 
@@ -119,9 +147,9 @@ const AdminStockImport: React.FC = () => {
         ) : (
           <AdminSection title="Файл с&nbsp;остатками">
             <FileField
-              title="Выбрать файл CSV"
-              hint="Тот&nbsp;же формат, что при&nbsp;скачивании: столбцы slug, Размер, Остаток"
-              accept=".csv,text/csv"
+              title="Выбрать файл Excel"
+              hint="Файл, скачанный кнопкой «Скачать остатки», в&nbsp;формате .xlsx. Старый CSV тоже подойдёт."
+              accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onFiles={pickFile}
             />
             {rows.length > 0 && (
@@ -168,15 +196,21 @@ const AdminStockImport: React.FC = () => {
 
       {hasErrors && !done && (
         <AdminSection title="Ошибки в&nbsp;файле">
-          <AdminTable columns={["Строка", "slug", "Размер", "Что не так"]}>
+          <AdminTable columns={["Где", "Товар", "Что не так"]}>
             {result.errors.map((error) => (
               <tr key={`${error.row}-${error.slug}-${error.size}`}>
-                <AdminCell label="Строка" kind="muted">
-                  {error.row}
+                <AdminCell label="Где" kind="muted">
+                  {where.get(error.row) ?? `строка ${error.row}, ${error.size}`}
                 </AdminCell>
-                <AdminCell label="slug">{error.slug}</AdminCell>
-                <AdminCell label="Размер">{error.size}</AdminCell>
-                <AdminCell label="Что не так">{error.message}</AdminCell>
+                <AdminCell label="Товар">
+                  {products.data?.data.find((p) => p.slug === error.slug)?.name ?? error.slug}
+                </AdminCell>
+                <AdminCell label="Что не так">
+                  {error.message.replace(/^Повтор строки (\d+)$/, (text, row) => {
+                    const place = where.get(Number(row));
+                    return place ? `Повтор: ${place}` : text;
+                  })}
+                </AdminCell>
               </tr>
             ))}
           </AdminTable>

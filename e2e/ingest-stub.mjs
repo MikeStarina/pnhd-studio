@@ -1,11 +1,13 @@
 // Заглушка приёма заявок бэкенда (POST /api/orders/site) для e2e.
 // Первую отправку каждой заявки отклоняет (503): так проверяется повтор. Принятые — отдаёт по GET /accepted.
+// Журнал прежних заявок (POST /api/orders/site/ledger) принимает сразу и отдаёт по GET /ledger.
 // Запуск: node e2e/ingest-stub.mjs <порт>
 import { createServer } from 'node:http';
 
 const [port] = process.argv.slice(2);
 const seen = new Set();
 const accepted = [];
+const ledgers = [];
 
 createServer((req, res) => {
   let body = '';
@@ -13,6 +15,12 @@ createServer((req, res) => {
   req.on('end', () => {
     res.setHeader('content-type', 'application/json');
     if (req.method === 'GET' && req.url === '/accepted') return res.end(JSON.stringify(accepted));
+    if (req.method === 'GET' && req.url === '/ledger') return res.end(JSON.stringify(ledgers));
+    if (req.method === 'POST' && req.url === '/api/orders/site/ledger') {
+      const { entries = [] } = JSON.parse(body || '{}');
+      ledgers.push({ authorization: req.headers.authorization, entries });
+      return res.end(JSON.stringify({ ok: true, created: entries.length, skipped: 0 }));
+    }
     if (req.method !== 'POST' || req.url !== '/api/orders/site') { res.statusCode = 404; return res.end('{}'); }
     const order = JSON.parse(body || '{}');
     if (!seen.has(order.number)) {

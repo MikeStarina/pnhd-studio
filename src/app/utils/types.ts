@@ -233,6 +233,8 @@ export interface IOrderBody {
   /** Бэкенд каталога пока это поле не хранит: ник дублируется в owner_name (см. checkoutOrderObjectCreateFunc) */
   owner_telegram: string,
   order_key: string,
+  /** Номер заказа ST-…, выданный сервером сайта; без него бэкенд сохранит заказ без номера */
+  order_number?: string,
   items: Array<TUserOrderItem>,
   isShipping: boolean,
   shipping_city?: ICdekCitySearchResponse,
@@ -364,6 +366,8 @@ export interface IAdminOrderListItem {
   source: TOrderSource;
   /** Данные клиента стёрты (срок хранения или просьба клиента) */
   anonymized: boolean;
+  /** Короткая запись из журнала сайта: без контактов, размеров и файлов */
+  imported: boolean;
 }
 
 export type TOrderSource = "cart" | "constructor";
@@ -381,9 +385,19 @@ export type TAdminOrdersQuery = {
   from?: string;
   to?: string;
   hideTest?: boolean;
+  source?: TOrderSource | "";
+  delivery?: "pickup" | "delivery" | "";
+  promo?: "yes" | "no" | "";
+  print?: "yes" | "no" | "";
+  /** Худший файл печати заявки; известен только у заявок конструктора */
+  quality?: "low" | "medium" | "ok" | "";
+  sort?: TAdminOrdersSort;
+  dir?: "asc" | "desc";
   page?: number;
   limit?: number;
 };
+
+export type TAdminOrdersSort = "date" | "number" | "client" | "total" | "promo" | "delivery" | "items";
 
 export interface IAdminOrderPrint {
   file: string;
@@ -454,6 +468,8 @@ export interface IAdminOrder {
   owner_telegram?: string;
   shipping_address?: string;
   anonymizedAt?: string;
+  /** Короткая запись из журнала сайта: без контактов, размеров и файлов */
+  imported?: boolean;
   print_files?: IAdminOrderFile[];
 }
 

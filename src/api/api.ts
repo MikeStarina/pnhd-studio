@@ -707,12 +707,19 @@ export const api = createApi({
       ],
     }),
     getAdminOrders: builder.query<IAdminOrdersPage, TAdminOrdersQuery>({
-      query: ({ search, from, to, hideTest, page, limit }) => {
+      query: ({ search, from, to, hideTest, source, delivery, promo, print, quality, sort, dir, page, limit }) => {
         const params = new URLSearchParams();
         if (search) params.set("search", search);
         if (from) params.set("from", from);
         if (to) params.set("to", to);
         if (hideTest) params.set("hideTest", "1");
+        if (source) params.set("source", source);
+        if (delivery) params.set("delivery", delivery);
+        if (promo) params.set("promo", promo);
+        if (print) params.set("print", print);
+        if (quality) params.set("quality", quality);
+        if (sort) params.set("sort", sort);
+        if (dir) params.set("dir", dir);
         if (page) params.set("page", String(page));
         if (limit) params.set("limit", String(limit));
         return { url: `/api/orders/admin?${params}`, method: "GET" };

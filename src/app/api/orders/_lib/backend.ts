@@ -1,5 +1,7 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { logEvent } from './events';
-import { orderSource } from './ledger';
+import { orderSource, readLedger } from './ledger';
 import { itemsOf, type Order, type OrderFile } from './parse';
 
 /**
@@ -87,13 +89,52 @@ class BackendRefused extends Error {
   }
 }
 
+const ingestUrl = () => process.env.ORDERS_INGEST_URL || `${process.env.NEXT_PUBLIC_API_URL || 'https://api.pnhd.ru'}/api/orders/site`;
+
 /** Отправляет копию заявки в бэкенд в фоне; ничего не бросает. */
 export async function forwardToBackend(order: Order): Promise<void> {
   const token = process.env.ORDERS_INGEST_TOKEN;
   if (!token) return;
-  const url = process.env.ORDERS_INGEST_URL || `${process.env.NEXT_PUBLIC_API_URL || 'https://api.pnhd.ru'}/api/orders/site`;
+  const url = ingestUrl();
   // Тело собираем один раз и повторяем уже без заявки: повторы идут минутами и не должны держать в памяти её файлы.
   return sendWithRetries(url, token, order.number, JSON.stringify(await backendPayload(order)));
+}
+
+/** Отметка «журнал перенесён» лежит рядом с журналом: переживает перезапуск и выкладку. */
+const LEDGER_SENT = path.join(path.resolve(process.env.ORDER_STORE_DIR || 'data/orders'), 'ledger-sent.json');
+
+/** Перенос, который идёт сейчас. На globalThis: у приёма заявок и фонового повтора свои копии модуля. */
+const ledgerJob = globalThis as { __ledgerSending?: Promise<void> };
+
+/**
+ * Разовый перенос журнала в бэкенд: заявки, принятые до того, как сайт начал слать копии, появляются в админке
+ * короткими записями (номер, дата, изделие, количество, сумма). Бэкенд не трогает заявки, которые у него уже есть,
+ * поэтому сбой не страшен: следующая попытка шлёт журнал целиком. После успеха больше не повторяется.
+ */
+export function sendLedgerOnce(): Promise<void> {
+  return (ledgerJob.__ledgerSending ??= sendLedger().finally(() => { ledgerJob.__ledgerSending = undefined; }));
+}
+
+async function sendLedger(): Promise<void> {
+  const token = process.env.ORDERS_INGEST_TOKEN;
+  if (!token || (await readFile(LEDGER_SENT, 'utf8').catch(() => ''))) return;
+  const entries = await readLedger();
+  if (!entries.length) return;
+  try {
+    const res = await fetch(`${ingestUrl()}/ledger`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ entries }),
+      signal: AbortSignal.timeout(60_000),
+      cache: 'no-store',
+    });
+    if (!res.ok) throw new BackendRefused(res.status);
+    const created = Number(((await res.json().catch(() => null)) as { created?: number } | null)?.created) || 0;
+    await writeFile(LEDGER_SENT, JSON.stringify({ at: new Date().toISOString(), count: entries.length, created }));
+    await logEvent({ event: 'ledger_sent', count: entries.length, created });
+  } catch (e) {
+    await logEvent({ event: 'ledger_failed', error: String(e).slice(0, 200) });
+  }
 }
 
 async function sendWithRetries(url: string, token: string, number: string, body: string): Promise<void> {

@@ -4,9 +4,18 @@
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: end;
   gap: 24px;
+}
+
+.filters > :first-child {
+  grid-column: span 2;
+}
+
+/* Сортировка списком нужна только там, где шапки таблицы не видно (телефон) */
+.filtersSort {
+  display: none;
 }
 
 /* Даты и «Скрыть тестовые»: на широком экране стоят в сетке фильтров, на телефоне сложены под кнопку «Фильтры» */
@@ -310,6 +319,11 @@
   .filtersCheck {
     grid-column: 1 / -1;
     padding-bottom: 0;
+  }
+
+  .filtersSort {
+    display: block;
+    grid-column: 1 / -1;
   }
 
   .summary {
