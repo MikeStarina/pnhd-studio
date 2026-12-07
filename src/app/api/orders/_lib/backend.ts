@@ -1,0 +1,115 @@
+import { logEvent } from './events';
+import { orderSource } from './ledger';
+import { itemsOf, type Order, type OrderFile } from './parse';
+
+/**
+ * Копия заявки в базе бэкенда (админка «Заявки»): без файлов, они остаются в сделке Битрикса.
+ * Включается переменными окружения: ORDERS_INGEST_TOKEN (без него шаг пропускается молча — dev и e2e)
+ * и ORDERS_INGEST_URL (по умолчанию `${NEXT_PUBLIC_API_URL}/api/orders/site`).
+ * Сбой бэкенда не мешает заявке клиента и доставке: ошибка попадает в журнал событий.
+ */
+const TIMEOUT_MS = 10_000;
+/** Паузы перед повторами: бэкенд может перезапускаться во время выкладки. */
+const RETRY_DELAYS_MS = [5_000, 30_000, 120_000];
+
+/** Размер картинки в пикселях из заголовка файла: PNG и JPEG. Другие форматы и повреждённые файлы — null. */
+export async function imageSize(file: File): Promise<{ width: number; height: number } | null> {
+  const head = new DataView(await file.slice(0, 65_536).arrayBuffer());
+  if (head.byteLength >= 24 && head.getUint32(0) === 0x89504e47) {
+    return { width: head.getUint32(16), height: head.getUint32(20) };
+  }
+  if (head.byteLength < 4 || head.getUint16(0) !== 0xffd8) return null;
+  // JPEG: идём по сегментам до кадра SOF (0xC0–0xCF, кроме 0xC4, 0xC8 и 0xCC) — в нём высота и ширина.
+  let at = 2;
+  while (at + 9 < head.byteLength) {
+    if (head.getUint8(at) !== 0xff) return null;
+    const marker = head.getUint8(at + 1);
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      return { height: head.getUint16(at + 5), width: head.getUint16(at + 7) };
+    }
+    at += 2 + head.getUint16(at + 2);
+  }
+  return null;
+}
+
+/** Размер в пикселях нужен только у файлов печати и исходников клиента: у превью и PDF он ни о чём не говорит. */
+const SIZED_KINDS: Array<OrderFile['kind']> = ['print_png', 'client'];
+
+async function fileInfo(f: OrderFile) {
+  const size = SIZED_KINDS.includes(f.kind) ? await imageSize(f.file).catch(() => null) : null;
+  return {
+    name: f.name, title: f.title, kind: f.kind, side: f.side, item: f.item,
+    type: f.file.type || undefined, sizeBytes: f.file.size,
+    widthPx: size?.width, heightPx: size?.height,
+  };
+}
+
+/** Заявка в виде, который принимает POST /api/orders/site. Качество — sourceDpi стороны: разрешение картинок клиента при печати. */
+export async function backendPayload(order: Order) {
+  const c = order.contacts;
+  return {
+    number: order.number,
+    source: orderSource(order.page),
+    contacts: {
+      name: c.name, phone: c.phone, email: c.email, telegram: c.telegram, comment: c.comment,
+      delivery: c.delivery, city: c.city, address: c.address,
+    },
+    promocode: order.promocode ?? null,
+    total: order.total,
+    items: itemsOf(order).map((item) => ({
+      garment: item.garment.name, method: item.method, qty: item.qty, total: item.total, fullTotal: item.fullTotal,
+      lines: item.lines.map((l) => ({ color: l.color, qty: l.qty, perItem: l.perItem, total: l.total, sizes: l.sizes })),
+      prints: (item.prints ?? []).map((p) => ({ side: p.side, method: p.method, format: p.format, wCm: p.wCm, hCm: p.hCm, sourceDpi: p.sourceDpi })),
+    })),
+    files: await Promise.all(order.files.map(fileInfo)),
+    roistat: order.roistat,
+  };
+}
+
+async function send(url: string, token: string, body: string): Promise<void> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body,
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new BackendRefused(res.status);
+}
+
+class BackendRefused extends Error {
+  constructor(public status: number) {
+    super(`backend_${status}`);
+  }
+  /** Отказ по содержимому или токену: повтор того же запроса ничего не изменит. 408 и 429 — временные. */
+  get final() {
+    return this.status >= 400 && this.status < 500 && this.status !== 408 && this.status !== 429;
+  }
+}
+
+/** Отправляет копию заявки в бэкенд в фоне; ничего не бросает. */
+export async function forwardToBackend(order: Order): Promise<void> {
+  const token = process.env.ORDERS_INGEST_TOKEN;
+  if (!token) return;
+  const url = process.env.ORDERS_INGEST_URL || `${process.env.NEXT_PUBLIC_API_URL || 'https://api.pnhd.ru'}/api/orders/site`;
+  // Тело собираем один раз и повторяем уже без заявки: повторы идут минутами и не должны держать в памяти её файлы.
+  return sendWithRetries(url, token, order.number, JSON.stringify(await backendPayload(order)));
+}
+
+async function sendWithRetries(url: string, token: string, number: string, body: string): Promise<void> {
+  let error = '';
+  let attempts = 0;
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, Number(process.env.ORDERS_INGEST_RETRY_MS) || RETRY_DELAYS_MS[attempt - 1]));
+    attempts = attempt + 1;
+    try {
+      await send(url, token, body);
+      await logEvent({ event: 'backend_saved', number, attempts });
+      return;
+    } catch (e) {
+      error = String(e).slice(0, 200);
+      if (e instanceof BackendRefused && e.final) break;
+    }
+  }
+  await logEvent({ event: 'backend_failed', number, error, attempts });
+}

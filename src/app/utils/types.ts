@@ -300,6 +300,8 @@ export interface IBlogPost {
   blog: { __html: string };
   author: string;
   isActive: boolean;
+  /** «import» — черновик, созданный автоматически */
+  source?: string;
 }
 
 export type TBlogPostInput = {
@@ -340,4 +342,128 @@ export interface IStockImportResult {
   changes: IStockChange[];
   unchanged: number;
   errors: IStockRowError[];
+}
+
+/** Строка списка заявок админки (GET /api/orders/admin). */
+export interface IAdminOrderListItem {
+  _id: string;
+  /** Последние 6 знаков _id заглавными: короткий номер для разговора с клиентом */
+  shortId: string;
+  createdAt: string;
+  owner_name: string;
+  owner_phone: string;
+  total_price: number;
+  /** Нет у старых заявок */
+  discounted_price?: number | null;
+  promocode: string;
+  isShipping: boolean;
+  itemsCount: number;
+  hasPrint: boolean;
+  isTest: boolean;
+  /** Корзина каталога или заявка с принтом из конструктора (у неё shortId — номер ST-XXXX) */
+  source: TOrderSource;
+  /** Данные клиента стёрты (срок хранения или просьба клиента) */
+  anonymized: boolean;
+}
+
+export type TOrderSource = "cart" | "constructor";
+
+export interface IAdminOrdersPage {
+  data: IAdminOrderListItem[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
+export type TAdminOrdersQuery = {
+  search?: string;
+  /** Дни по Москве, `ГГГГ-ММ-ДД` */
+  from?: string;
+  to?: string;
+  hideTest?: boolean;
+  page?: number;
+  limit?: number;
+};
+
+export interface IAdminOrderPrint {
+  file: string;
+  name: string;
+  /** Как записал конструктор: «24 x 30 см.» */
+  size: string;
+  format: string;
+  price: number;
+}
+
+export interface IAdminOrderItem {
+  name: string;
+  color?: string;
+  image_url?: string;
+  qtyAll?: number;
+  item_price?: number;
+  printPrice?: number;
+  /** Выбранные размеры: userQty — сколько заказано */
+  qty?: Array<{ name: string; qty?: number; userQty?: number }>;
+  prints?: IAdminOrderPrint[];
+  front_print?: string;
+  back_print?: string;
+  lsleeve_print?: string;
+  rsleeve_print?: string;
+  /** Только у заявок конструктора */
+  method?: string;
+  lines?: Array<{ color: string; qty: number; perItem: number; total: number; sizes: Array<{ name: string; qty: number }> }>;
+  sides?: Array<{ side: string; method: string; format: string; wCm: number; hCm: number }>;
+}
+
+/** Сведения о файле заявки конструктора: самого файла в базе нет, он в сделке Битрикса. */
+export interface IAdminOrderFile {
+  name: string;
+  title?: string;
+  kind?: string;
+  side?: string;
+  item?: number;
+  type?: string;
+  sizeBytes?: number;
+  widthPx?: number;
+  heightPx?: number;
+  widthCm?: number;
+  heightCm?: number;
+  dpi?: number;
+}
+
+export interface IAdminOrder {
+  _id: string;
+  createdAt: string;
+  isTest: boolean;
+  owner_name: string;
+  owner_phone: string;
+  owner_email?: string;
+  order_key?: string;
+  total_price: number;
+  discounted_price?: number | null;
+  promocode?: { name?: string; mechanic?: string; discount_ratio?: number };
+  isShipping: boolean;
+  shipping?: string;
+  shipping_price?: number;
+  shipping_city?: { city?: string };
+  shipping_point?: { name?: string; location?: { address_full?: string } };
+  comment?: string;
+  order_details: IAdminOrderItem[];
+  source?: TOrderSource;
+  /** ST-XXXX у заявок конструктора */
+  order_number?: string;
+  owner_telegram?: string;
+  shipping_address?: string;
+  anonymizedAt?: string;
+  print_files?: IAdminOrderFile[];
+}
+
+export interface IOrdersPeriodSummary {
+  count: number;
+  sum: number;
+  promocodes: Array<{ name: string; count: number }>;
+}
+
+export interface IOrdersSummary {
+  today: IOrdersPeriodSummary;
+  month: IOrdersPeriodSummary;
 }

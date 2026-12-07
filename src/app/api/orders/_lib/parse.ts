@@ -29,7 +29,11 @@ export interface Order {
   /** Промокод оформления снизил сумму: код, скидка в процентах и сумма без него. */
   promocode?: { name: string; percent: number; fullTotal: number };
   /** Печать по сторонам: формат и габарит, в порядке OrderLine.sides. */
-  prints: Array<{ side: Side; method: PrintMethod; format: string; wCm: number; hCm: number }>;
+  prints: Array<{
+    side: Side; method: PrintMethod; format: string; wCm: number; hCm: number;
+    /** Самое слабое разрешение картинок клиента на стороне, как посчитал конструктор. Нет — только текст, вектор или старая заявка. */
+    sourceDpi?: number;
+  }>;
   /**
    * Заявка сохранена до разбивки цены (store.ts, loadOrder): нет prints, warnings и цен изделия и печати в строках.
    * Печать у неё — готовыми строками прежнего вида, позиция выводится без разбивки.
@@ -377,15 +381,18 @@ export async function parseOrder(req: Request): Promise<Order> {
     if (!requested.length) throw new BadOrder('no_sizes');
     // Габарит принта, который посчитал конструктор: сервер возьмёт не меньше, чем выходит по файлу печати.
     const claimed: SideBounds = {};
+    const sourceDpi: Partial<Record<Side, number>> = {};
     for (const p of (Array.isArray(x.printSizes) ? x.printSizes : []).map(obj)) {
       const [w, h] = [Number(p.wCm), Number(p.hCm)];
       if (typeof p.side === 'string' && p.side in SIDE_NAME && w > 0 && h > 0 && w < 1000 && h < 1000) {
         claimed[p.side as Side] = { wCm: w, hCm: h };
+        const dpi = Math.round(Number(p.sourceDpi));
+        if (dpi > 0 && dpi < 100_000) sourceDpi[p.side as Side] = dpi;
       }
     }
     const priced = priceOrder(catalog, x.method as PrintMethod, requested, printPx[k], claimed);
     if (!priced) throw new BadOrder('bad_product');
-    return { ...priced, method: x.method as PrintMethod };
+    return { ...priced, method: x.method as PrintMethod, sourceDpi };
   });
   const multi = pricedItems.length > 1;
   const { total, totals, promocode, promocodeWarning } = await applyPromocode(
@@ -401,7 +408,7 @@ export async function parseOrder(req: Request): Promise<Order> {
     // Метод по сторонам («dtg + dtf»): рукава печатаем DTF при любом выборе.
     method: methodsLabel(p.method, p.sides.map((x) => x.side)).toLowerCase(),
     lines: p.lines,
-    prints: p.sides.map(({ side, method: m, format, wCm, hCm }) => ({ side, method: m, format, wCm, hCm })),
+    prints: p.sides.map(({ side, method: m, format, wCm, hCm }) => ({ side, method: m, format, wCm, hCm, sourceDpi: p.sourceDpi[side] })),
     qty: p.qty, total: totals[k], fullTotal: p.total, promo: p.promo,
   }));
   // Тот же файл печати в PDF точно в размер принта — для макетчика и печатной машины.

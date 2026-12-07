@@ -1,0 +1,20 @@
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+/* Акцент и фон страницы сайта: ссылки в тексте и цвета — как на светлой секции блога */
+.page {
+  --accent: var(--color-blue);
+  --on-accent: var(--color-white);
+  min-width: 0;
+}

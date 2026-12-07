@@ -9,6 +9,19 @@ export const METRIKA_ID = Number(process.env.NEXT_PUBLIC_YM_COUNTER_ID) || 86217
 /** Отказ от аналитики: посетитель нажал «Отказаться» в уведомлении о cookie. Ключ читают события и загрузчики в layout. */
 export const ANALYTICS_OFF_KEY = 'pinhead_analytics_off';
 
+/**
+ * Кабинет и админка: аналитика там не работает. Это рабочие экраны с данными клиентов, а действия сотрудников
+ * не должны попадать в статистику и запись визитов. Загрузчики в layout на этих адресах ничего не подключают;
+ * если счётчик уже загружен (вошли с сайта без перезагрузки), его глушит AnalyticsGate.
+ */
+export const ANALYTICS_QUIET_PREFIX = '/profile';
+
+export const analyticsQuietPath = (pathname: string): boolean =>
+  pathname === ANALYTICS_QUIET_PREFIX || pathname.startsWith(`${ANALYTICS_QUIET_PREFIX}/`);
+
+/** То же правило для загрузчиков в layout: выражение JS, истинное на адресах кабинета. */
+export const ANALYTICS_QUIET_JS = `(location.pathname === "${ANALYTICS_QUIET_PREFIX}" || location.pathname.indexOf("${ANALYTICS_QUIET_PREFIX}/") === 0)`;
+
 /** Посетитель уже ответил на уведомление о cookie (ключ остался от прежней плашки — ответившим её не показываем). */
 export const COOKIE_SEEN_KEY = 'COOKIE_AGREEMENT';
 
@@ -34,14 +47,22 @@ declare global {
   interface Window {
     ym?: (id: number, method: string, ...args: unknown[]) => void;
     dataLayer?: unknown[];
+    /** Загрузчики Метрики, Roistat и коллтрекинга из layout: каждый срабатывает один раз. В кабинете ждут выхода на сайт. */
+    __analyticsLoaders?: Array<() => void>;
+    /** Посетитель отказался от аналитики на этой странице (CookieNotice): заглушку счётчика не снимать. */
+    __analyticsRefused?: boolean;
   }
 }
 
 export function analyticsAllowed(): boolean {
   try {
-    return typeof window !== 'undefined' && localStorage.getItem(ANALYTICS_OFF_KEY) !== '1';
+    return (
+      typeof window !== 'undefined' &&
+      !analyticsQuietPath(window.location.pathname) &&
+      localStorage.getItem(ANALYTICS_OFF_KEY) !== '1'
+    );
   } catch {
-    return true; // хранилище недоступно — отказ запомнить негде
+    return !analyticsQuietPath(window.location.pathname); // хранилище недоступно — отказ запомнить негде
   }
 }
 

@@ -10,7 +10,7 @@ import Section from '@/components/home/section/section';
 import SectionHead from '@/components/home/section-head/section-head';
 import MoreLink from '@/components/home/more-link/more-link';
 import PostCard from '@/components/pages-components/blog/post-card/post-card';
-import PostMeta from '@/components/pages-components/blog/post-meta/post-meta';
+import PostArticle from '@/components/pages-components/blog/post-article/post-article';
 import MarkupScript from '@/components/shared-components/markup-script/markup-script';
 import { parseContentDate } from '@/app/utils/sitemap-entries';
 import styles from './page.module.css';
@@ -81,25 +81,15 @@ const PostPage = async ({ params }: { params: { post: string } }) => {
             ]}
           />
         </div>
-        {/* Шапка статьи на сетке главной: заголовок на две колонки, подзаголовок в третьей; обложка во всю ширину;
-            текст — колонкой для чтения по центру */}
-        <article className={styles.article}>
-          <header className={styles.head} data-reveal>
-            <div className={styles.headMain}>
-              <PostMeta date={post.createdAt} author={post.author} hashtags={post.hashtags} />
-              <h1 id="post-title" className={styles.title}>
-                {post.title}
-              </h1>
-            </div>
-            {post.subtitle && <p className={styles.lead}>{post.subtitle}</p>}
-          </header>
-          <div className={styles.cover} data-reveal>
-            {/* eslint-disable-next-line @next/next/no-img-element -- обложки лежат на api.pnhd.ru, вне remotePatterns */}
-            <img src={resolveMediaUrl(post.cover)} alt="" className={styles.image} />
-          </div>
-          {/* Текст статьи — HTML из админки блога */}
-          <div className={styles.prose} dangerouslySetInnerHTML={post.blog} />
-        </article>
+        <PostArticle
+          title={post.title}
+          subtitle={post.subtitle}
+          cover={post.cover}
+          createdAt={post.createdAt}
+          author={post.author}
+          hashtags={post.hashtags}
+          html={post.blog}
+        />
       </Section>
 
       {others.length > 0 && (

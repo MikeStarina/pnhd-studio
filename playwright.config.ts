@@ -18,6 +18,8 @@ export const MAIL_DIR = `data/e2e-mail${SUFFIX}`;
 const PROMOCODE_STUB_PORT = PORT + 1000;
 /** Заглушка площадок отзывов (e2e/reviews-stub.mjs): API Авито и виджет Яндекс Карт с известными цифрами. */
 const REVIEWS_STUB_PORT = PORT + 1001;
+/** Заглушка приёма заявок бэкенда (e2e/ingest-stub.mjs): копия заявки уходит в неё, а не на боевой API. */
+export const INGEST_STUB_PORT = PORT + 1002;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -40,6 +42,7 @@ export default defineConfig({
   webServer: [
     { command: `node e2e/promocode-stub.mjs ${PROMOCODE_STUB_PORT}`, port: PROMOCODE_STUB_PORT, reuseExistingServer: false },
     { command: `node e2e/reviews-stub.mjs ${REVIEWS_STUB_PORT}`, port: REVIEWS_STUB_PORT, reuseExistingServer: false },
+    { command: `node e2e/ingest-stub.mjs ${INGEST_STUB_PORT}`, port: INGEST_STUB_PORT, reuseExistingServer: false },
     {
       command: `npx next dev -p ${PORT}`,
       url: `http://localhost:${PORT}/constructor`,
@@ -57,6 +60,9 @@ export default defineConfig({
         ORDER_TELEGRAM_CHAT_ID: '',
         NEXT_PUBLIC_YM_COUNTER_ID: '',
         ORDER_LEDGER_TOKEN: 'e2e-ledger-password',
+        ORDERS_INGEST_TOKEN: 'e2e-ingest',
+        ORDERS_INGEST_URL: `http://localhost:${INGEST_STUB_PORT}/api/orders/site`,
+        ORDERS_INGEST_RETRY_MS: '300',
         ORDER_PROMOCODE_API_URL: `http://localhost:${PROMOCODE_STUB_PORT}`,
         AVITO_API_URL: `http://localhost:${REVIEWS_STUB_PORT}`,
         AVITO_CLIENT_ID: 'e2e-client',
