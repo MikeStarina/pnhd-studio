@@ -9,7 +9,9 @@ import AuthInit from "@/components/shared-components/auth/auth-init";
 import Script from "next/script";
 import { SITE_INFO } from "@/app/constants";
 import CookieNotice from "@/components/site/cookie-notice/cookie-notice";
-import { ANALYTICS_OFF_KEY, METRIKA_ID } from "@/components/site/analytics";
+import { ANALYTICS_OFF_KEY, ANALYTICS_QUIET_JS, METRIKA_ID } from "@/components/site/analytics";
+import { STAFF_HINT_KEY } from "@/components/shared-components/auth/admin-area";
+import AnalyticsGate from "@/components/site/analytics-gate";
 import { SiteGoals } from "@/components/site/site-goals";
 import ContactButton from "@/components/site/contact-button/contact-button";
 import ChromeGate from "@/components/site/chrome-gate";
@@ -52,7 +54,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "document.documentElement.classList.add('js-reveal');setTimeout(function(){if(!window.__revealReady)document.documentElement.classList.add('reveal-all')},3000);",
+              `document.documentElement.classList.add('js-reveal');try{if(localStorage.getItem('${STAFF_HINT_KEY}')==='1')document.documentElement.setAttribute('data-staff','')}catch(e){}setTimeout(function(){if(!window.__revealReady)document.documentElement.classList.add('reveal-all')},3000);`,
           }}
         />
       </head>
@@ -64,6 +66,7 @@ export default function RootLayout({
           </Suspense>
           <CookieNotice />
           <SiteGoals />
+          <AnalyticsGate />
           <RevealObserver />
           <AnchorLinks />
           <AuthInit />
@@ -76,20 +79,34 @@ export default function RootLayout({
             {/* Год считается на сервере: в браузере в первые часы 1 января он другой, и гидрация не сошлась бы */}
             <SiteFooter year={new Date().getFullYear()} />
           </ChromeGate>
+          {/* Загрузчики аналитики срабатывают один раз. На адресах кабинета они ждут: их запускает AnalyticsGate,
+              когда посетитель выходит на сайт без перезагрузки, — иначе заявка осталась бы без источника. */}
           {/* Roistat и коллтрекинг UIS ставят свои cookie: после отказа в уведомлении о cookie их не загружаем, как и Метрику */}
           <Script id="roistat" strategy="lazyOnload">
-            {`var analyticsOff = false;
+            {`(function () {
+          var done = false;
+          var load = function () {
+          if (done) return; done = true;
+          var analyticsOff = false;
           try { analyticsOff = localStorage.getItem("${ANALYTICS_OFF_KEY}") === "1"; } catch (e) {}
           if (!analyticsOff) (function(w, d, s, h, id) {
     w.roistatProjectId = id; w.roistatHost = h; w.roistatPage = d.location.href; w.roistatReferrer = d.referrer;
     var p = d.location.protocol == "https:" ? "https://" : "http://";
     var u = /^.*roistat_visit=[^;]+(.*)?$/.test(d.cookie) ? "/dist/module.js" : "/api/site/1.0/"+id+"/init?referrer="+encodeURIComponent(d.location.href);
     var js = d.createElement(s); js.charset="UTF-8"; js.async = 1; js.src = p+h+u; var js2 = d.getElementsByTagName(s)[0]; js2.parentNode.insertBefore(js, js2);
-})(window, document, 'script', 'cloud.roistat.com', '86cd2ab6047bc5c2f8ea632e1183ac10');`
+})(window, document, 'script', 'cloud.roistat.com', '86cd2ab6047bc5c2f8ea632e1183ac10');
+          };
+          (window.__analyticsLoaders = window.__analyticsLoaders || []).push(load);
+          if (!${ANALYTICS_QUIET_JS}) load();
+          })();`
             }
           </Script>
           <Script async id="metrika-counter" strategy="afterInteractive">
-            {`var analyticsOff = false;
+            {`(function () {
+          var done = false;
+          var load = function () {
+          if (done) return; done = true;
+          var analyticsOff = false;
           try { analyticsOff = localStorage.getItem("${ANALYTICS_OFF_KEY}") === "1"; } catch (e) {}
           if (analyticsOff) { window.ym = window.ym || function () {}; } else {
           (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
@@ -108,6 +125,10 @@ export default function RootLayout({
                 ecommerce:"dataLayer"
           });
           }
+          };
+          (window.__analyticsLoaders = window.__analyticsLoaders || []).push(load);
+          if (!${ANALYTICS_QUIET_JS}) load();
+          })();
           window.dataLayer = window.dataLayer || [];
           `}
           </Script>
@@ -118,14 +139,22 @@ export default function RootLayout({
             }}
           />
           <Script id="uiscom" strategy="lazyOnload">
-            {`var analyticsOff = false;
+            {`(function () {
+          var done = false;
+          var load = function () {
+          if (done) return; done = true;
+          var analyticsOff = false;
           try { analyticsOff = localStorage.getItem("${ANALYTICS_OFF_KEY}") === "1"; } catch (e) {}
           if (!analyticsOff) {
             var cs = document.createElement("script");
             cs.async = true;
             cs.src = "https://app.uiscom.ru/static/cs.min.js?k=79obNG5YrzIplUgKXZYSiPbK7agWm7Dk";
             document.body.appendChild(cs);
-          }`}
+          }
+          };
+          (window.__analyticsLoaders = window.__analyticsLoaders || []).push(load);
+          if (!${ANALYTICS_QUIET_JS}) load();
+          })();`}
           </Script>
         </body>
       </ReduxProvider>

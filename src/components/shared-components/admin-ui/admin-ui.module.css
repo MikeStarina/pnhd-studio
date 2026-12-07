@@ -16,6 +16,65 @@
   box-sizing: border-box;
 }
 
+/* Админка: шапки сайта нет, сверху узкая полоса с логотипом и ссылкой на сайт.
+   data-pending — /profile до ответа о роли: вид админки только у того, кто уже входил администратором (html[data-staff]) */
+.shell[data-admin],
+:global(html[data-staff]) .shell[data-pending] {
+  row-gap: 20px;
+  padding-top: var(--header-offset);
+}
+
+.shell[data-admin] .nav,
+:global(html[data-staff]) .shell[data-pending] .nav {
+  top: var(--header-offset);
+}
+
+:global(html:not([data-staff])) .shell[data-pending] .topbar {
+  display: none;
+}
+
+.topbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--tap-target);
+}
+
+.topbarLogo {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+}
+
+.topbarLogo img {
+  display: block;
+  width: auto;
+  height: var(--admin-logo-height);
+}
+
+.topbarLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap-target);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-ink-64);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--duration) var(--ease);
+}
+
+.topbarLogo:focus-visible,
+.topbarLink:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 4px;
+}
+
 .nav {
   position: sticky;
   top: calc(var(--header-height) + var(--header-gap));
@@ -86,7 +145,7 @@
 .headText {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -112,22 +171,35 @@
 }
 
 .title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--display-m);
+  font-size: var(--admin-title);
   font-weight: var(--weight-black);
   line-height: var(--display-leading);
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 
+/* Сколько записей в разделе: чёрная таблетка с числом по центру высоты заголовка. */
 .count {
-  margin-left: 0.25em;
+  display: inline-flex;
+  align-items: center;
+  height: var(--count-pill-height);
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-white);
   font-family: var(--font-text);
-  font-size: var(--text-l);
-  font-weight: var(--weight-medium);
-  vertical-align: top;
-  color: var(--color-ink-64);
+  font-size: var(--text-m);
+  font-weight: var(--weight-bold);
+  line-height: var(--count-pill-height);
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  white-space: nowrap;
 }
 
 .lead {
@@ -862,7 +934,8 @@
     background: var(--color-white);
   }
 
-  .back:hover {
+  .back:hover,
+  .topbarLink:hover {
     color: var(--color-ink);
   }
 
