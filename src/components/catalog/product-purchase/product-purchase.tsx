@@ -11,9 +11,8 @@ import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
 import { actions as utilActions } from '@/redux/utils-slice/utils.slice';
 import { rub } from '../data';
 import { track, trackAdd, trackDetail } from '@/components/site/analytics';
-import Modal from '../modal/modal';
 import type { SizeChart } from '../size-charts';
-import SizeTable, { SizeScheme, garmentNames } from '../size-chart/size-chart';
+import SizeChartModal from '../size-chart/size-chart-modal';
 import styles from './product-purchase.module.css';
 
 const emptySizes = (item: IProduct) => item.sizes.map(({ name, qty }) => ({ name, qty, userQty: 0 }));
@@ -188,40 +187,7 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChart | null }>
           </>
         )}
       </div>
-      {sizeChart && (
-        <Modal open={chartOpen} onClose={() => setChartOpen(false)} labelledBy="size-chart-title">
-          <div className={styles.chartHead}>
-            <div>
-              <h2 id="size-chart-title" className={styles.chartTitle}>
-                Таблица размеров
-              </h2>
-              <p className={styles.chartModel}>
-                {garmentNames[sizeChart.garment].one} {sizeChart.model}
-              </p>
-            </div>
-            <button type="button" className={styles.chartClose} aria-label="Закрыть таблицу" onClick={() => setChartOpen(false)}>
-              <Icon name="close" size={20} stroke={2} />
-            </button>
-          </div>
-          <div className={styles.chartBody}>
-            <div className={styles.chartTable}>
-              <SizeTable chart={sizeChart} caption={`${garmentNames[sizeChart.garment].one} ${sizeChart.model}`} />
-            </div>
-            <p className={styles.chartNote}>
-              Замеры в&nbsp;сантиметрах, вещь лежит ровно: A&nbsp;— длина по&nbsp;центру, B&nbsp;— ширина по&nbsp;груди от&nbsp;шва
-              до&nbsp;шва
-            </p>
-            <div className={styles.chartScheme}>
-              <SizeScheme garment={sizeChart.garment} />
-            </div>
-            <Link href="/size_chart" className={styles.chartAll} target="_blank">
-              Все таблицы размеров
-              <Icon name="arrowUpRight" size="1.25em" stroke={2} />
-              <span className="visually-hidden"> (откроется в&nbsp;новой вкладке)</span>
-            </Link>
-          </div>
-        </Modal>
-      )}
+      {sizeChart && <SizeChartModal chart={sizeChart} open={chartOpen} onClose={() => setChartOpen(false)} />}
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import { resolveColorHex } from '@/app/utils/product-colors';
+import { normalizeSizeKey } from '@/app/utils/product-sizes';
 import { shapeFor } from '../config/garment-shapes';
 import { sortSizes } from '../model/sizes';
 import type { ApiProduct, Garment, GarmentType, GarmentVariant } from '../model/types';
@@ -59,8 +60,9 @@ function toVariant(p: ApiProduct): GarmentVariant {
     colorName: p.color,
     hex,
     price: p.price,
-    sizes: sortSizes(p.sizes.map((s) => s.name)),
-    stock: Object.fromEntries(p.sizes.filter((s) => Number.isFinite(s.qty)).map((s) => [s.name, Math.max(0, Math.floor(s.qty))])),
+    // Размер — в виде всего сайта (normalizeSizeKey): в админке встречается «2Xl», в каталоге и корзине это «XXL»
+    sizes: sortSizes(p.sizes.map((s) => normalizeSizeKey(s.name))),
+    stock: Object.fromEntries(p.sizes.filter((s) => Number.isFinite(s.qty)).map((s) => [normalizeSizeKey(s.name), Math.max(0, Math.floor(s.qty))])),
     description: tidy(p.description),
     photos: (p.photos ?? []).filter((u) => u.startsWith('http')),
     mockups: { front: abs(p.editor_front_view), back: abs(p.editor_back_view) },

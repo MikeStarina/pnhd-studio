@@ -14,6 +14,17 @@ import {
 import { IProduct, TProductInput } from "@/app/utils/types";
 import { toCategoryArray } from "@/app/utils/product-categories";
 import { toTagArray } from "@/app/utils/product-tags";
+import { normalizeColorKey, resolveColorHex } from "@/app/utils/product-colors";
+import { normalizeSizeKey } from "@/app/utils/product-sizes";
+import {
+  PRODUCT_TYPE_LABELS,
+  STANDARD_COLORS,
+  STANDARD_SIZES,
+  buildProductName,
+  checkProductName,
+  isStandardColor,
+  parseProductName,
+} from "@/app/utils/product-standard";
 import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
 import { revalidateShopData } from "@/app/utils/server-actions";
 import {
@@ -35,18 +46,19 @@ import {
 } from "@/components/shared-components/admin-ui/fields";
 import styles from "./admin-product-form.module.css";
 
-const PRODUCT_TYPES = [
-  { label: "Футболка", value: "tshirt" },
-  { label: "Лонгслив", value: "longsleeve" },
-  { label: "Свитшот", value: "sweatshirt" },
-  { label: "Худи", value: "hoodie" },
-  { label: "Шоппер", value: "totebag" },
-  { label: "Кепка", value: "cap" },
-];
+const PRODUCT_TYPES = Object.entries(PRODUCT_TYPE_LABELS).map(([value, label]) => ({ label, value }));
+
+const COLOR_OPTIONS = STANDARD_COLORS.map((color) => ({ value: color, label: color }));
+const SIZE_OPTIONS = STANDARD_SIZES.map((size) => ({ value: size, label: size }));
+const CUSTOM_SIZE = "__custom";
+
+type SizeRow = { name: string; qty: string; custom: boolean };
 
 type FormState = {
   slug: string;
   name: string;
+  model: string;
+  composition: string;
   oneCCode: string;
   internal_id: string;
   description: string;
@@ -72,7 +84,7 @@ type FormState = {
   editor_back_view: string;
   editor_lsleeve_view: string;
   editor_rsleeve_view: string;
-  sizes: Array<{ name: string; qty: string }>;
+  sizes: SizeRow[];
   friends: string;
 };
 
@@ -86,6 +98,8 @@ const EDITOR_VIEWS = [
 const emptyForm = (): FormState => ({
   slug: "",
   name: "",
+  model: "",
+  composition: "",
   oneCCode: "",
   internal_id: "",
   description: "",
@@ -106,13 +120,19 @@ const emptyForm = (): FormState => ({
   editor_back_view: "",
   editor_lsleeve_view: "",
   editor_rsleeve_view: "",
-  sizes: [{ name: "", qty: "0" }],
+  sizes: [{ name: "", qty: "0", custom: false }],
   friends: "",
 });
+
+const toSizeRow = (name: string, qty: string): SizeRow => {
+  const normalized = normalizeSizeKey(name);
+  return { name: normalized, qty, custom: Boolean(normalized) && !STANDARD_SIZES.includes(normalized) };
+};
 
 const productToForm = (product: IProduct): FormState => ({
   slug: product.slug ?? "",
   name: product.name ?? "",
+  ...parseProductName(product.name ?? "", product.type ?? "tshirt"),
   oneCCode: product.oneCCode ?? "",
   internal_id: product.internal_id ?? "",
   description: product.description ?? "",
@@ -141,11 +161,8 @@ const productToForm = (product: IProduct): FormState => ({
   editor_lsleeve_view: product.editor_lsleeve_view ?? "",
   editor_rsleeve_view: product.editor_rsleeve_view ?? "",
   sizes: product.sizes?.length
-    ? product.sizes.map((s) => ({
-        name: s.name ?? "",
-        qty: String(s.qty ?? 0),
-      }))
-    : [{ name: "", qty: "0" }],
+    ? product.sizes.map((s) => toSizeRow(s.name ?? "", String(s.qty ?? 0)))
+    : [{ name: "", qty: "0", custom: false }],
   friends: product.friends ?? "",
 });
 
@@ -187,7 +204,7 @@ const formToPayload = (form: FormState): TProductInput => {
       depth: toNum(form.shippingParams.depth),
     },
     stock: form.stock.trim() || "studio",
-    color: form.color.trim(),
+    color: isStandardColor(form.color) ? normalizeColorKey(form.color) : form.color.trim(),
     category: form.category,
     tags: form.tags,
     isForPrinting: form.isForPrinting,
@@ -200,7 +217,7 @@ const formToPayload = (form: FormState): TProductInput => {
     editor_rsleeve_view: form.editor_rsleeve_view.trim(),
     sizes: form.sizes
       .filter((s) => s.name.trim())
-      .map((s) => ({ name: s.name.trim(), qty: toNum(s.qty) })),
+      .map((s) => ({ name: normalizeSizeKey(s.name), qty: toNum(s.qty) })),
     friends: form.friends.trim(),
   };
 };
@@ -223,6 +240,13 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
   const [formError, setFormError] = useState("");
   const [uploadField, setUploadField] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState("");
+  const [sizeErrors, setSizeErrors] = useState<Record<number, string>>({});
+  // Название собирается само, пока его не поправили руками. У готового названия по стандарту автосборка включена.
+  const [nameAuto, setNameAuto] = useState(() => {
+    if (!product) return true;
+    const start = productToForm(product);
+    return start.name === buildProductName(start);
+  });
 
   const [createProduct, { isLoading: isCreating, error: createError }] =
     useCreateProductMutation();
@@ -243,12 +267,22 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
   // Keyed by id only: photo actions refetch the product, and re-syncing on
   // every refetch would wipe unsaved edits in the rest of the form.
   useEffect(() => {
-    if (product) setForm(productToForm(product));
+    if (product) {
+      const next = productToForm(product);
+      setForm(next);
+      setNameAuto(next.name === buildProductName(next));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product?._id]);
 
+  const NAME_PARTS: Array<keyof FormState> = ["type", "color", "model", "composition"];
+
   const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [key]: value };
+      const rebuilt = buildProductName(next);
+      return nameAuto && NAME_PARTS.includes(key) && next.model.trim() ? { ...next, name: rebuilt } : next;
+    });
     setFieldErrors((prev) => (key in prev ? { ...prev, [key]: undefined } : prev));
     setSuccessMessage("");
     setFormError("");
@@ -349,6 +383,19 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
       setFormError("Заполни отмеченные поля");
       return;
     }
+    const seenSizes = new Set<string>();
+    const duplicates: Record<number, string> = {};
+    form.sizes.forEach((size, index) => {
+      const key = normalizeSizeKey(size.name);
+      if (!key) return;
+      if (seenSizes.has(key)) duplicates[index] = "Такой размер уже\u00A0есть";
+      seenSizes.add(key);
+    });
+    setSizeErrors(duplicates);
+    if (Object.keys(duplicates).length > 0) {
+      setFormError("Размеры не\u00A0должны повторяться");
+      return;
+    }
     const namedSizes = form.sizes.filter((s) => s.name.trim());
     if (namedSizes.length < 1) {
       setFormError("Добавь хотя бы один\u00A0размер");
@@ -393,11 +440,27 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
   const isSaving = isCreating || isUpdating;
   const isPhotoBusy = isUploading || isDeletingPhoto || isUpdating;
 
-  const updateSize = (index: number, patch: Partial<FormState["sizes"][number]>) =>
+  const updateSize = (index: number, patch: Partial<SizeRow>) => {
     setField(
       "sizes",
       form.sizes.map((size, i) => (i === index ? { ...size, ...patch } : size))
     );
+    setSizeErrors({});
+  };
+
+  const colorIsStandard = isStandardColor(form.color);
+  const colorSelectValue = colorIsStandard ? normalizeColorKey(form.color) : form.color.trim();
+  const colorOptions =
+    form.color.trim() && !colorIsStandard
+      ? [{ value: colorSelectValue, label: colorSelectValue }, ...COLOR_OPTIONS]
+      : COLOR_OPTIONS;
+  const colorHex = form.color.trim() ? resolveColorHex(form.color) : null;
+  const nameWarning = checkProductName(form.name, form.type, form.color);
+
+  const assembleName = () => {
+    setNameAuto(true);
+    setField("name", buildProductName(form));
+  };
 
   return (
     <>
@@ -419,13 +482,63 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
       <AdminForm onSubmit={submitHandler} busy={isSaving}>
         <AdminSection title="Основное">
           <AdminGrid>
-            <TextField
-              label="Название"
-              error={fieldErrors.name}
+            <SelectField
+              label="Тип"
               required
-              value={form.name}
-              onChange={(value) => setField("name", value)}
+              value={form.type}
+              options={PRODUCT_TYPES}
+              onChange={(value) => setField("type", value)}
             />
+            <SelectField
+              label="Цвет"
+              error={fieldErrors.color}
+              required
+              placeholder="Выбери цвет"
+              value={colorSelectValue}
+              options={colorOptions}
+              hint={
+                form.color.trim() ? (
+                  <span className={styles.colorHint}>
+                    {colorHex && <span className={styles.swatch} style={{ background: colorHex }} aria-hidden />}
+                    {colorIsStandard ? "Цвет из\u00A0справочника" : "Цвет не\u00A0из\u00A0справочника"}
+                  </span>
+                ) : undefined
+              }
+              onChange={(value) => setField("color", value)}
+            />
+            <TextField
+              label="Модель"
+              value={form.model}
+              placeholder="REGULAR"
+              hint="Заглавными: REGULAR, OVERSIZE, FREEFIT"
+              onChange={(value) => setField("model", value.toUpperCase())}
+            />
+            <TextField
+              label="Состав"
+              value={form.composition}
+              placeholder="92/8"
+              hint="Необязательно, например 92/8"
+              onChange={(value) => setField("composition", value)}
+            />
+          </AdminGrid>
+          <TextField
+            label="Название"
+            error={fieldErrors.name}
+            required
+            value={form.name}
+            hint="Вид: тип, модель, цвет, состав"
+            onChange={(value) => {
+              setNameAuto(false);
+              setField("name", value);
+            }}
+          />
+          <div className={styles.nameActions}>
+            <AdminButton variant="secondary" small onClick={assembleName} disabled={!form.model.trim()}>
+              Собрать название
+            </AdminButton>
+          </div>
+          {nameWarning && <AdminNotice tone="info">{nameWarning}</AdminNotice>}
+          <AdminGrid>
             <TextField
               label="Slug"
               error={fieldErrors.slug}
@@ -434,20 +547,6 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
               value={form.slug}
               hint="Уникальный идентификатор в&nbsp;адресе страницы"
               onChange={(value) => setField("slug", value)}
-            />
-            <SelectField
-              label="Тип"
-              required
-              value={form.type}
-              options={PRODUCT_TYPES}
-              onChange={(value) => setField("type", value)}
-            />
-            <TextField
-              label="Цвет"
-              error={fieldErrors.color}
-              required
-              value={form.color}
-              onChange={(value) => setField("color", value)}
             />
           </AdminGrid>
           <TextField
@@ -505,12 +604,35 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
           <div className={styles.rows}>
             {form.sizes.map((size, index) => (
               <div key={`size-${index}`} className={styles.row}>
-                <TextField
-                  label="Размер"
-                  required={index === 0}
-                  value={size.name}
-                  onChange={(value) => updateSize(index, { name: value })}
-                />
+                {size.custom ? (
+                  <TextField
+                    label="Размер"
+                    required={index === 0}
+                    error={sizeErrors[index]}
+                    value={size.name}
+                    placeholder="3-4 года 92-98 см"
+                    hint={
+                      <AdminTextButton onClick={() => updateSize(index, { name: "", custom: false })}>
+                        Выбрать из&nbsp;шкалы
+                      </AdminTextButton>
+                    }
+                    onChange={(value) => updateSize(index, { name: value })}
+                  />
+                ) : (
+                  <SelectField
+                    label="Размер"
+                    required={index === 0}
+                    error={sizeErrors[index]}
+                    placeholder="Выбери размер"
+                    value={size.name}
+                    options={[...SIZE_OPTIONS, { value: CUSTOM_SIZE, label: "Детский (ввести текстом)" }]}
+                    onChange={(value) =>
+                      value === CUSTOM_SIZE
+                        ? updateSize(index, { name: "", custom: true })
+                        : updateSize(index, { name: value })
+                    }
+                  />
+                )}
                 <TextField
                   label="Количество"
                   type="number"
@@ -537,7 +659,7 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
           <div>
             <AdminButton
               variant="secondary"
-              onClick={() => setField("sizes", [...form.sizes, { name: "", qty: "0" }])}
+              onClick={() => setField("sizes", [...form.sizes, { name: "", qty: "0", custom: false }])}
             >
               Добавить размер
             </AdminButton>

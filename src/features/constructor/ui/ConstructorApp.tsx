@@ -36,10 +36,11 @@ import { DraftPrompt } from './DraftPrompt';
 import { LayersPanel } from './LayersPanel';
 import { ModelInfo } from './ModelInfo';
 import { MethodPicker, OrderFooter, OrderPanel } from './OrderPanel';
-import { SizeChart } from './SizeChart';
 import { StepGuide, type GuideStep } from './StepGuide';
 import { TemplatePicker } from './TemplatePicker';
 import s from './constructor.module.css';
+import SizeChartModal from '@/components/catalog/size-chart/size-chart-modal';
+import { sizeChartFor } from '@/components/catalog/size-charts';
 
 type StageComponent = typeof import('../canvas/DesignStage').DesignStage;
 let stageLoading: Promise<StageComponent> | null = null;
@@ -109,6 +110,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
   const st = useConstructor();
   const garment = useConstructor(selectGarment);
   const variant = useConstructor(selectVariant);
+  const sizeChartOf = garment ? sizeChartFor(garment) : null;
   const stageRef = useRef<DesignStageHandle>(null);
   const [DesignStage, setDesignStage] = useState<StageComponent | null>(null);
   const [stageFailed, setStageFailed] = useState(false);
@@ -867,7 +869,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
           }}
         />
       )}
-      {chartOpen && <SizeChart sizes={variant?.sizes ?? []} onClose={() => setChartOpen(false)} />}
+      {sizeChartOf && <SizeChartModal chart={sizeChartOf} open={chartOpen} onClose={() => setChartOpen(false)} />}
     </div>
   );
 }

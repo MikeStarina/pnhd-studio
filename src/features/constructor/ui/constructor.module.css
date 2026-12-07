@@ -426,8 +426,6 @@
   .swatchCount { top: -2px; right: -2px; }
   .thumb { width: 30px; height: 30px; font-size: 12px; }
   .sumRow { min-height: 36px; padding: 5px 10px 5px 12px; }
-  .chart th, .chart td { padding: 5px 4px; }
-  .chart { font-size: 13px; }
   .btn { padding: 10px 10px; }
 }
 
@@ -447,11 +445,6 @@
   .grip { display: none; }
 }
 
-/* Таблица размеров */
-.chart { width: 100%; border-collapse: collapse; font-size: 14px; text-align: center; }
-.chart th, .chart td { padding: 8px 6px; border-bottom: 1px solid var(--line); }
-.chart thead th { font-size: 12px; color: var(--muted); font-weight: 700; }
-.chart tbody th { text-align: left; font-weight: 800; }
 .layers[hidden] { display: none; }
 @media (max-width: 900px) { .desktopOnly { display: none; } }
 
