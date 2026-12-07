@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { PNHD_API_URL } from '@/features/constructor/api/catalog';
 import { retryAfter } from '../_lib/limit';
+import { ORDER_NUMBER } from '../_lib/number';
 import { confirmationMail } from '../_lib/mail/confirmation';
 import { dropDrafts, markSent, readDrafts, wasSent } from '../_lib/mail/drafts';
 import { sendMail } from '../_lib/mail/send';
@@ -57,7 +58,8 @@ async function confirm(body: Body, key: string) {
   const items = [...designItems, ...catalogItems];
   const data: ConfirmationMail = {
     to: first?.email ?? body.email,
-    numbers: drafts.map((d) => d.number),
+    // В смешанном заказе покупатель видит один номер — заявки с принтом; номер заказа каталога — когда он один.
+    numbers: drafts.length ? drafts.map((d) => d.number) : body.catalog?.number ? [body.catalog.number] : [],
     items,
     delivery,
     total: items.reduce((sum, x) => sum + x.total, 0) + (delivery.price ?? 0),
@@ -79,7 +81,7 @@ interface CatalogLine { productId: string; sizes: Array<[string, number]>; print
 interface Body {
   email: string;
   designs: string[];
-  catalog: { id: string; items: CatalogLine[] } | null;
+  catalog: { id: string; number?: string; items: CatalogLine[] } | null;
   delivery: ConfirmationMail['delivery'];
 }
 
@@ -117,7 +119,8 @@ function parseCatalog(raw: unknown): Body['catalog'] | undefined {
     const prints = Number.isInteger(x.prints) ? Math.min(Math.max(x.prints as number, 0), 4) : 0;
     return sizes.length && total !== null && fullTotal !== null ? { productId: x.productId, sizes, prints, total, fullTotal } : null;
   });
-  return items.every((x) => x !== null) ? { id, items: items as CatalogLine[] } : undefined;
+  const number = typeof raw.number === 'string' && ORDER_NUMBER.test(raw.number) ? raw.number : undefined;
+  return items.every((x) => x !== null) ? { id, number, items: items as CatalogLine[] } : undefined;
 }
 
 interface ApiProduct { _id: string; name: string; color?: string; photos?: string[]; image_url?: string }

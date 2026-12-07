@@ -266,7 +266,7 @@ const AdminOrdersList: React.FC = () => {
                   <AdminCell kind="main">
                     <span className={styles.numberCell}>
                       <Link href={`/profile/orders/${item._id}`}>
-                        {item.source === "constructor" ? item.shortId : <>№&nbsp;{item.shortId}</>}
+                        {item.shortId.startsWith("ST-") ? item.shortId : <>№&nbsp;{item.shortId}</>}
                       </Link>
                       <AdminBadge tone="off">{SOURCE_LABEL[item.source]}</AdminBadge>
                       {item.isTest && <AdminBadge tone="off">Тестовая</AdminBadge>}
