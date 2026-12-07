@@ -32,10 +32,10 @@ export const modelsWord = (n: number) => {
   return 'моделей';
 };
 
-/** Товары витрины: с адресом и ценой, по порядку из админки */
+/** Товары витрины: с адресом, по порядку из админки (без цены отсекает загрузка товаров) */
 export const sortForShop = (products: IProduct[]) =>
   products
-    .filter((product) => product.slug && product.price > 0)
+    .filter((product) => product.slug)
     .sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity));
 
 export const getTags = async (): Promise<ITag[]> => {
