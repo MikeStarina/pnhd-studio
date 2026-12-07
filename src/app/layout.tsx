@@ -60,6 +60,7 @@ export default function RootLayout({
       </head>
       <ReduxProvider>
         <body>
+          <a className="skip-link" href="#main">Перейти к&nbsp;содержимому</a>
           <ContactButton />
           <Suspense>
             <PromocodeNotice />
@@ -74,7 +75,7 @@ export default function RootLayout({
           <ChromeGate part="header">
             <SiteHeader />
           </ChromeGate>
-          <main>{children}</main>
+          <main id="main" tabIndex={-1}>{children}</main>
           <ChromeGate part="footer">
             {/* Год считается на сервере: в браузере в первые часы 1 января он другой, и гидрация не сошлась бы */}
             <SiteFooter year={new Date().getFullYear()} />
