@@ -34,6 +34,7 @@ const COLOR = {
   zero: "FFF8D7DA",
   zeroInk: "FF8A1C24",
   low: "FFFFF1C2",
+  white: "FFFFFFFF",
 };
 
 /** «2Xl» и «XXL» — один столбец: ключ сравнения размеров без регистра и с синонимами. */
@@ -169,6 +170,12 @@ const fillStockSheet = (sheet: Worksheet, products: IProduct[], title: string) =
             }
             const qty = own.get(key)?.qty;
             cell.value = typeof qty === "number" ? qty : null;
+            // Предпросмотр macOS и часть программ не показывают условное форматирование — цвет на момент выгрузки
+            // задаём заливкой, а условное форматирование ниже перекрашивает клетку после правки.
+            if (qty === 0) {
+              cell.fill = fill(COLOR.zero);
+              cell.font = { color: { argb: COLOR.zeroInk } };
+            } else if (typeof qty === "number" && qty > 0 && qty <= 3) cell.fill = fill(COLOR.low);
             cell.dataValidation = {
               type: "whole",
               operator: "greaterThanOrEqual",
@@ -212,6 +219,12 @@ const fillStockSheet = (sheet: Worksheet, products: IProduct[], title: string) =
         priority: 2,
         formulae: [`AND(ISNUMBER(${first}),${first}>0,${first}<=3)`],
         style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb: COLOR.low } } },
+      },
+      {
+        type: "expression",
+        priority: 3,
+        formulae: [`AND(ISNUMBER(${first}),${first}>3)`],
+        style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb: COLOR.white } }, font: { color: { argb: COLOR.ink } } },
       },
     ],
   });
