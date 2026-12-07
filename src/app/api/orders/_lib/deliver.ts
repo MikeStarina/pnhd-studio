@@ -1,3 +1,4 @@
+import { sendLedgerOnce } from './backend';
 import { sendToBitrix, type BitrixProgress } from './bitrix';
 import { dropOldEvents, logEvent } from './events';
 import { dropStaleDrafts } from './mail/drafts';
@@ -112,6 +113,7 @@ export function ensureRetryLoop(): void {
   }, RETRY_EVERY_MS);
   loop.__orderRetryLoop.unref?.();
   void retryPending().catch(() => undefined);
+  void sendLedgerOnce().catch((e) => console.error('[order] ledger copy failed:', e));
 }
 
 /** Заявка для лога сервера — когда каналы не настроены. */

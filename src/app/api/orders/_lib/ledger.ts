@@ -15,7 +15,7 @@ export type OrderSource = 'constructor' | 'cart';
 export const orderSource = (page: string): OrderSource =>
   /^\/(checkout|cart)(\/|$)/.test(page ? new URL(page).pathname : '') ? 'cart' : 'constructor';
 
-interface LedgerEntry {
+export interface LedgerEntry {
   number: string;
   receivedAt: string;
   source: OrderSource;
@@ -41,7 +41,7 @@ export async function recordOrder(o: Order): Promise<void> {
 const SOURCE_LABEL: Record<OrderSource, string> = { constructor: 'Конструктор', cart: 'Корзина' };
 
 /** Записи журнала; заявка, принятая дважды (сбой хранилища и повторная отправка), — одна, первая. */
-async function readLedger(): Promise<LedgerEntry[]> {
+export async function readLedger(): Promise<LedgerEntry[]> {
   const text = await readFile(FILE, 'utf8').catch(() => '');
   const seen = new Set<string>();
   return text.split('\n').filter(Boolean).flatMap((line) => {

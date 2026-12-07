@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { forwardToBackend } from './_lib/backend';
+import { forwardToBackend, sendLedgerOnce } from './_lib/backend';
 import { deliverAndMark, ensureRetryLoop, hasChannel, logOrder } from './_lib/deliver';
 import { logEvent } from './_lib/events';
 import { BadOrder, DuplicateOrder, parseOrder, type Order } from './_lib/parse';
@@ -61,8 +61,11 @@ export async function POST(req: Request) {
 
   // Копия в базе бэкенда для админки — только у принятой заявки: в фоне, сбой на приём и доставку не влияет (см. _lib/backend.ts).
   const { number } = order;
-  const copyToBackend = () =>
+  const copyToBackend = () => {
     void forwardToBackend(order).catch((e) => console.error('[order]', number, 'backend copy failed:', e));
+    // Журнал прежних заявок — один раз (см. sendLedgerOnce): здесь на случай, если попытка при старте сервера сорвалась.
+    void sendLedgerOnce().catch((e) => console.error('[order] ledger copy failed:', e));
+  };
 
   if (!hasChannel()) {
     logOrder(order);
