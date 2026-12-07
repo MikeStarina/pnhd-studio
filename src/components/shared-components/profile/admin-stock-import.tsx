@@ -1,7 +1,8 @@
 "use client";
 import React, { useRef, useState } from "react";
-import { useImportProductStockMutation } from "@/api/api";
+import { useGetProductsQuery, useImportProductStockMutation } from "@/api/api";
 import { parseStockCsv } from "@/app/utils/stock-csv";
+import { isXlsx, parseStockXlsx, StockFileResult } from "@/app/utils/stock-xlsx";
 import { revalidateShopData } from "@/app/utils/server-actions";
 import { IStockImportResult, IStockRow } from "@/app/utils/types";
 import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
@@ -35,15 +36,18 @@ type Step =
 
 const AdminStockImport: React.FC = () => {
   const [importStock] = useImportProductStockMutation();
+  const products = useGetProductsQuery();
   const [step, setStep] = useState<Step>({ name: "pick" });
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<IStockRow[]>([]);
+  const [where, setWhere] = useState<Map<number, string>>(new Map());
   const [message, setMessage] = useState("");
   const busy = useRef(false);
 
   const reset = () => {
     setStep({ name: "pick" });
     setRows([]);
+    setWhere(new Map());
     setFileName("");
     setMessage("");
   };
@@ -68,13 +72,17 @@ const AdminStockImport: React.FC = () => {
     const file = files[0];
     if (!file) return;
     setMessage("");
-    const parsed = parseStockCsv(await file.arrayBuffer());
+    const buffer = await file.arrayBuffer();
+    const parsed: StockFileResult = isXlsx(buffer)
+      ? await parseStockXlsx(buffer, (await products.refetch().unwrap()).data)
+      : parseStockCsv(buffer);
     if (!parsed.ok) {
       setMessage(parsed.message);
       return;
     }
     setFileName(file.name);
     setRows(parsed.rows);
+    setWhere(parsed.where ?? new Map());
     await check(parsed.rows);
   };
 
@@ -105,7 +113,7 @@ const AdminStockImport: React.FC = () => {
     <AdminHead
       title="Загрузка остатков"
       back={{ href: "/profile/products", label: "Товары" }}
-      lead="Скачай остатки, поправь столбец «Остаток» в&nbsp;Excel и&nbsp;загрузи файл обратно. Сначала покажем, что изменится, и&nbsp;только потом применим."
+      lead="Скачай остатки на&nbsp;странице «Товары», впиши новые цифры в&nbsp;белые клетки и&nbsp;загрузи файл обратно. Сначала покажем, что изменится, и&nbsp;только потом применим."
     />
   );
 
@@ -119,9 +127,9 @@ const AdminStockImport: React.FC = () => {
         ) : (
           <AdminSection title="Файл с&nbsp;остатками">
             <FileField
-              title="Выбрать файл CSV"
-              hint="Тот&nbsp;же формат, что при&nbsp;скачивании: столбцы slug, Размер, Остаток"
-              accept=".csv,text/csv"
+              title="Выбрать файл Excel"
+              hint="Файл, скачанный кнопкой «Скачать остатки», в&nbsp;формате .xlsx. Старый CSV тоже подойдёт."
+              accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onFiles={pickFile}
             />
             {rows.length > 0 && (
@@ -168,14 +176,15 @@ const AdminStockImport: React.FC = () => {
 
       {hasErrors && !done && (
         <AdminSection title="Ошибки в&nbsp;файле">
-          <AdminTable columns={["Строка", "slug", "Размер", "Что не так"]}>
+          <AdminTable columns={["Где", "Товар", "Что не так"]}>
             {result.errors.map((error) => (
               <tr key={`${error.row}-${error.slug}-${error.size}`}>
-                <AdminCell label="Строка" kind="muted">
-                  {error.row}
+                <AdminCell label="Где" kind="muted">
+                  {where.get(error.row) ?? `строка ${error.row}, ${error.size}`}
                 </AdminCell>
-                <AdminCell label="slug">{error.slug}</AdminCell>
-                <AdminCell label="Размер">{error.size}</AdminCell>
+                <AdminCell label="Товар">
+                  {products.data?.data.find((p) => p.slug === error.slug)?.name ?? error.slug}
+                </AdminCell>
                 <AdminCell label="Что не так">{error.message}</AdminCell>
               </tr>
             ))}

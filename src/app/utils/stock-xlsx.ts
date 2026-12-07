@@ -1,0 +1,322 @@
+import type { CellValue, Worksheet } from "exceljs";
+import { IProduct, IStockRow } from "@/app/utils/types";
+import { MAX_STOCK_ROWS } from "@/app/utils/stock-csv";
+
+/**
+ * Остатки в Excel — «шахматка»: строка на товар, размеры в столбцах.
+ * Скрытый столбец A держит slug, строка шапки отмечена в нём словом «slug»: по ним файл и читается обратно.
+ * Детские размеры (по возрасту) — на отдельном листе со своими столбцами.
+ */
+const SLUG_COL = 1;
+const FIRST_SIZE_COL = 5;
+const HEADER = ["slug", "Товар", "Цвет", "Код 1С"];
+const TOTAL = "Всего";
+
+const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL", "5XL", "ONE SIZE"];
+const SIZE_ALIASES: Record<string, string> = { "2XL": "XXL", "3XL": "XXXL", XXXXL: "4XL" };
+
+const BLOCKS: [type: string, title: string][] = [
+  ["tshirt", "Футболки"],
+  ["longsleeve", "Лонгсливы"],
+  ["sweatshirt", "Свитшоты"],
+  ["hoodie", "Худи"],
+  ["totebag", "Шопперы"],
+];
+const OTHER_BLOCK = "Другое";
+
+const COLOR = {
+  ink: "FF1A1A1A",
+  muted: "FF6B6B6B",
+  header: "FFE9E9E9",
+  block: "FFF4F4F4",
+  absent: "FFD9D9D9",
+  border: "FFBFBFBF",
+  zero: "FFF8D7DA",
+  zeroInk: "FF8A1C24",
+  low: "FFFFF1C2",
+};
+
+/** «2Xl» и «XXL» — один столбец: ключ сравнения размеров без регистра и с синонимами. */
+export const sizeKey = (name: string) => {
+  const upper = name.trim().replace(/\s+/g, " ").toUpperCase();
+  return SIZE_ALIASES[upper] ?? upper;
+};
+
+const isKidsSize = (name: string) => /\d\s*(лет|года?|мес)/i.test(name);
+
+const compareSizes = (a: string, b: string) => {
+  const rankA = SIZE_ORDER.indexOf(sizeKey(a));
+  const rankB = SIZE_ORDER.indexOf(sizeKey(b));
+  if (rankA >= 0 || rankB >= 0) return (rankA < 0 ? 99 : rankA) - (rankB < 0 ? 99 : rankB);
+  const numA = Number(a.match(/\d+/)?.[0] ?? Infinity);
+  const numB = Number(b.match(/\d+/)?.[0] ?? Infinity);
+  return numA !== numB ? numA - numB : a.localeCompare(b, "ru");
+};
+
+const moscow = (date: Date, withTime: boolean) =>
+  date.toLocaleString("ru-RU", {
+    timeZone: "Europe/Moscow",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+  });
+
+export const stockFileName = (now: Date) => `Остатки ${moscow(now, false)}.xlsx`;
+
+const columnLetter = (col: number) => {
+  let rest = col;
+  let letters = "";
+  while (rest > 0) {
+    letters = String.fromCharCode(65 + ((rest - 1) % 26)) + letters;
+    rest = Math.floor((rest - 1) / 26);
+  }
+  return letters;
+};
+
+const fill = (argb: string) => ({ type: "pattern" as const, pattern: "solid" as const, fgColor: { argb } });
+const thin = { style: "thin" as const, color: { argb: COLOR.border } };
+const box = { top: thin, left: thin, bottom: thin, right: thin };
+
+const fillStockSheet = (sheet: Worksheet, products: IProduct[], title: string) => {
+  const labels = new Map<string, string>();
+  products
+    .flatMap((p) => p.sizes ?? [])
+    .forEach((s) => {
+      const key = sizeKey(s.name);
+      if (!labels.has(key)) labels.set(key, SIZE_ORDER.includes(key) ? key : s.name.trim());
+    });
+  const sizes = [...labels].sort(([, a], [, b]) => compareSizes(a, b));
+  const totalCol = FIRST_SIZE_COL + sizes.length;
+  const lastSize = columnLetter(totalCol - 1);
+  const wideHeaders = sizes.some(([, label]) => label.length > 8);
+
+  sheet.columns = [
+    { width: 4, hidden: true },
+    { width: 36 },
+    { width: 14 },
+    { width: 14 },
+    ...sizes.map(() => ({ width: wideHeaders ? 12 : 8 })),
+    { width: 9 },
+  ];
+  sheet.views = [{ state: "frozen", xSplit: FIRST_SIZE_COL - 1, ySplit: 3 }];
+  sheet.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "3:3" };
+
+  sheet.getCell("B1").value = title;
+  sheet.getCell("B1").font = { bold: true, size: 14, color: { argb: COLOR.ink } };
+  sheet.getCell("B2").value =
+    "Меняй только белые клетки с цифрами. Серая клетка — у товара нет такого размера. Подробнее — на листе «Как пользоваться».";
+  sheet.getCell("B2").font = { color: { argb: COLOR.muted } };
+
+  const header = sheet.getRow(3);
+  header.values = [...HEADER, ...sizes.map(([, label]) => label), TOTAL];
+  header.height = wideHeaders ? 32 : 20;
+  header.eachCell((cell, col) => {
+    cell.font = { bold: true, color: { argb: COLOR.ink } };
+    cell.fill = fill(COLOR.header);
+    cell.border = box;
+    cell.alignment = {
+      vertical: "middle",
+      horizontal: col >= FIRST_SIZE_COL ? "center" : "left",
+      wrapText: true,
+    };
+  });
+
+  const byBlock = new Map<string, IProduct[]>();
+  products.forEach((p) => {
+    const block = BLOCKS.find(([type]) => type === p.type)?.[1] ?? OTHER_BLOCK;
+    byBlock.set(block, [...(byBlock.get(block) ?? []), p]);
+  });
+  const blockOrder = [...BLOCKS.map(([, block]) => block), OTHER_BLOCK];
+
+  blockOrder
+    .filter((block) => byBlock.has(block))
+    .forEach((block) => {
+      const titleRow = sheet.addRow([null, block]);
+      for (let col = 2; col <= totalCol; col += 1) titleRow.getCell(col).fill = fill(COLOR.block);
+      titleRow.getCell(2).font = { bold: true, color: { argb: COLOR.ink } };
+
+      byBlock
+        .get(block)!
+        .sort((a, b) => a.name.localeCompare(b.name, "ru"))
+        .forEach((p) => {
+          const own = new Map((p.sizes ?? []).map((s) => [sizeKey(s.name), s.qty]));
+          const row = sheet.addRow([p.slug, p.name, p.color || null, p.oneCCode || null]);
+          sizes.forEach(([key], index) => {
+            const cell = row.getCell(FIRST_SIZE_COL + index);
+            cell.border = box;
+            cell.alignment = { horizontal: "center" };
+            if (!own.has(key)) {
+              cell.fill = fill(COLOR.absent);
+              return;
+            }
+            const qty = own.get(key);
+            cell.value = typeof qty === "number" ? qty : null;
+            cell.dataValidation = {
+              type: "whole",
+              operator: "greaterThanOrEqual",
+              formulae: [0],
+              allowBlank: true,
+              showErrorMessage: true,
+              errorTitle: "Остаток",
+              error: "Остаток — целое число от 0.",
+            };
+          });
+          const total = row.getCell(totalCol);
+          total.value = {
+            formula: `SUM(${columnLetter(FIRST_SIZE_COL)}${row.number}:${lastSize}${row.number})`,
+            result: (p.sizes ?? []).reduce((sum, s) => sum + (typeof s.qty === "number" ? s.qty : 0), 0),
+          };
+          total.font = { bold: true };
+          total.alignment = { horizontal: "center" };
+          total.border = box;
+          [2, 3, 4].forEach((col) => {
+            row.getCell(col).border = box;
+            row.getCell(col).font = { color: { argb: col === 2 ? COLOR.ink : COLOR.muted } };
+          });
+        });
+    });
+
+  const first = `${columnLetter(FIRST_SIZE_COL)}4`;
+  sheet.addConditionalFormatting({
+    ref: `${first}:${lastSize}${sheet.rowCount}`,
+    rules: [
+      {
+        type: "expression",
+        priority: 1,
+        formulae: [`AND(ISNUMBER(${first}),${first}=0)`],
+        style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb: COLOR.zero } }, font: { color: { argb: COLOR.zeroInk } } },
+      },
+      {
+        type: "expression",
+        priority: 2,
+        formulae: [`AND(ISNUMBER(${first}),${first}>0,${first}<=3)`],
+        style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb: COLOR.low } } },
+      },
+    ],
+  });
+};
+
+const HOW_TO = [
+  "Как обновить остатки",
+  "",
+  "1. Впиши новые цифры в белые клетки: это остаток в штуках.",
+  "2. Серая клетка — у товара нет такого размера. Новый размер добавь в карточке товара в админке, потом скачай файл заново.",
+  "3. Пустая белая клетка остаток не меняет. Чтобы размер закончился, впиши 0.",
+  "4. Название, цвет и код 1С файл не загружает: их меняют в карточке товара. Новые товары тоже заводят в админке.",
+  "5. Сохрани файл как .xlsx и загрузи: Админка → Товары → «Загрузить остатки». Сначала покажем, что изменится, потом нажмёшь «Применить».",
+  "",
+  "Цвета",
+  "Красная клетка — размер закончился (0).",
+  "Жёлтая клетка — осталось 3 штуки и меньше.",
+  "«Всего» считается само.",
+];
+
+/** Книга Excel с остатками: «Остатки», «Детские» (если есть детские размеры) и «Как пользоваться». */
+export const stockWorkbook = async (products: IProduct[], now: Date): Promise<ArrayBuffer> => {
+  const { default: ExcelJS } = await import("exceljs");
+  const book = new ExcelJS.Workbook();
+  book.creator = "studio.pnhd.ru";
+  book.created = now;
+
+  const kids = products.filter((p) => (p.sizes ?? []).some((s) => isKidsSize(s.name)));
+  const adults = products.filter((p) => !kids.includes(p));
+  const stamp = moscow(now, true);
+  fillStockSheet(book.addWorksheet("Остатки"), adults, `Остатки на ${stamp}`);
+  if (kids.length > 0) fillStockSheet(book.addWorksheet("Детские"), kids, `Детские остатки на ${stamp}`);
+
+  const help = book.addWorksheet("Как пользоваться");
+  help.columns = [{ width: 110 }];
+  HOW_TO.forEach((line) => {
+    const row = help.addRow([line]);
+    row.getCell(1).alignment = { wrapText: true, vertical: "top" };
+    if (line === HOW_TO[0] || line === "Цвета") row.getCell(1).font = { bold: true, size: line === HOW_TO[0] ? 14 : 11 };
+  });
+  help.getCell("A10").fill = fill(COLOR.zero);
+  help.getCell("A11").fill = fill(COLOR.low);
+
+  return book.xlsx.writeBuffer();
+};
+
+const cellText = (value: CellValue): string => {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string") return value.trim();
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === "object" && "result" in value) return cellText(value.result as CellValue);
+  if (typeof value === "object" && "richText" in value) return value.richText.map((part) => part.text).join("").trim();
+  if (typeof value === "object" && "text" in value) return String(value.text).trim();
+  return String(value);
+};
+
+export const isXlsx = (buffer: ArrayBuffer) => {
+  const [p, k] = new Uint8Array(buffer.slice(0, 2));
+  return p === 0x50 && k === 0x4b;
+};
+
+/** where — место остатка в файле для таблицы ошибок; у CSV его нет, там номер строки. */
+export type StockFileResult =
+  | { ok: true; rows: IStockRow[]; where?: Map<number, string> }
+  | { ok: false; message: string };
+
+/**
+ * Читает шахматку: на каждом листе — строки ниже шапки со slug в скрытом столбце.
+ * Пустая клетка остаток не меняет. Размер из столбца сопоставляется с размером товара по sizeKey,
+ * чтобы столбец «XXL» нашёл размер, записанный у товара как «2Xl».
+ */
+export const parseStockXlsx = async (buffer: ArrayBuffer, products: IProduct[]): Promise<StockFileResult> => {
+  const { default: ExcelJS } = await import("exceljs");
+  const book = new ExcelJS.Workbook();
+  try {
+    await book.xlsx.load(buffer);
+  } catch {
+    return { ok: false, message: "Не получилось открыть файл. Сохрани его в Excel как .xlsx и загрузи снова." };
+  }
+  const bySlug = new Map(products.map((p) => [p.slug, p]));
+  const rows: IStockRow[] = [];
+  const where = new Map<number, string>();
+  let sheetsFound = 0;
+
+  book.worksheets.forEach((sheet) => {
+    let sizes: { col: number; label: string }[] | undefined;
+    sheet.eachRow((row) => {
+      const slug = cellText(row.getCell(SLUG_COL).value);
+      if (slug === "slug") {
+        sheetsFound += 1;
+        sizes = [];
+        for (let col = FIRST_SIZE_COL; col <= row.cellCount; col += 1) {
+          const label = cellText(row.getCell(col).value);
+          if (!label || label === TOTAL) break;
+          sizes.push({ col, label });
+        }
+        return;
+      }
+      if (!sizes || !slug) return;
+      const own = bySlug.get(slug)?.sizes ?? [];
+      sizes.forEach(({ col, label }) => {
+        const qty = cellText(row.getCell(col).value).replace(/\s/g, "");
+        if (qty === "") return;
+        const id = rows.length + 1;
+        rows.push({
+          row: id,
+          slug,
+          size: own.find((s) => sizeKey(s.name) === sizeKey(label))?.name ?? label,
+          qty,
+        });
+        where.set(id, `${sheet.name}, строка ${row.number}, ${label}`);
+      });
+    });
+  });
+
+  if (sheetsFound === 0) {
+    return {
+      ok: false,
+      message: "В файле нет листа с остатками. Скачай остатки заново и меняй только цифры в белых клетках.",
+    };
+  }
+  if (rows.length === 0) return { ok: false, message: "В файле нет ни одного остатка." };
+  if (rows.length > MAX_STOCK_ROWS) {
+    return { ok: false, message: `В файле больше ${MAX_STOCK_ROWS} остатков. Раздели его на несколько частей.` };
+  }
+  return { ok: true, rows, where };
+};

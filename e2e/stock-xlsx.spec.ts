@@ -1,0 +1,159 @@
+import { writeFile } from 'node:fs/promises';
+import { expect, test, type Page, type Route } from '@playwright/test';
+import ExcelJS from 'exceljs';
+
+/**
+ * Остатки в Excel: шахматка «товар × размер» → правка → загрузка с предпросмотром.
+ * Запуск: E2E_PORT=3114 npx playwright test e2e/stock-xlsx.spec.ts --project=desktop-1440 (поднимает свой сервер).
+ * Входа нет: «кто вошёл», список товаров и загрузка остатков подставные.
+ */
+const PRODUCTS = [
+  { _id: 'p5', slug: 'kids-test', type: 'tshirt', name: 'Футболка KIDS TEST', color: 'черный', sizes: [{ name: '10-12 лет 128-134 см', qty: 3 }, { name: '3-4 года 92-98 см', qty: 2 }] },
+  { _id: 'p3', slug: 'shopper-test', type: 'totebag', name: 'Шоппер TEST', color: 'хаки', oneCCode: 'НФ-3', sizes: [{ name: 'ONE SIZE', qty: 6 }] },
+  { _id: 'p2', slug: 'futbolka-test-pink', type: 'tshirt', name: 'Футболка TEST розовая', color: 'Розовый', sizes: [{ name: 'M', qty: 10 }, { name: '2Xl', qty: 0 }] },
+  { _id: 'p4', slug: 'hudi-test', type: 'hoodie', name: 'Худи TEST', color: 'черный', sizes: [{ name: 'XS', qty: 1 }, { name: 'XL', qty: 2 }] },
+  { _id: 'p1', slug: 'futbolka-test-white', type: 'tshirt', name: 'Футболка TEST белая', color: 'белый', oneCCode: 'НФ-1', sizes: [{ name: 'L', qty: 5 }, { name: 'M', qty: 7 }, { name: 'S', qty: 3 }] },
+].map((p) => ({ category: [], tags: [], photos: [], price: 1000, ...p }));
+
+const cors = (origin: string) => ({
+  'access-control-allow-origin': origin,
+  'access-control-allow-credentials': 'true',
+  'access-control-allow-headers': 'content-type',
+  'access-control-allow-methods': 'GET,POST,OPTIONS',
+});
+
+const json = (route: Route, origin: string, body: unknown) =>
+  route.fulfill({ status: 200, contentType: 'application/json', headers: cors(origin), body: JSON.stringify(body) });
+
+const mockAdmin = async (page: Page, origin: string) => {
+  await page.route('**/api/auth/me', (route) =>
+    json(route, origin, { user: { _id: 'e2e', email: 'e2e@example.com', name: 'E2E', role: 'admin' } }),
+  );
+  await page.route(/\/api\/products$/, (route) =>
+    route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors(origin) }) : json(route, origin, { data: PRODUCTS }),
+  );
+};
+
+type Cell = string | number | null;
+
+const plain = (value: ExcelJS.CellValue): Cell => {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'object' && 'result' in value) return (value.result as number) ?? null;
+  return value as string | number;
+};
+
+/** Строки листа под шапкой (строка, где в столбце A стоит «slug»), без скрытого столбца slug. */
+const sheetTable = (sheet: ExcelJS.Worksheet) => {
+  const table: { slug: Cell; cells: Cell[] }[] = [];
+  let width = 0;
+  let headerSeen = false;
+  sheet.eachRow({ includeEmpty: false }, (row) => {
+    if (!headerSeen) {
+      if (row.getCell(1).value !== 'slug') return;
+      headerSeen = true;
+      width = row.cellCount;
+    }
+    const cells = Array.from({ length: width - 1 }, (_, i) => plain(row.getCell(i + 2).value));
+    while (cells.length && cells[cells.length - 1] === null) cells.pop();
+    table.push({ slug: plain(row.getCell(1).value), cells });
+  });
+  return table;
+};
+
+const findCell = (sheet: ExcelJS.Worksheet, slug: string, size: string) => {
+  let header: ExcelJS.Row | undefined;
+  let target: ExcelJS.Cell | undefined;
+  sheet.eachRow((row) => {
+    if (row.getCell(1).value === 'slug') header = row;
+    if (row.getCell(1).value !== slug || !header) return;
+    header.eachCell((cell, col) => {
+      if (cell.value === size) target = row.getCell(col);
+    });
+  });
+  if (!target) throw new Error(`Нет клетки ${slug} × ${size}`);
+  return target;
+};
+
+test('остатки: Excel-шахматка с детским листом, правка и загрузка с предпросмотром', async ({ page, baseURL }, testInfo) => {
+  const origin = baseURL!;
+  await mockAdmin(page, origin);
+
+  await page.goto('/profile/products');
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Скачать остатки' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^Остатки \d{2}\.\d{2}\.\d{4}\.xlsx$/);
+
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.readFile((await download.path())!);
+  expect(book.worksheets.map((sheet) => sheet.name)).toEqual(['Остатки', 'Детские', 'Как пользоваться']);
+
+  expect(sheetTable(book.getWorksheet('Остатки')!)).toEqual([
+    { slug: 'slug', cells: ['Товар', 'Цвет', 'Код 1С', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'ONE SIZE', 'Всего'] },
+    { slug: null, cells: ['Футболки'] },
+    { slug: 'futbolka-test-white', cells: ['Футболка TEST белая', 'белый', 'НФ-1', null, 3, 7, 5, null, null, null, 15] },
+    { slug: 'futbolka-test-pink', cells: ['Футболка TEST розовая', 'Розовый', null, null, null, 10, null, null, 0, null, 10] },
+    { slug: null, cells: ['Худи'] },
+    { slug: 'hudi-test', cells: ['Худи TEST', 'черный', null, 1, null, null, null, 2, null, null, 3] },
+    { slug: null, cells: ['Шопперы'] },
+    { slug: 'shopper-test', cells: ['Шоппер TEST', 'хаки', 'НФ-3', null, null, null, null, null, null, 6, 6] },
+  ]);
+  expect(sheetTable(book.getWorksheet('Детские')!)).toEqual([
+    { slug: 'slug', cells: ['Товар', 'Цвет', 'Код 1С', '3-4 года 92-98 см', '10-12 лет 128-134 см', 'Всего'] },
+    { slug: null, cells: ['Футболки'] },
+    { slug: 'kids-test', cells: ['Футболка KIDS TEST', 'черный', null, 2, 3, 5] },
+  ]);
+
+  findCell(book.getWorksheet('Остатки')!, 'futbolka-test-white', 'M').value = 4;
+  findCell(book.getWorksheet('Остатки')!, 'futbolka-test-pink', 'XXL').value = 9;
+  findCell(book.getWorksheet('Детские')!, 'kids-test', '3-4 года 92-98 см').value = 1;
+  const edited = testInfo.outputPath('edited.xlsx');
+  await writeFile(edited, Buffer.from(await book.xlsx.writeBuffer()));
+
+  const sent: { rows: { row: number; slug: string; size: string; qty: string }[]; dryRun: boolean }[] = [];
+  await page.route('**/api/products/stock-import', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors(origin) });
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    const sizeCell = body.rows.find((r: { slug: string; size: string }) => r.slug === 'hudi-test' && r.size === 'XS');
+    return json(route, origin, {
+      data: {
+        applied: !body.dryRun,
+        changes: [
+          { slug: 'futbolka-test-white', name: 'Футболка TEST белая', size: 'M', from: 7, to: 4 },
+          { slug: 'futbolka-test-pink', name: 'Футболка TEST розовая', size: '2Xl', from: 0, to: 9 },
+          { slug: 'kids-test', name: 'Футболка KIDS TEST', size: '3-4 года 92-98 см', from: 2, to: 1 },
+        ],
+        unchanged: 6,
+        errors: body.dryRun && sent.length === 1 ? [{ row: sizeCell.row, slug: 'hudi-test', size: 'XS', message: 'Проверка места ошибки' }] : [],
+      },
+    });
+  });
+
+  await page.goto('/profile/products/stock');
+  await page.locator('input[type="file"]').setInputFiles(edited);
+
+  await expect(page.getByText('Проверка места ошибки')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Остатки, строка 8, XS' })).toBeVisible();
+  const rows = sent[0].rows.map(({ slug, size, qty }) => [slug, size, qty]).sort((a, b) => a.join().localeCompare(b.join()));
+  expect(rows).toEqual([
+    ['futbolka-test-pink', '2Xl', '9'],
+    ['futbolka-test-pink', 'M', '10'],
+    ['futbolka-test-white', 'L', '5'],
+    ['futbolka-test-white', 'M', '4'],
+    ['futbolka-test-white', 'S', '3'],
+    ['hudi-test', 'XL', '2'],
+    ['hudi-test', 'XS', '1'],
+    ['kids-test', '10-12 лет 128-134 см', '3'],
+    ['kids-test', '3-4 года 92-98 см', '1'],
+    ['shopper-test', 'ONE SIZE', '6'],
+  ]);
+
+  await page.getByRole('button', { name: 'Выбрать другой файл' }).click();
+  await page.locator('input[type="file"]').setInputFiles(edited);
+  await expect(page.getByRole('group', { name: 'Что изменится' })).toBeVisible();
+  await expect(page.getByText('Футболка TEST розовая')).toBeVisible();
+  await page.getByRole('button', { name: 'Применить' }).click();
+  await expect(page.getByText(/Готово: обновлено 3/)).toBeVisible();
+  expect(sent.map((body) => body.dryRun)).toEqual([true, true, false]);
+});
