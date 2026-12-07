@@ -1,4 +1,5 @@
-import { expect, test, type Browser } from '@playwright/test';
+import { type Browser } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { openConstructor, orderAndSubmit, readStored, solidPng, uploadImage } from './helpers';
 
 /**
@@ -17,8 +18,9 @@ async function order(browser: Browser, qty: number) {
   const number = await orderAndSubmit(page, { M: qty });
   const { meta } = await readStored(number);
   await page.context().close();
-  const format = meta.order.sides[0].match(/^перед (\S+)/)?.[1] ?? '';
-  return { qty: meta.order.qty, method: meta.order.method, format, perItem: meta.order.lines[0].perItem };
+  const [front] = meta.order.prints;
+  expect(front.side).toBe('front');
+  return { qty: meta.order.qty, method: meta.order.method, format: front.format, perItem: meta.order.lines[0].perItem };
 }
 
 test('сервер считает принт DTF по ступеням тиража: 1, 25 и 120 шт', async ({ browser, isMobile, browserName }) => {

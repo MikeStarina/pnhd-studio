@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
@@ -24,9 +24,9 @@ for (const item of tabs) {
   });
 }
 
-test('на главной блок цен по-прежнему открыт на DTG', async ({ page }) => {
+test('на главной блок цен открыт на первой вкладке — DTF', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('tab', { selected: true })).toHaveText('DTG');
+  await expect(page.getByRole('tab', { selected: true })).toHaveText('DTF');
 });
 
 test('в HTML страницы метода есть цены всех методов, а форматы — обычным текстом', async ({ request }) => {
@@ -44,9 +44,9 @@ test('вкладки переключаются стрелками, скрыты
   await page.goto('/methods/dtf-pechat');
   await page.getByRole('tab', { selected: true }).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { selected: true })).toHaveText('Термотрансфер');
+  await expect(page.getByRole('tab', { selected: true })).toHaveText('DTG');
   await expect(page.getByRole('table')).toHaveCount(1);
-  await expect(page.getByRole('table', { name: /Цены Термотрансфер/ })).toBeVisible();
+  await expect(page.getByRole('table', { name: /Цены DTG/ })).toBeVisible();
 });
 
 for (const path of ['/methods/shelkografiya', '/methods/shelkografiya/shelkografiya-na-futbolkah']) {

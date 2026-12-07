@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Плашка cookie на телефоне перекрывает низ панели фильтров — считаем, что согласие уже дано.
 test.beforeEach(async ({ page }) => {

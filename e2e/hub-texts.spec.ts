@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Слов в <main> после удаления тегов, скриптов и стилей */
 const wordsInMain = (html: string) => {

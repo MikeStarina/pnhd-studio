@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Номер заявки — ST и порядковый номер из четырёх цифр; каждый следующий на единицу больше. */
 test('номера заявок идут по порядку: ST-0001, ST-0002…', async ({ request }) => {

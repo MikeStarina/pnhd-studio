@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { type APIRequestContext } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 const orgId = 'https://studio.pnhd.ru/#organization';
 const orgCard = 'https://yandex.ru/maps/org/183887374171';

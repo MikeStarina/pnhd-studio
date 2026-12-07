@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Телефон 375×812: плашка cookie компактная, на карточке товара название и цена видны без прокрутки. */
 test.beforeEach(() => {

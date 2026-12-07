@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { dragLayer, openConstructor, orderAndSubmit, readStored, solidPng, uploadImage } from './helpers';
 
 /** Габарит верхнего слоя дизайна на экране: центр и размеры. */
@@ -103,7 +104,7 @@ test('у худи карман-кенгуру — отдельная вклад�
   const names = meta.files.map((f) => f.name).join(' ');
   expect(names).toContain('print_pocket');
   expect(names).toContain('preview_0_pocket');
-  expect(meta.order.sides.join(' ')).toContain('карман');
+  expect(meta.order.prints.map((p) => p.side)).toEqual(['pocket']);
 });
 
 test('зип-худи: принт через молнию не «вне зоны», в файле печати под молнией прозрачная полоса', async ({ page }) => {

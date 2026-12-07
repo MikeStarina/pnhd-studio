@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { ORDERS_DIR } from '../playwright.config';
 import { addToCart, fillCheckout, openConstructor, solidPng, uploadImage } from './helpers';
 

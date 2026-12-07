@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /**
  * Путь покупки: корзина переживает перезагрузку и прямой переход, пустая корзина не уводит в каталог,
@@ -262,7 +263,8 @@ test('промокод: бесплатная доставка и скидка т
   await page.getByLabel('Промокод').fill('HOOD');
   await page.getByRole('button', { name: 'Применить' }).click();
   await expect(page.getByText('Промокод HOOD применён')).toBeVisible();
-  await expect(page.getByText('1 718 ₽')).toBeVisible();
+  // Сумма стоит дважды: видимая докручивается до нового значения, вторая — сразу итог для экранного диктора.
+  await expect(page.getByText('1 718 ₽').first()).toBeVisible();
 
   await page.getByLabel('Промокод').fill('FREE');
   await page.getByRole('button', { name: 'Применить' }).click();

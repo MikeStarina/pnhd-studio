@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { type APIRequestContext } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Разметка Service на страницах способов печати: цены только этого способа, из прайса студии на 1–9 шт.
  *  У шелкографии цен в прайсе нет — предложений нет совсем. */

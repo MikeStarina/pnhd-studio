@@ -1,4 +1,5 @@
-import { expect, test, request as playwrightRequest } from '@playwright/test';
+import { request as playwrightRequest } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Dev-сервер шлёт no-store на всё, поэтому проверяем только прод-сборку:
 // NEXT_DIST_DIR=.next-check npx next build && NEXT_DIST_DIR=.next-check npx next start -p 3184

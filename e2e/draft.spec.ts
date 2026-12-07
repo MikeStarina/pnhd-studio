@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { noisePng, openConstructor, uploadImage } from './helpers';
 
 test('фото, которое не помещается в localStorage, переживает перезагрузку: черновик возвращает его целиком', async ({ page }) => {

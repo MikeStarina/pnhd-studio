@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { ORDERS_DIR } from '../playwright.config';
@@ -144,6 +145,8 @@ test('«Нанести принт» из корзины: перезагрузк�
   const add = addButton(page);
   await expect(add).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('dialog', { name: 'Продолжить дизайн?' })).toHaveCount(0);
+  // Кнопка появляется раньше холста, а без холста превью для корзины снять не с чего — нажатие ничего не делает.
+  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
 
   // Возврат фокуса нужен тем, кто идёт с клавиатуры. Нажимаем кнопку с клавиатуры: Safari на macOS
   // по клику мышью фокус на кнопку не ставит, и возвращать его было бы некуда.

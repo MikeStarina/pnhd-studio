@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Каталог из двух цветов одной футболки и худи: slug-и известны заранее. */
 const product = (slug: string, type: string, name: string, color: string, stageColor: string) => ({
