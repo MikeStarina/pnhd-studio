@@ -180,7 +180,11 @@ export async function confirmationMail(data: ConfirmationMail): Promise<Rendered
     siteContacts.company,
   ].filter((line, i, all) => line || all[i - 1]).join('\n');
 
-  return { subject: 'Спасибо за заказ в Пинхэд Студии', html, text, attachments };
+  // Номер в теме: с одинаковой темой почта склеивает письма о разных заявках в одну цепочку.
+  const subject = data.numbers.length
+    ? `${data.numbers.length > 1 ? 'Заявки' : 'Заявка'} ${data.numbers.join(', ')} ${data.numbers.length > 1 ? 'приняты' : 'принята'} — Пинхэд Студия`
+    : 'Спасибо за заказ в Пинхэд Студии';
+  return { subject, html, text, attachments };
 }
 
 /** Отступ над таблицей — пустой строкой: Outlook не применяет margin у таблиц. */
