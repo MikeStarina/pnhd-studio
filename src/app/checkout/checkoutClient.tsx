@@ -358,7 +358,7 @@ const CheckoutPage: React.FC = () => {
         // Файлы для печати — в заявку с первым изделием корзины. Оно уже принято прежде отдельной заявкой — в новой ссылка на неё.
         const withFiles = waiting[0].id === designs[0].id;
         const built = await buildDesignOrder(
-          waiting, designContacts(cart, done.catalog && (done.catalogNumber ?? done.catalog), feedback, !withFiles && printFiles.length ? done.designs.get(designs[0].id) : undefined), number,
+          waiting, designContacts(cart, done.catalog, feedback, !withFiles && printFiles.length ? done.designs.get(designs[0].id) : undefined), number,
           withFiles ? printFiles : [], validPromoCode.name,
         );
         stage = 'send';
