@@ -6,7 +6,7 @@ import {
   useGetCategoriesQuery,
   useGetProductsQuery,
 } from "@/api/api";
-import { apiBaseUrl } from "@/app/utils/constants";
+import { stockFileName, stockWorkbook } from "@/app/utils/stock-xlsx";
 import { productPhotoSources } from "@/app/utils/product-photos";
 import { revalidateShopData } from "@/app/utils/server-actions";
 import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
@@ -73,21 +73,16 @@ const AdminProductsList: React.FC = () => {
     setIsExporting(true);
     setExportError("");
     try {
-      const res = await fetch(`${apiBaseUrl}/api/products/stock.csv`, { credentials: "include" });
-      if (res.status === 401) {
-        // Прямой fetch идёт мимо baseQueryWithAuth: истёкшую сессию ведём на вход сами.
-        window.location.assign("/auth/login");
-        return;
-      }
-      if (res.status === 403) {
-        setExportError("Остатки скачивает только администратор.");
-        return;
-      }
-      if (!res.ok) throw new Error(String(res.status));
-      const url = URL.createObjectURL(await res.blob());
+      // Свежий список, а не кэш страницы: остатки могли поменяться, пока она открыта.
+      const fresh = await refetch().unwrap();
+      const now = new Date();
+      const blob = new Blob([await stockWorkbook(fresh.data, now)], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `stock-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.download = stockFileName(now);
       document.body.append(link);
       link.click();
       link.remove();
