@@ -27,6 +27,7 @@ import {
 } from "@/app/utils/product-standard";
 import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
 import { revalidateShopData } from "@/app/utils/server-actions";
+import { slugify } from "@/app/utils/slug";
 import {
   AdminButton,
   AdminForm,
@@ -242,6 +243,8 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
   const [photoError, setPhotoError] = useState("");
   const [sizeErrors, setSizeErrors] = useState<Record<number, string>>({});
   // Название собирается само, пока его не поправили руками. У готового названия по стандарту автосборка включена.
+  // Slug нового товара идёт за названием, пока его не поправили руками. У готового товара не меняется: это адрес страницы.
+  const [slugAuto, setSlugAuto] = useState(!product);
   const [nameAuto, setNameAuto] = useState(() => {
     if (!product) return true;
     const start = productToForm(product);
@@ -280,9 +283,11 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
   const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => {
       const next = { ...prev, [key]: value };
-      const rebuilt = buildProductName(next);
-      return nameAuto && NAME_PARTS.includes(key) && next.model.trim() ? { ...next, name: rebuilt } : next;
+      const named = nameAuto && NAME_PARTS.includes(key) && next.model.trim() ? { ...next, name: buildProductName(next) } : next;
+      // Состав («92/8») в адрес не идёт
+      return slugAuto && key !== "slug" ? { ...named, slug: slugify(named.name.replace(/\d+\/\d+/g, "")) } : named;
     });
+    if (key === "slug") setSlugAuto(false);
     setFieldErrors((prev) => (key in prev ? { ...prev, [key]: undefined } : prev));
     setSuccessMessage("");
     setFormError("");
@@ -545,7 +550,7 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
               required
               spellCheck={false}
               value={form.slug}
-              hint="Уникальный идентификатор в&nbsp;адресе страницы"
+              hint={slugAuto ? "Заполняется сам из\u00A0названия" : "Уникальный идентификатор в\u00A0адресе страницы"}
               onChange={(value) => setField("slug", value)}
             />
           </AdminGrid>
