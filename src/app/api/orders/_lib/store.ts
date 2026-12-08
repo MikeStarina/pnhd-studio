@@ -11,10 +11,12 @@ import type { FileKind, Order, OrderFile } from './parse';
  *
  *   <папка>/<номер>/meta.json   — состояние и, пока заявка не доставлена, её данные
  *   <папка>/<номер>/files/*     — файлы заявки; после доставки удаляются, кроме тех, что канал не принял
+ *   <папка>/<номер>/backend.json — копия для админки, пока бэкенд её не принял (BackendCopy)
  *
  * После доставки от заявки остаётся короткая запись без контактов клиента: по ней сервер узнаёт
- * повторную отправку той же заявки и не создаёт вторую сделку. Копия для админки (BackendCopy) с контактами
- * живёт в записи отдельно и удаляется, только когда бэкенд её принял: доставка в Битрикс её не трогает.
+ * повторную отправку той же заявки и не создаёт вторую сделку. Копия для админки с контактами лежит в своём файле:
+ * её пишет только отправка копии, а meta.json — только доставка в канал, и они не затирают друг друга.
+ * Копия удаляется, когда бэкенд её принял; при отказе от неё остаётся отметка без контактов.
  */
 const DIR = path.resolve(process.env.ORDER_STORE_DIR || 'data/orders');
 
@@ -46,23 +48,22 @@ export interface StoredOrder {
   filesKept?: string[];
   /** Ход отправки в Битрикс — пока заявка не доставлена (см. BitrixProgress). */
   bitrix?: BitrixProgress;
-  /** Копия для админки, пока бэкенд её не принял (см. backend.ts). */
-  backend?: BackendCopy;
-  /** Когда бэкенд принял копию. */
-  backendSavedAt?: string;
 }
 
-/** Тело запроса копии в бэкенд (с контактами клиента) и ход её отправки. */
+/** Копия заявки для бэкенда и ход её отправки (backend.json). */
 export interface BackendCopy {
-  payload: unknown;
+  createdAt: string;
   attempts: number;
   lastAttemptAt?: string;
-  /** Бэкенд отказал окончательно (4xx) или попытки кончились: копия больше не отправляется сама. */
+  /** Тело запроса с контактами клиента; после отказа удаляется. */
+  payload?: unknown;
+  /** Бэкенд отказал окончательно (4xx), попытки кончились или копию не собрать: сама больше не отправляется. */
   refused?: string;
 }
 
 const dirOf = (number: string) => path.join(DIR, number);
 const metaOf = (number: string) => path.join(dirOf(number), 'meta.json');
+const copyOf = (number: string) => path.join(dirOf(number), 'backend.json');
 
 export async function findOrder(number: string): Promise<StoredOrder | null> {
   if (!ORDER_NUMBER.test(number)) return null;
@@ -78,11 +79,13 @@ export async function findOrder(number: string): Promise<StoredOrder | null> {
  * если процесс остановили посреди неё, и недописанным для того, кто читает в этот момент, — заявка пропала бы
  * из повторной отправки, а проверка повтора не узнала бы её.
  */
-async function writeMeta(m: StoredOrder): Promise<void> {
-  // Своё имя у каждой записи: две записи одной заявки не делят временный файл.
-  const tmp = `${metaOf(m.number)}.${randomUUID()}.tmp`;
-  await writeFile(tmp, JSON.stringify(m, null, 2));
-  await rename(tmp, metaOf(m.number));
+const writeMeta = (m: StoredOrder) => writeWhole(metaOf(m.number), m);
+
+async function writeWhole(file: string, data: unknown): Promise<void> {
+  // Своё имя у каждой записи: две записи одного файла не делят временный файл.
+  const tmp = `${file}.${randomUUID()}.tmp`;
+  await writeFile(tmp, JSON.stringify(data, null, 2));
+  await rename(tmp, file);
 }
 
 /** Сохраняет принятую заявку с файлами. Бросает ошибку, если диск недоступен. */
@@ -94,8 +97,8 @@ export async function saveOrder(o: Order, backendPayload?: unknown): Promise<voi
   await writeMeta({
     number: o.number, fingerprint: o.fingerprint, status: 'pending', receivedAt: new Date().toISOString(), attempts: 0,
     total: o.total, order, files: files.map((f) => ({ title: f.title, name: f.name, type: f.file.type, kind: f.kind, color: f.color, side: f.side, item: f.item })),
-    ...(backendPayload === undefined ? {} : { backend: { payload: backendPayload, attempts: 0 } }),
   });
+  if (backendPayload !== undefined) await writeWhole(copyOf(o.number), { createdAt: new Date().toISOString(), attempts: 0, payload: backendPayload });
 }
 
 /**
@@ -116,27 +119,34 @@ export async function markDelivered(number: string, channel: string, kept: strin
     number, fingerprint: m.fingerprint, status: 'delivered', receivedAt: m.receivedAt, attempts: m.attempts,
     deliveredAt: new Date().toISOString(), channel, total: m.total,
     ...(kept.length ? { filesKept: kept } : {}),
-    ...(m.backend ? { backend: m.backend } : {}),
-    ...(m.backendSavedAt ? { backendSavedAt: m.backendSavedAt } : {}),
   });
 }
 
-/** Бэкенд принял копию: тело с контактами удаляется, остаётся отметка. */
-export async function markBackendSaved(number: string): Promise<void> {
-  const m = await findOrder(number);
-  if (!m?.backend) return;
-  // undefined JSON не пишет: поле backend из записи пропадает.
-  await writeMeta({ ...m, backend: undefined, backendSavedAt: new Date().toISOString() });
+export async function readBackendCopy(number: string): Promise<BackendCopy | null> {
+  if (!ORDER_NUMBER.test(number)) return null;
+  return readFile(copyOf(number), 'utf8').then((s) => JSON.parse(s) as BackendCopy, () => null);
 }
 
-/** Неудачная попытка отправить копию; `refused` — больше не отправлять самой. */
+/** Бэкенд принял копию: файл с контактами удаляется. */
+export const markBackendSaved = (number: string) => rm(copyOf(number), { force: true });
+
+/** Неудачная попытка отправить копию. `refused` — больше не отправлять: контакты из копии удаляются, остаётся отметка. */
 export async function markBackendAttempt(number: string, refused?: string): Promise<void> {
-  const m = await findOrder(number);
-  if (!m?.backend) return;
-  await writeMeta({
-    ...m,
-    backend: { ...m.backend, attempts: m.backend.attempts + 1, lastAttemptAt: new Date().toISOString(), ...(refused ? { refused } : {}) },
-  });
+  const c = await readBackendCopy(number);
+  if (!c) return;
+  const attempt = { ...c, attempts: c.attempts + 1, lastAttemptAt: new Date().toISOString() };
+  await writeWhole(copyOf(number), refused ? { ...attempt, payload: undefined, refused } : attempt);
+}
+
+/** Копию не удалось собрать при приёме заявки: отметка без контактов, её видно на /api/health. */
+export const markBackendNotBuilt = (number: string) =>
+  writeWhole(copyOf(number), { createdAt: new Date().toISOString(), attempts: 0, lastAttemptAt: new Date().toISOString(), refused: 'not_built' });
+
+/** Копии для админки, которые лежат в хранилище: ждущие и отметки об отказе. */
+export async function listBackendCopies(): Promise<Array<{ number: string; copy: BackendCopy }>> {
+  const names = await readdir(DIR).catch(() => [] as string[]);
+  const copies = await Promise.all(names.map(async (number) => ({ number, copy: await readBackendCopy(number) })));
+  return copies.flatMap(({ number, copy }) => (copy ? [{ number, copy }] : []));
 }
 
 /** Каналов нет (локальная разработка): заявка остаётся на диске целиком, но в канал потом сама не уйдёт. */
@@ -196,8 +206,9 @@ export async function listOrders(): Promise<StoredOrder[]> {
   for (const name of names) {
     const m = await findOrder(name);
     if (!m) continue;
-    const copyWaits = m.backend && !m.backend.refused;
-    if (m.status !== 'pending' && !copyWaits && Date.parse(m.deliveredAt ?? m.receivedAt) < tooOld) {
+    // Вместе с записью удаляется и копия для админки: за 30 дней её попытки (около двух суток) давно кончились,
+    // а если приём копий выключен (нет ORDERS_INGEST_TOKEN), контакты клиента не лежат на диске дольше этого срока.
+    if (m.status !== 'pending' && Date.parse(m.deliveredAt ?? m.receivedAt) < tooOld) {
       await rm(dirOf(name), { recursive: true, force: true }).catch(() => undefined);
       continue;
     }

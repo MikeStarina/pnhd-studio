@@ -6,7 +6,7 @@ import { BadOrder, DuplicateOrder, parseOrder, type Order } from './_lib/parse';
 import { recordOrder } from './_lib/ledger';
 import { saveDraft } from './_lib/mail/drafts';
 import { retryAfter } from './_lib/limit';
-import { markLogged, saveOrder } from './_lib/store';
+import { markBackendNotBuilt, markLogged, saveOrder } from './_lib/store';
 
 /**
  * Приём заявки из конструктора.
@@ -53,22 +53,27 @@ export async function POST(req: Request) {
 
   // Копия для админки собирается сразу: после доставки в Битрикс файлов и контактов на диске уже не будет.
   const copy = ingestEnabled()
-    ? await backendPayload(order).catch((e) => { console.error('[order]', order.number, 'backend copy not built:', e); return undefined; })
-    : undefined;
+    ? await backendPayload(order).then((payload) => ({ payload, error: '' }), (e) => ({ payload: undefined, error: String(e).slice(0, 200) }))
+    : null;
 
   let stored = true;
   try {
-    await saveOrder(order, copy);
+    await saveOrder(order, copy?.payload);
   } catch (e) {
     // Диск недоступен — работаем как без хранилища: заявка считается принятой, только если дошла до канала.
     stored = false;
     console.error('[order]', order.number, 'not stored:', e);
   }
+  if (copy?.error) {
+    // Копию не собрать — заявки не будет в админке: отметка попадает на /api/health, событие — в журнал.
+    if (stored) await markBackendNotBuilt(order.number).catch(() => undefined);
+    await logEvent({ event: 'backend_failed', number: order.number, error: `not_built: ${copy.error}`, attempts: 0 });
+  }
 
   // Копия в базе бэкенда для админки — только у принятой заявки: в фоне, сбой на приём и доставку не влияет (см. _lib/backend.ts).
   const { number } = order;
   const copyToBackend = () => {
-    if (copy !== undefined) void forwardToBackend(number, copy, stored).catch((e) => console.error('[order]', number, 'backend copy failed:', e));
+    if (copy?.payload !== undefined) void forwardToBackend(number, copy.payload, stored).catch((e) => console.error('[order]', number, 'backend copy failed:', e));
     // Журнал прежних заявок — один раз (см. sendLedgerOnce): здесь на случай, если попытка при старте сервера сорвалась.
     void sendLedgerOnce().catch((e) => console.error('[order] ledger copy failed:', e));
   };

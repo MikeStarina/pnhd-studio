@@ -75,9 +75,11 @@ async function retryPending(): Promise<void> {
   if (retrying) return;
   retrying = true;
   try {
-    const listed = await listOrders();
-    await retryBackendCopies(listed).catch((e) => console.error('[order] backend copies retry:', e));
-    if (hasChannel()) await retryChannels(listed);
+    // Параллельно: пока бэкенд лежит, таймауты его копий не задерживают повтор заявок в Битрикс.
+    await Promise.all([
+      retryBackendCopies().catch((e) => console.error('[order] backend copies retry:', e)),
+      hasChannel() ? listOrders().then(retryChannels) : undefined,
+    ]);
   } finally {
     retrying = false;
   }

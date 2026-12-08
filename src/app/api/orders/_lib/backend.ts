@@ -3,7 +3,7 @@ import path from 'node:path';
 import { logEvent } from './events';
 import { orderSource, readLedger } from './ledger';
 import { itemsOf, type Order, type OrderFile } from './parse';
-import { findOrder, markBackendAttempt, markBackendSaved, type StoredOrder } from './store';
+import { listBackendCopies, markBackendAttempt, markBackendSaved, readBackendCopy } from './store';
 
 /**
  * Копия заявки в базе бэкенда (админка «Заявки»): без файлов, они остаются в сделке Битрикса.
@@ -145,29 +145,28 @@ const copyBackoffMs = (attempts: number) =>
 const MAX_COPY_ATTEMPTS = 60;
 
 /** Досылает копии, которые бэкенд не принял сразу. Вызывается фоновым повтором заявок (deliver.ts). */
-export async function retryBackendCopies(orders: StoredOrder[]): Promise<void> {
+export async function retryBackendCopies(): Promise<void> {
   if (!ingestEnabled()) return;
-  for (const listed of orders) {
+  for (const { number } of await listBackendCopies()) {
     // Список прочитан в начале прохода: копию могли уже отправить быстрые повторы новой заявки.
-    const m = await findOrder(listed.number);
-    const copy = m?.backend;
-    if (!m || !copy || copy.refused || sending.has(m.number)) continue;
+    const copy = await readBackendCopy(number);
+    if (!copy || copy.refused || copy.payload === undefined || sending.has(number)) continue;
     if (copy.attempts >= MAX_COPY_ATTEMPTS) {
-      await markBackendAttempt(m.number, 'gave_up').catch(() => undefined);
+      await markBackendAttempt(number, 'gave_up').catch(() => undefined);
       continue;
     }
     if (copy.lastAttemptAt && Date.now() - Date.parse(copy.lastAttemptAt) < copyBackoffMs(copy.attempts)) continue;
-    sending.add(m.number);
+    sending.add(number);
     try {
-      await sendCopy(m.number, copy.payload);
-      await markBackendSaved(m.number);
-      await logEvent({ event: 'backend_saved', number: m.number, attempts: copy.attempts + 1 });
+      await sendCopy(number, copy.payload);
+      await markBackendSaved(number);
+      await logEvent({ event: 'backend_saved', number, attempts: copy.attempts + 1 });
     } catch (e) {
       const error = String(e).slice(0, 200);
-      await markBackendAttempt(m.number, e instanceof BackendRefused && e.final ? error : undefined).catch(() => undefined);
-      await logEvent({ event: 'backend_failed', number: m.number, error, attempts: copy.attempts + 1 });
+      await markBackendAttempt(number, e instanceof BackendRefused && e.final ? error : undefined).catch(() => undefined);
+      await logEvent({ event: 'backend_failed', number, error, attempts: copy.attempts + 1 });
     } finally {
-      sending.delete(m.number);
+      sending.delete(number);
     }
   }
 }

@@ -56,8 +56,10 @@ export default defineConfig({
         MAIL_PASS: '',
         // Пустые значения перекрывают .env.local: заявки из тестов не должны попасть в настоящий канал.
         ORDER_BITRIX_WEBHOOK: '',
-        ORDER_TELEGRAM_BOT_TOKEN: '',
-        ORDER_TELEGRAM_CHAT_ID: '',
+        // Канал — заглушка Telegram (e2e/ingest-stub.mjs): по умолчанию отказывает, заявки остаются на диске целиком.
+        ORDER_TELEGRAM_BOT_TOKEN: 'e2e-bot',
+        ORDER_TELEGRAM_CHAT_ID: 'e2e-chat',
+        ORDER_TELEGRAM_API_URL: `http://localhost:${INGEST_STUB_PORT}`,
         NEXT_PUBLIC_YM_COUNTER_ID: '',
         ORDER_LEDGER_TOKEN: 'e2e-ledger-password',
         ORDERS_INGEST_TOKEN: 'e2e-ingest',

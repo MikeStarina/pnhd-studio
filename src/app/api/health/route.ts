@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { fetchCatalog } from '@/features/constructor/api/catalog';
 import { retryLoopAge } from '../orders/_lib/deliver';
-import { listOrders, storeFreeBytes, storeWritable } from '../orders/_lib/store';
+import { ingestEnabled } from '../orders/_lib/backend';
+import { listBackendCopies, listOrders, storeFreeBytes, storeWritable } from '../orders/_lib/store';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,7 @@ const RETRY_STALE_MS = 11 * MINUTE;
 /** Место на диске: меньше 1 ГБ — авария (заявки и выкладка не запишутся), меньше 3 ГБ — предупреждение. */
 const SPACE_CRITICAL = 1 * GB;
 const SPACE_WARNING = 3 * GB;
-/** Непринятый Битриксом файл — предупреждение на сутки: в сделке есть просьба запросить макет. */
+/** Непринятый Битриксом файл и отвергнутая бэкендом копия заявки — предупреждение на сутки. */
 const KEPT_FILES_WARN_MS = 24 * 60 * MINUTE;
 /** Битрикс, бэкенд и ключевые страницы проверяются не чаще раза в минуту: страницу может дёргать кто угодно. */
 const REMOTE_CACHE_MS = MINUTE;
@@ -32,16 +33,19 @@ const SELF_URL = process.env.HEALTH_SELF_URL || `http://127.0.0.1:${process.env.
  * в ответе ловит проверка по ключевому слову). В ответе только итоги проверок и версия — без ключей и данных клиентов.
  */
 export async function GET() {
-  const [remote, orders, disk, free] = await Promise.all([
+  const [remote, orders, copies, disk, free] = await Promise.all([
     remoteChecks(),
     listOrders(),
+    listBackendCopies(),
     storeWritable(),
     storeFreeBytes().catch(() => null),
   ]);
   const now = Date.now();
   const stuck = orders.filter((m) => m.status === 'pending' && now - Date.parse(m.receivedAt) > STUCK_AFTER_MS).length;
-  // Копия для админки не дошла за 15 минут или бэкенд её отверг: заявки нет в «Заявках».
-  const copiesStuck = orders.filter((m) => m.backend && (m.backend.refused || now - Date.parse(m.receivedAt) > STUCK_AFTER_MS)).length;
+  // Копия для админки ждёт дольше 15 минут — авария (бэкенд не принимает). Приём копий выключен — копии не ждут отправки.
+  const copiesStuck = ingestEnabled() ? copies.filter(({ copy }) => !copy.refused && now - Date.parse(copy.createdAt) > STUCK_AFTER_MS).length : 0;
+  // Бэкенд отверг копию или её не собрать — заявки нет в «Заявках»: предупреждение на сутки, как непринятый файл.
+  const copiesRefused = copies.filter(({ copy }) => copy.refused && now - Date.parse(copy.lastAttemptAt ?? copy.createdAt) < KEPT_FILES_WARN_MS).length;
   const keptFiles = orders.filter((m) => m.filesKept?.length && now - Date.parse(m.deliveredAt ?? m.receivedAt) < KEPT_FILES_WARN_MS).length;
   const retryAge = retryLoopAge();
 
@@ -57,6 +61,7 @@ export async function GET() {
   };
   const warnings = [
     ...(keptFiles ? [`files_not_delivered: ${keptFiles}`] : []),
+    ...(copiesRefused ? [`copies_refused: ${copiesRefused}`] : []),
     ...(free !== null && free >= SPACE_CRITICAL && free < SPACE_WARNING ? [`space_low: ${(free / GB).toFixed(1)}gb`] : []),
   ];
   const ok = Object.values(checks).every((v) => v === 'ok');
