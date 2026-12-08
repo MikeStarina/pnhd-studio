@@ -18,13 +18,8 @@ import {
   AdminSection,
 } from "@/components/shared-components/admin-ui/admin-ui";
 import { TextField } from "@/components/shared-components/admin-ui/fields";
+import { slugify } from "@/app/utils/slug";
 
-const slugify = (value: string): string =>
-  value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-+|-+$)/g, "");
 
 type FormState = {
   label: string;
