@@ -19,6 +19,7 @@ import {
 } from "@/components/shared-components/admin-ui/admin-ui";
 import { TextField } from "@/components/shared-components/admin-ui/fields";
 import { slugify } from "@/app/utils/slug";
+import { revalidateCategoryData } from "@/app/utils/server-actions";
 
 
 type FormState = {
@@ -92,11 +93,13 @@ const AdminCategoryForm: React.FC<AdminCategoryFormProps> = ({ mode, category })
     try {
       if (mode === "create") {
         const res = await createCategory(body).unwrap();
+        await revalidateCategoryData().catch(() => undefined);
         router.push(`/profile/categories/${res.data._id}`);
         return;
       }
       if (!category?._id) return;
       await updateCategory({ id: category._id, body }).unwrap();
+      await revalidateCategoryData().catch(() => undefined);
       setSuccessMessage("Сохранено.");
     } catch {
       /* error from mutation */
@@ -108,6 +111,7 @@ const AdminCategoryForm: React.FC<AdminCategoryFormProps> = ({ mode, category })
     if (!window.confirm(`Удалить категорию «${category.label}»? Она будет убрана из\u00A0всех товаров.`)) return;
     try {
       await deleteCategory(category._id).unwrap();
+      await revalidateCategoryData().catch(() => undefined);
       router.push("/profile/categories");
     } catch {
       /* error from mutation state */

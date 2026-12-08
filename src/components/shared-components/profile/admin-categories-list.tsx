@@ -17,6 +17,7 @@ import {
   AdminTable,
 } from "@/components/shared-components/admin-ui/admin-ui";
 import { ICategory } from "@/app/utils/types";
+import { revalidateCategoryData } from "@/app/utils/server-actions";
 
 const AdminCategoriesList: React.FC = () => {
   const { data, isLoading, error, refetch } = useGetCategoriesQuery();
@@ -29,6 +30,7 @@ const AdminCategoriesList: React.FC = () => {
     if (!window.confirm(`Удалить категорию «${item.label}»? Она будет убрана из\u00A0всех товаров.`)) return;
     try {
       await deleteCategory(item._id).unwrap();
+      await revalidateCategoryData().catch(() => undefined);
     } catch {
       /* error from mutation state */
     }

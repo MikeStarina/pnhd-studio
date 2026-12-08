@@ -59,3 +59,14 @@ export async function revalidateBlogData(
 
   revalidatePath("/sitemap.xml");
 }
+
+/**
+ * Bust Next.js Data Cache for categories after admin create / update / delete.
+ * Categories decide catalog filters and which products belong to a collab page (and are hidden from the catalog),
+ * so every page may change: the whole layout is regenerated. Deleting a category also edits products — shop data too.
+ */
+export async function revalidateCategoryData() {
+  revalidateTag("categoriesDataTag");
+  revalidateTag("shopDataTag");
+  revalidatePath("/", "layout");
+}
