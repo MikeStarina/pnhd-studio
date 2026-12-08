@@ -56,13 +56,17 @@ export default defineConfig({
         MAIL_PASS: '',
         // Пустые значения перекрывают .env.local: заявки из тестов не должны попасть в настоящий канал.
         ORDER_BITRIX_WEBHOOK: '',
-        ORDER_TELEGRAM_BOT_TOKEN: '',
-        ORDER_TELEGRAM_CHAT_ID: '',
+        // Канал — заглушка Telegram (e2e/ingest-stub.mjs): по умолчанию отказывает, заявки остаются на диске целиком.
+        ORDER_TELEGRAM_BOT_TOKEN: 'e2e-bot',
+        ORDER_TELEGRAM_CHAT_ID: 'e2e-chat',
+        ORDER_TELEGRAM_API_URL: `http://localhost:${INGEST_STUB_PORT}`,
         NEXT_PUBLIC_YM_COUNTER_ID: '',
         ORDER_LEDGER_TOKEN: 'e2e-ledger-password',
         ORDERS_INGEST_TOKEN: 'e2e-ingest',
         ORDERS_INGEST_URL: `http://localhost:${INGEST_STUB_PORT}/api/orders/site`,
         ORDERS_INGEST_RETRY_MS: '300',
+        // Фоновый повтор раз в секунду: тест «бэкенд лежал и поднялся» ждёт его, а не 5 минут.
+        ORDER_RETRY_EVERY_MS: '1000',
         ORDER_PROMOCODE_API_URL: `http://localhost:${PROMOCODE_STUB_PORT}`,
         AVITO_API_URL: `http://localhost:${REVIEWS_STUB_PORT}`,
         AVITO_CLIENT_ID: 'e2e-client',

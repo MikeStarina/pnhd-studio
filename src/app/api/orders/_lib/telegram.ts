@@ -1,5 +1,7 @@
 import { itemsOf, orderText, type Order } from './parse';
 
+/** Адрес Bot API; ORDER_TELEGRAM_API_URL — только для тестов (заглушка канала). */
+const API = process.env.ORDER_TELEGRAM_API_URL || 'https://api.telegram.org';
 /** Предел длины сообщения Telegram — 4096 символов. */
 const MAX_TEXT = 4000;
 /** Предел ожидания одного вызова: зависший Telegram не держит заявку клиента и повторную отправку. */
@@ -13,7 +15,7 @@ export async function sendToTelegram(o: Order, token: string, chat: string): Pro
   /** Вызов Bot API; false — не доставлено (сеть или отказ Telegram). */
   const tg = async (method: string, body: FormData | string) => {
     try {
-      const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      const r = await fetch(`${API}/bot${token}/${method}`, {
         method: 'POST',
         body,
         signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
