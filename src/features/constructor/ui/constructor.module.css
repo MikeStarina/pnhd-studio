@@ -388,12 +388,6 @@
     border: 0; padding: 4px 12px 16px; gap: 8px; background: #fff;
   }
   .section + .section { border: 0; }
-  /* Край листа под ручкой: прокрученное содержимое растворяется в белом, а не обрезается ступенькой — ручка
-     не читается отдельной пустой полосой. Псевдоэлемент липнет к верху панели и места в ней не занимает. */
-  .left::before, .section::before {
-    content: ''; position: sticky; top: -4px; z-index: 1; flex: none; height: 16px; margin: -4px -12px -24px;
-    background: linear-gradient(#fff, rgb(255 255 255 / 0)); pointer-events: none;
-  }
   /* Слои на телефоне — список внутри шага «Принт», отдельной панели нет. */
   .app [data-section='layers'] { display: none; }
   /* Панель — колонка фиксированной высоты: блоки внутри не сжимаются, а прокручиваются. */
