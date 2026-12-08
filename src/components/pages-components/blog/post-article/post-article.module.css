@@ -1,5 +1,5 @@
 /* Сетка главной — три равные колонки: заголовок на две, подзаголовок в третьей по нижнему краю заголовка;
-   обложка во всю ширину; текст — колонкой для чтения по центру сетки */
+   обложка во всю ширину целиком (16:9 — в ней заголовок, обрезать нельзя); текст — колонкой для чтения по центру сетки */
 .article {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -44,7 +44,7 @@
 
 .cover {
   grid-column: 1 / -1;
-  aspect-ratio: 21 / 9;
+  aspect-ratio: 16 / 9;
   margin: 40px 0 56px;
   overflow: hidden;
   border-radius: var(--radius-card);
@@ -58,7 +58,8 @@
   object-fit: cover;
 }
 
-/* Разметка из админки: h2, h3, p, a, br */
+/* Разметка из админки: h2, h3, p, ul, ol, blockquote, a, br. Классы вычищает очистка HTML (post-html),
+   поэтому блоки узнаём по строению: первый абзац — вступление, цитата — карточка, вопрос — h3 */
 .prose {
   grid-column: 1 / -1;
   width: 100%;
@@ -74,6 +75,18 @@
 
 .prose p {
   margin: 0 0 1em;
+}
+
+.prose > p:first-child {
+  margin-bottom: 1.2em;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-medium);
+  line-height: 1.45;
+}
+
+.prose strong,
+.prose b {
+  font-weight: var(--weight-bold);
 }
 
 /* Редактор админки ставит пустые абзацы и <br> между абзацами — они дают дыры в тексте.
@@ -97,7 +110,21 @@
 }
 
 .prose h3 {
+  padding-top: 32px;
+  border-top: 1px solid var(--color-line);
   font-size: var(--display-s-compact);
+  text-transform: none;
+}
+
+/* Подраздел сразу под h2 и первый вопрос FAQ — без линии; линия делит вопросы и подразделы между собой */
+.prose h2 + h3 {
+  margin-top: 24px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.prose h3 + p {
+  margin-top: 0;
 }
 
 /* Админка может вставить картинку или список — не выходят за колонку */
@@ -109,8 +136,99 @@
 
 .prose ul,
 .prose ol {
-  margin: 0 0 1em;
+  margin: 0 0 1.2em;
   padding-left: 1.25em;
+}
+
+.prose li + li {
+  margin-top: 0.5em;
+}
+
+.prose ul > li::marker {
+  color: var(--accent);
+  font-size: 1.1em;
+}
+
+.prose ol > li::marker {
+  color: var(--accent);
+  font-weight: var(--weight-bold);
+}
+
+/* Выделенный блок — серая карточка («Коротко» в начале статьи, важная мысль).
+   Призыв (в последнем абзаце одна ссылка: «> **Предложение** — [Нанести принт](…)» из Статейника) — салатовая карточка,
+   ссылка — кнопка как more-link onLime: чёрная таблетка со стрелкой в белом круге */
+.prose blockquote {
+  margin: 40px 0;
+  padding: 32px 40px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  line-height: 1.5;
+}
+
+.prose blockquote:has(> p:last-child:not(:first-child) > a:only-child) {
+  background: var(--color-lime);
+  font-weight: var(--weight-bold);
+  line-height: 1.4;
+}
+
+.prose blockquote > p:last-child {
+  margin-bottom: 0;
+}
+
+.prose blockquote > p:last-child:not(:first-child):has(> a:only-child) {
+  margin-top: 24px;
+  margin-bottom: 0;
+}
+
+.prose blockquote > p:last-child:not(:first-child) > a:only-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--more-link);
+  padding: 0 calc((var(--more-link) - var(--more-link-dot)) / 2) 0 22px;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform var(--duration-press) var(--ease);
+}
+
+.prose blockquote > p:last-child:not(:first-child) > a:only-child::after {
+  /* Иконка arrowRight из набора сайта (features/constructor/ui/icons), круг белый — как у more-link на салатовом */
+  content: '';
+  flex-shrink: 0;
+  width: var(--more-link-dot);
+  height: var(--more-link-dot);
+  border-radius: 50%;
+  background: var(--color-white)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M18.5 12H5m8-6s6 4.419 6 6s-6 6-6 6'/%3E%3C/svg%3E")
+    center / 16px no-repeat;
+  transition: transform var(--duration-press) var(--ease);
+}
+
+.prose blockquote > p:last-child:not(:first-child) > a:only-child:active {
+  transform: scale(var(--press-scale));
+}
+
+.prose blockquote a:focus-visible {
+  outline-color: var(--color-ink);
+}
+
+/* Подпись к фото обложки в конце статьи — мелко и приглушённо */
+.prose > p:last-child:has(> em:only-child) {
+  margin-top: 40px;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.prose > p:last-child:has(> em:only-child) a {
+  color: inherit;
 }
 
 .prose a {
@@ -129,11 +247,14 @@
   .prose a:hover {
     text-decoration-thickness: 2px;
   }
+
+  .prose blockquote > p:last-child:not(:first-child) > a:only-child:hover::after {
+    transform: translateX(var(--more-link-shift));
+  }
 }
 
 @media (max-width: 1023px) {
   .cover {
-    aspect-ratio: 2 / 1;
     margin: 32px 0 40px;
   }
 
@@ -159,7 +280,6 @@
 
 @media (max-width: 599px) {
   .cover {
-    aspect-ratio: 4 / 3;
     margin: 24px 0 32px;
   }
 
@@ -173,7 +293,13 @@
   }
 
   .prose h3 {
-    font-size: var(--text-l);
+    padding-top: 24px;
+    font-size: var(--text-lead);
+  }
+
+  .prose blockquote {
+    margin: 32px 0;
+    padding: 24px;
   }
 
 }
