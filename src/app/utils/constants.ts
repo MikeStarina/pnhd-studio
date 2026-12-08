@@ -27,7 +27,8 @@ export const fetchProducts = async (searchParams?: Record<string, string>): Prom
     });
     if (!res.ok) throw new Error(`Products API answered ${res.status}`);
     const json: { data?: IProduct[] } = await res.json();
-    return json.data ?? [];
+    // Товар без цены не продаём: ни в каталоге, ни по прямой ссылке (иначе он попадает в корзину за 0 ₽)
+    return (json.data ?? []).filter((product) => product.price > 0);
 };
 
 export const getShopData = async (searchParams?: { [n: string]: string }) => {

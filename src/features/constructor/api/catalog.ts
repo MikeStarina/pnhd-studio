@@ -81,11 +81,11 @@ function cutRank(g: Garment): number {
 
 const hasFabric = (g: Garment) => FABRIC.test(g.name.split(/\s+/).pop() ?? '');
 
-/** Группирует товары API в модели с цветами. Только isForPrinting. */
+/** Группирует товары API в модели с цветами. Только isForPrinting и с ценой: без цены изделие ушло бы в заявку за 0 ₽. */
 export function groupProducts(products: ApiProduct[]): Garment[] {
   const map = new Map<string, Garment>();
   for (const p of products) {
-    if (!p.isForPrinting || !SUPPORTED.includes(p.type)) continue;
+    if (!p.isForPrinting || !SUPPORTED.includes(p.type) || !(p.price > 0)) continue;
     const name = modelNameOf(p);
     const id = `${p.type}:${name.toLowerCase()}`;
     const g = map.get(id) ?? { id, type: p.type, name, shapeId: shapeFor(p.type, name), basePrice: p.price, variants: [] };
