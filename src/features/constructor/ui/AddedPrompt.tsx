@@ -9,13 +9,15 @@ import { useDismiss } from './useDismiss';
 const rub = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
 
 /** Изделие легло в корзину: что дальше. «Ещё вариант» оставляет макет на холсте — можно сменить цвет или размеры. */
-export function AddedPrompt({ design, onCart, onMore, onShop }: {
-  design: CartDesign;
+export function AddedPrompt({ designs, onCart, onMore, onShop }: {
+  /** Позиции одного нажатия «В корзину»: открытая модель первой, за ней остальные с размерами. */
+  designs: CartDesign[];
   onCart: () => void;
   onMore: () => void;
   onShop: () => void;
 }) {
   const { leaving, dismiss } = useDismiss();
+  const [design] = designs;
   const preview = design.previews[0];
   const url = useAssetUrl(preview?.asset);
   // Куда вернуть фокус: запоминаем при первом рендере — до того, как autoFocus перенесёт его в окно.
@@ -39,8 +41,10 @@ export function AddedPrompt({ design, onCart, onMore, onShop }: {
           {/* eslint-disable-next-line @next/next/no-img-element -- снимок из IndexedDB, object URL */}
           {url ? <img src={url} alt={preview ? `${SIDE_TAB[preview.side]}, ${preview.color}` : ''} /> : <span aria-hidden />}
           <p>
-            <b>{design.garment.name}</b>
-            <span className={s.muted}>свой принт, {design.price.qty}&nbsp;шт на&nbsp;{rub(design.price.total)}</span>
+            <b>{designs.map((d) => d.garment.name).join(', ')}</b>
+            <span className={s.muted}>
+              свой принт, {designs.reduce((n, d) => n + d.price.qty, 0)}&nbsp;шт на&nbsp;{rub(designs.reduce((n, d) => n + d.price.total, 0))}
+            </span>
           </p>
         </div>
         {/* autoFocus: окно открывается по нажатию, фокус сразу на главном действии */}

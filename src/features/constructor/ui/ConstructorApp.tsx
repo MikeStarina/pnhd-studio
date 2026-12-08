@@ -10,7 +10,7 @@ import { isLight } from '../canvas/tint';
 import { designBounds } from '../model/bounds';
 import { clearDraft, hasContent, loadDraft, restoreImages, saveDraft, type Draft, type DraftState, type SaveResult } from '../model/draft';
 import { ensureFont, onFontLoaded } from '../model/fonts';
-import { calcPrice, MAX_PRINT_CM, priceVariants } from '../model/pricing';
+import { calcPrice, MAX_PRINT_CM, priceVariants, type PriceBreakdown } from '../model/pricing';
 import { validateFile, ACCEPT_ATTR, convertHeic, isHeic, MIN_DPI, qualityMessage, qualityOf, weakestImage } from '../model/quality';
 import { overflowingLayers, oversizedSides } from '../model/overflow';
 import { sideHasLayers, visibleLayers } from '../model/visibility';
@@ -379,6 +379,17 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [variant, garment, st.method, st.layers, st.quantities, st.fontTick]);
 
+  // Набранное у других моделей — уйдёт в корзину вместе с открытой; итог внизу показывает всё вместе.
+  const more = useMemo(() => {
+    if (initial || !garment) return undefined;
+    const ps = orderedElsewhere(st.garments, garment.id, st.quantities).map((g) => calcPrice({
+      method: st.method, bounds: designBounds(g, st.layers), variants: priceVariants(g, st.quantities),
+      currentId: (g.variants.find((v) => variantQty(st.quantities, v) > 0) ?? g.variants[0]).productId,
+    }));
+    return ps.length ? { models: ps.length, qty: ps.reduce((n, p) => n + p.qty, 0), total: ps.reduce((n, p) => n + p.total, 0) } : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial, garment, st.garments, st.method, st.layers, st.quantities, st.fontTick]);
+
   // Место под фото из готового принта, в которое встанет следующий выбранный файл.
   const replaceId = useRef<string | null>(null);
   const pickPhotoFor = (id: string) => { replaceId.current = id; fileRef.current?.click(); };
@@ -618,12 +629,35 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
       else setQueued(true);
       return;
     }
+    // Набранное у других моделей уходит в корзину вместе с открытой — каждая модель своей позицией.
+    // Правка позиции из корзины (initial) сохраняет только её.
+    const others = initial ? [] : orderedElsewhere(st.garments, garment.id, st.quantities);
+    const blocked = others.find((g) => overflowingLayers({ ...st, garmentId: g.id }).length || oversizedSides({ ...st, garmentId: g.id }).length);
+    if (blocked) {
+      st.selectGarment(blocked.id);
+      setHint(`У\u00a0модели «${blocked.name}» принт не\u00a0помещается в\u00a0зону печати. Сдвинь или\u00a0уменьши его здесь\u00a0— или\u00a0убери размеры этой модели.`);
+      return;
+    }
     setAdding(true);
+    const back = { garmentId: st.garmentId, variantId: st.variantId, side: st.side };
+    const shots: Array<{ g: Garment; p: PriceBreakdown }> = [{ g: garment, p: price }];
     try {
       if (resumed) await stageRef.current.whenReady(FIRST_FRAME_MS);
-      const design = await captureDesign(stageRef, garment, price);
-      track('cart_add', { product: garment.name, method: st.method, qty: price.qty, order_price: price.total, colors: price.lines.length });
-      onAddToCart(design);
+      const designs = [await captureDesign(stageRef, garment, price)];
+      for (const g of others) {
+        const now = useConstructor.getState();
+        now.selectGarment(g.id);
+        // Холст перерисовывается с новой моделью в следующем кадре; дальше captureDesign ждёт её картинки сам.
+        await new Promise((r) => requestAnimationFrame(r));
+        const p = calcPrice({ method: now.method, bounds: designBounds(g, now.layers), variants: priceVariants(g, now.quantities), currentId: useConstructor.getState().variantId ?? g.variants[0].productId });
+        shots.push({ g, p });
+        designs.push(await captureDesign(stageRef, g, p));
+      }
+      for (const [i, design] of designs.entries()) {
+        const { g, p } = shots[i];
+        track('cart_add', { product: g.name, method: st.method, qty: p.qty, order_price: p.total, colors: p.lines.length });
+        onAddToCart(design);
+      }
       // Работа режима ушла в корзину — её черновик больше не нужен.
       sent.current = { layers: st.layers, quantities: st.quantities };
       if (initial && draftScope) clearDraft(draftScope);
@@ -631,6 +665,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
       console.error('[constructor] add to cart failed', e);
       setHint(SAVE_FAILED_HINT);
     } finally {
+      const now = useConstructor.getState();
+      if (back.garmentId && now.garmentId !== back.garmentId) now.selectGarment(back.garmentId);
+      if (back.variantId) now.selectVariant(back.variantId);
+      now.setSide(back.side);
       setAdding(false);
     }
   };
@@ -865,7 +903,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
 
         {/* Итог — на мобильном закреплён внизу */}
         <OrderFooter
-          price={price} hasDesign={hasDesign} blocked={blocked}
+          price={price} more={more} hasDesign={hasDesign} blocked={blocked}
           onAddToCart={toPrint ? () => setTab('design') : () => addToCart()} adding={adding || queued} addLabel={addLabel}
           stepLabel={toPrint ? 'К\u00a0принту' : undefined}
         />
@@ -928,4 +966,9 @@ function scrollInPanel(el: HTMLElement | null) {
 function scrollingParent(el: HTMLElement | null): HTMLElement | null {
   if (!el) return null;
   return el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY) ? el : scrollingParent(el.parentElement);
+}
+
+/** Модели, кроме открытой, у которых набраны размеры, — в порядке каталога. */
+export function orderedElsewhere(garments: Garment[], openId: string, quantities: Record<string, Record<string, number>>): Garment[] {
+  return garments.filter((g) => g.id !== openId && g.variants.some((v) => variantQty(quantities, v) > 0));
 }
