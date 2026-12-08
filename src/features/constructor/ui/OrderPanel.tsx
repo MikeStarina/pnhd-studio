@@ -207,7 +207,7 @@ export function SizesPanel({ variant, price, onSizeChart, step, card }: {
           {lines.length > 0 && (
             <motion.div key="cart" className={o.cartWrap} {...grow}>
               <div className={o.cart}>
-                <p className={o.cartHead}>В&nbsp;заявке{lines.length > 1 && ` · ${colorsWord(lines.length)}`}</p>
+                <p className={o.cartHead}>В&nbsp;заявке{lines.length > 1 && `: ${colorsWord(lines.length)}`}</p>
                 <CartLines variant={variant} price={price} />
               </div>
             </motion.div>
@@ -249,7 +249,7 @@ export function PriceCard({ price }: { price: Price | null }) {
     <>
       {price?.current && price.current.sides.length > 0 && (
         <div className={o.card}>
-          {lines.length > 1 && <div className={`${o.row} ${o.plain}`}><span className={o.note}>Цена за&nbsp;шт · {price.current.color}</span></div>}
+          {lines.length > 1 && <div className={`${o.row} ${o.plain}`}><span className={o.note}>Цена за&nbsp;шт, {price.current.color}</span></div>}
           <div className={o.row}>
             <span>Изделие{price.current.garment < price.current.garmentFull && <span className={o.promo}>{PROMO_TEXT.badge}</span>}</span>
             <span>
@@ -260,7 +260,7 @@ export function PriceCard({ price }: { price: Price | null }) {
           {price.current.sides.map((x) => (
             <div key={x.side} className={o.row}>
               <span>
-                Печать: {SIDE_LABEL[x.side].toLowerCase()} · {x.format}{mixed && ` · ${x.method.toUpperCase()}`}
+                Печать: {SIDE_LABEL[x.side].toLowerCase()}, {x.format}{mixed && `, ${x.method.toUpperCase()}`}
                 {x.oversize && <span className={o.note}> (крупнее формата&nbsp;— уточнит менеджер)</span>}
               </span>
               <span>{rub(x.price)}</span>
@@ -326,7 +326,7 @@ export function OrderFooter({ price, hasDesign, blocked = false, onAddToCart, ad
       <div className={o.footerPrice}>
         <div className={o.sum} data-testid="constructor-total">{price ? <CountUp value={price.qty ? price.total : price.current?.perItem ?? 0} /> : '—'}</div>
         {price?.qty ? (
-          <p className={o.sub2}>{one ? `${one.qty}\u00a0шт · ${rub(one.perItem)} за\u00a0шт` : `${price.qty}\u00a0шт · ${colorsWord(price.lines.length)}`}</p>
+          <p className={o.sub2}>{one ? `${one.qty}\u00a0шт по\u00a0${rub(one.perItem)}` : `${price.qty}\u00a0шт, ${colorsWord(price.lines.length)}`}</p>
         ) : price?.current ? (
           <p className={o.sub2}>за&nbsp;1&nbsp;шт</p>
         ) : null}

@@ -1,9 +1,11 @@
 /*
- * Колонка «Вещь». Компьютер — одна карточка заявки: строки «Изделие», «Модель», «Размеры»; списки раскрываются
- * под своей строкой и сворачиваются в неё. Телефон — типы лентой карточек, модели короткой лентой.
+ * Колонка «Вещь» — одна карточка заявки: строки «Изделие», «Модель» и (на компьютере) «Размеры»; списки раскрываются
+ * под своей строкой и сворачиваются в неё. На телефоне та же карточка, типы — в две колонки.
  */
 
 /* ---------- Типы ---------- */
+/* Системная подсветка нажатия не нужна: выбор и так виден (заливка, сворачивание) */
+.type, .typeActive, .model, .modelActive, .stepHead { -webkit-tap-highlight-color: transparent; }
 .types { display: flex; flex-direction: column; gap: 6px; flex: none; }
 .type, .typeActive {
   --press: .985;
@@ -12,7 +14,7 @@
   background: #fff; text-align: left; cursor: pointer; font-size: var(--fs-sm); font-weight: 700;
   transition: background-color var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out);
 }
-.type:hover { border-color: var(--ink); }
+@media (hover: hover) { .type:hover { border-color: var(--ink); } }
 .typeActive { border-color: var(--ink); background: var(--lime-soft); }
 
 .thumb {
@@ -38,7 +40,7 @@
   background: #fff; text-align: left; cursor: pointer; font-size: var(--fs-sm); font-weight: 700;
   transition: border-color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out);
 }
-.model:hover { border-color: var(--ink); }
+@media (hover: hover) { .model:hover { border-color: var(--ink); } }
 .modelActive { border-color: var(--ink); background: var(--lime-soft); }
 .modelName { min-width: 0; }
 .modelActive .price { color: var(--ink); font-weight: 700; }
@@ -58,7 +60,8 @@
   border: 0; border-radius: var(--r-sm); background: none; text-align: left; cursor: pointer;
   transition: background-color var(--t-fast) var(--ease-out);
 }
-.stepHead:hover { background: var(--surface); }
+/* На касании :hover залипает после нажатия — подсветка только для мыши */
+@media (hover: hover) { .stepHead:hover { background: var(--surface); } }
 .stepHead .thumb { width: 40px; height: 40px; background: var(--surface); }
 .stepText { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
 .stepLabel { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
@@ -72,39 +75,10 @@
 .stepInner { padding: 0 4px 12px; }
 
 /* ---------- Телефон ---------- */
+/* Та же карточка, что на компьютере (решение 08.12): строки, сворачивание, перелёт. Типы — в две колонки,
+   чтобы список помещался в лист без длинной прокрутки. */
 @media (max-width: 900px) {
-  /* Лента карточек: миниатюра, название и цена; крайние карточки не прилипают к краю экрана */
-  .types {
-    flex-direction: row; gap: 8px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
-    margin: 0 -12px; padding: 0 12px; scroll-padding: 0 12px;
-  }
-  .types::-webkit-scrollbar { display: none; }
-  .type, .typeActive {
-    flex: none; width: 96px; grid-template-columns: 1fr; justify-items: center; gap: 4px; padding: 8px 6px 10px;
-    border-color: transparent; background: var(--surface); text-align: center; scroll-snap-align: start;
-  }
-  .typeActive { border-color: var(--ink); background: var(--lime-soft); }
-  .thumb { width: 56px; height: 56px; background: transparent; }
-  .typeText { align-items: center; max-width: 100%; }
-  .typeName { font-size: var(--fs-sm); max-width: 100%; }
-
-  .models { flex-direction: row; flex-wrap: wrap; gap: 8px; }
-  .model, .modelActive { flex: 1 1 auto; justify-content: center; gap: 8px; padding: 8px 14px; font-size: var(--fs-sm); }
-
-  /* Карточки нет: ступени идут друг под другом. Свёрнутая — салатовая строка-сводка, раскрытая — подпись над лентой. */
-  .card { gap: 8px; padding: 0; border: 0; border-radius: 0; background: none; }
-  .card > * + * { border-top: 0; }
-  .stepHead {
-    width: 100%; min-height: 52px; margin: 0; padding: 6px 10px 6px 6px;
-    border: 1px solid var(--ink); background: var(--lime-soft);
-  }
-  .stepHead:hover { background: var(--lime-soft); }
-  .stepHead .thumb { background: #fff; }
-  .step:not([data-open]) > .stepHead:not(:has(.thumb)) { padding-left: 14px; }
-  .step[data-open] > .stepHead { min-height: 0; padding: 0; border: 0; background: none; pointer-events: none; }
-  .step[data-open] > .stepHead :is(.thumb, .stepHint, .price, .stepChevron) { display: none; }
-  .step[data-open] .stepLabel { font-family: var(--font-head); font-size: var(--fs-sm); font-weight: 700; color: var(--ink); text-transform: uppercase; letter-spacing: .02em; }
-  /* Лента типов выходит к краям экрана: компенсируем поле панели, чтобы обрезка списка её не срезала. */
-  .stepBody { margin: 0 -12px; }
-  .stepInner { padding: 6px 12px 2px; }
+  .types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .type, .typeActive { grid-template-columns: 40px minmax(0, 1fr); gap: 8px; padding: 6px 8px 6px 6px; }
+  .types .thumb { width: 40px; height: 40px; }
 }

@@ -47,7 +47,7 @@ export function LayersPanel({ hex, open = true, onToggle, embedded = false }: Pr
     <>
       {embedded ? (
         <div className={d.clearRow}>
-          <h4 className={d.headSmall}>На&nbsp;этой стороне · {top.length}</h4>
+          <h4 className={d.headSmall}>На&nbsp;этой стороне: {top.length}</h4>
           {clearBtn}
         </div>
       ) : (

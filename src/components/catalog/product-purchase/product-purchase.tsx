@@ -159,7 +159,7 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChart | null }>
       <p className={styles.total}>
         <span className={styles.totalLabel}>Итого</span>
         <span>
-          {totalQty}&nbsp;шт. · {rub(totalQty * item.price)}
+          {totalQty}&nbsp;шт. на&nbsp;{rub(totalQty * item.price)}
         </span>
       </p>
 

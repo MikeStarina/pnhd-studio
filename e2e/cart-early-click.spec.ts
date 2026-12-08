@@ -40,7 +40,7 @@ async function designFromCart(page: Page) {
   await page.getByRole('button', { name: 'В корзину' }).click();
   await page.goto('/cart');
   await page.getByRole('main').getByRole('link', { name: 'Нанести принт', exact: true }).click();
-  await expect(page.getByText(/^1\sшт\s·\s/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/^1\sшт\sпо\s/)).toBeVisible({ timeout: 60_000 });
   await uploadImage(page, 'logo.png', solidPng(700, 700, [250, 120, 0]));
   await page.waitForTimeout(1200); // черновик сохраняется через 800 мс после правки
 }

@@ -40,7 +40,7 @@ export function AddedPrompt({ design, onCart, onMore, onShop }: {
           {url ? <img src={url} alt={preview ? `${SIDE_TAB[preview.side]}, ${preview.color}` : ''} /> : <span aria-hidden />}
           <p>
             <b>{design.garment.name}</b>
-            <span className={s.muted}>свой принт · {design.price.qty}&nbsp;шт · {rub(design.price.total)}</span>
+            <span className={s.muted}>свой принт, {design.price.qty}&nbsp;шт на&nbsp;{rub(design.price.total)}</span>
           </p>
         </div>
         {/* autoFocus: окно открывается по нажатию, фокус сразу на главном действии */}

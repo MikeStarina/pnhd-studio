@@ -676,7 +676,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     >
       <Icon name="chevronLeft" size={18} />
       {tab === 'order' ? 'Принт' : 'Изделие'}
-      {tab === 'design' && garment && <span className={s.backMeta}>{garment.name}{variant ? ` · ${variant.colorName}` : ''}</span>}
+      {tab === 'design' && garment && <span className={s.backMeta}>{garment.name}{variant ? `, ${variant.colorName}` : ''}</span>}
     </button>
   );
 
@@ -692,7 +692,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
         <h2 className={s.h} {...sheetPull}><span className={s.hNum} aria-hidden>1</span>Вещь</h2>
         {error && <p className={s.err}>{error}</p>}
         {!st.garments.length && !error && <p className={s.muted}>Загружаем каталог…</p>}
-        <GarmentPicker garments={st.garments} garmentId={st.garmentId} onSelect={st.selectGarment} linked={linked} narrow={narrow}>
+        <GarmentPicker garments={st.garments} garmentId={st.garmentId} onSelect={st.selectGarment} linked={linked}>
           {/* Компьютер: размеры — раздел той же карточки; на телефоне это отдельный шаг в листе */}
           {!narrow && variant && (
             <div ref={sizesRef} className={s.sizesBlock} data-section="sizes">

@@ -178,7 +178,7 @@ async function renderPage(d: OrderPdfData): Promise<HTMLCanvasElement> {
     ctx.drawImage(img, x, rowY, pw, h);
     ctx.fillStyle = C.muted;
     ctx.font = font(22);
-    let label = `${shown[i].color} · ${SIDE_LABEL[shown[i].side]}`;
+    let label = `${shown[i].color}, ${SIDE_LABEL[shown[i].side].toLowerCase()}`;
     while (label.length > 3 && ctx.measureText(label).width > pw) label = `${label.slice(0, -2)}…`;
     ctx.fillText(label, x, rowY + h + 34);
   });

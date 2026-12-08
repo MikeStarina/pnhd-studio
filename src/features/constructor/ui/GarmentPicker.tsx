@@ -57,7 +57,7 @@ const rub = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
  * сворачивает список в строку; нажатие на строку раскрывает его снова. Список уезжает по высоте и гаснет — колонка
  * не прыгает, и видно, куда делся выбор.
  */
-function Step({ id, label, changeLabel, value, valueId, meta, thumb, open, locked, onToggle, children }: {
+function Step({ id, label, changeLabel, value, valueId, meta, thumb, open, onToggle, children }: {
   id: string;
   label: string;
   /** layoutId значения: им оно перелетает из списка в строку. */
@@ -68,38 +68,33 @@ function Step({ id, label, changeLabel, value, valueId, meta, thumb, open, locke
   meta?: ReactNode;
   thumb?: ReactNode;
   open: boolean;
-  /** Список не сворачивается (модели на телефоне): строка — просто подпись, не кнопка. */
-  locked?: boolean;
   onToggle: () => void;
   children: ReactNode;
 }) {
   const head = useRef<HTMLButtonElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  // Нажатый пункт уходит вместе со списком: фокус переходит на строку, а не теряется.
+  // Нажатый пункт уходит вместе со списком: фокус переходит на строку, а не теряется. Без прокрутки — иначе на телефоне
+  // панель дёргается к строке посреди сворачивания.
   useEffect(() => {
-    if (!open && body.current?.contains(document.activeElement)) head.current?.focus();
+    if (!open && body.current?.contains(document.activeElement)) head.current?.focus({ preventScroll: true });
   }, [open]);
   return (
     <div className={c.step} data-open={open ? '' : undefined}>
-      {locked ? (
-        <div className={c.stepHead} aria-hidden><span className={c.stepText}><span className={c.stepLabel}>{label}</span></span></div>
-      ) : (
-        <button
-          ref={head} type="button" className={c.stepHead} aria-expanded={open} aria-controls={id} aria-label={`${changeLabel}: ${value}`}
-          onClick={onToggle}
-        >
-          {!open && thumb}
-          <span className={c.stepText}>
-            <span className={c.stepLabel}>{label}</span>
-            {/* Раскрыто — выбор ещё не сделан: строка подсказывает, а отмеченный пункт виден в списке */}
-            {open
-              ? <span className={c.stepHint}>выбери ниже</span>
-              : <motion.span className={c.stepValue} layoutId={valueId} layout="position" transition={fly}>{value}</motion.span>}
-          </span>
-          {!open && meta}
-          <span className={c.stepChevron}><Icon name="chevronDown" size={18} /></span>
-        </button>
-      )}
+      <button
+        ref={head} type="button" className={c.stepHead} aria-expanded={open} aria-controls={id} aria-label={`${changeLabel}: ${value}`}
+        onClick={onToggle}
+      >
+        {!open && thumb}
+        <span className={c.stepText}>
+          <span className={c.stepLabel}>{label}</span>
+          {/* Раскрыто — выбор ещё не сделан: строка подсказывает, а отмеченный пункт виден в списке */}
+          {open
+            ? <span className={c.stepHint}>выбери ниже</span>
+            : <motion.span className={c.stepValue} layoutId={valueId} layout="position" transition={fly}>{value}</motion.span>}
+        </span>
+        {!open && meta}
+        <span className={c.stepChevron}><Icon name="chevronDown" size={18} /></span>
+      </button>
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -131,15 +126,14 @@ function Step({ id, label, changeLabel, value, valueId, meta, thumb, open, locke
 /**
  * Левая колонка «Вещь». Компьютер: одна карточка, которая собирается на ходу — строка «Изделие», строка «Модель»
  * (выбор перелетает в них из списка) и раздел «Размеры» с сеткой и набранным по цветам.
- * Телефон: типы — лента карточек, модели — короткая лента без сворачивания, набранное — в шаге «Размеры».
+ * Телефон: та же карточка без раздела «Размеры» — он свой шаг.
  */
-export function GarmentPicker({ garments, garmentId, onSelect, linked, narrow, children }: {
+export function GarmentPicker({ garments, garmentId, onSelect, linked, children }: {
   garments: Garment[];
   garmentId: string | null;
   onSelect: (id: string) => void;
   /** Изделие выбрано по ссылке со страницы товара: обе ступени сразу свёрнуты. */
   linked?: boolean;
-  narrow: boolean;
   /** Последний раздел карточки — размеры (только компьютер). */
   children?: ReactNode;
 }) {
@@ -171,7 +165,7 @@ export function GarmentPicker({ garments, garmentId, onSelect, linked, narrow, c
 
   if (!garments.length || !current) return null;
   const range = (g: Garment) => Math.max(...g.variants.map((v) => v.price)) > g.basePrice;
-  const flyId = (id: string) => (flying && !narrow ? id : undefined);
+  const flyId = (id: string) => (flying ? id : undefined);
 
   return (
     <div className={c.card} onPointerDownCapture={() => setFlying(true)} onFocusCapture={() => setFlying(true)}>
@@ -201,7 +195,7 @@ export function GarmentPicker({ garments, garmentId, onSelect, linked, narrow, c
         <Step
           id="garment-models" label="Модель" changeLabel="Изменить модель" value={modelLabel(current)} valueId={flyId(`model-name-${current.id}`)}
           meta={<PriceTag type={current.type} price={current.basePrice} from={range(current)} />}
-          open={narrow || modelsOpen} locked={narrow} onToggle={() => setModelsOpen((o) => !o)}
+          open={modelsOpen} onToggle={() => setModelsOpen((o) => !o)}
         >
           <div className={c.models} role="radiogroup" aria-label="Модель">
             {models.map((g) => {
