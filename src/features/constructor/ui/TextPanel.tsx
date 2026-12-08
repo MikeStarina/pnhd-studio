@@ -11,9 +11,6 @@ const ALIGNS: Array<[TextLayer['align'], string, IconName]> = [
   ['left', 'По\u00a0левому краю', 'alignLeft'], ['center', 'По\u00a0центру', 'alignCenter'], ['right', 'По\u00a0правому краю', 'alignRight'],
 ];
 
-/** Текст по умолчанию у нового слоя (как в store.addText): пока он не тронут, поле сразу в фокусе. */
-const DEFAULT_TEXT = 'Твой текст';
-
 /** Группы настроек: на телефоне показывается одна, на десктопе — все подряд лентой. */
 type Group = 'text' | 'font' | 'color' | 'shape';
 const GROUPS: Array<[Group, string]> = [['text', 'Текст'], ['font', 'Шрифт'], ['color', 'Цвет'], ['shape', 'Форма']];
@@ -37,25 +34,13 @@ function Range({ label, value, shown, min, max, step, ariaLabel, onChange }: Ran
 
 /** Все настройки выбранного текста: сам текст, шрифт (раскрывающийся список), стиль, форма. */
 export function TextPanel({ layer }: { layer: TextLayer }) {
-  const { updateLayer } = useConstructor.getState();
+  const { updateLayer, startTyping } = useConstructor.getState();
   const [, tick] = useState(0);
   const [fontsOpen, setFontsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<Group>('text');
   const def = fontDef(layer.fontFamily);
-  const areaRef = useRef<HTMLTextAreaElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
-
-  // Только что созданный текст: фокус и выделение, чтобы сразу печатать своё.
-  // Панель пересоздаётся на каждый слой (key), поэтому достаточно монтирования; изменённый текст фокус не получает.
-  useEffect(() => {
-    if (layer.text !== DEFAULT_TEXT) return;
-    const el = areaRef.current;
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    el.select();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Лента шрифтов на телефоне: при открытии группы выбранный шрифт показываем в поле зрения
   // (пока группа скрыта, у ленты нет ширины, поэтому считаем в момент показа).
@@ -112,10 +97,11 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
 
       <div className={`${d.block} ${d.blockFirst}`} data-on={on('text')}>
         <div className={d.sub}>Текст</div>
-        <textarea
-          ref={areaRef} className={d.textarea} rows={2} value={layer.text} aria-label="Текст" placeholder="Введи текст"
-          onChange={(e) => set({ text: e.target.value }, 'merge')}
-        />
+        {/* Сам текст набирают на макете (canvas/TextEditor); здесь — вход в набор с клавиатуры и напоминание. */}
+        <button type="button" className={d.textEdit} onClick={() => startTyping(layer.id)}>
+          <span className={d.textEditValue}>{layer.text.trim() ? layer.text : 'Введи текст'}</span>
+          <span className={d.textEditHint}><Icon name="text" size={18} />Править на&nbsp;макете</span>
+        </button>
         <div className={d.seg} role="group" aria-label="Начертание и&nbsp;выравнивание">
           <button
             type="button" className={`${d.segBtn} ${d.compact}`} aria-pressed={layer.bold} disabled={!def?.bold && !layer.bold}

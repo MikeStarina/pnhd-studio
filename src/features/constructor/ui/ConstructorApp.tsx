@@ -219,7 +219,9 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
       window.scrollTo(0, 0);
       // После перестройки раскладки поле ввода — в видимой части своей панели.
       requestAnimationFrame(() => {
-        (document.activeElement as HTMLElement | null)?.scrollIntoView?.({ block: 'nearest' });
+        // Поле набора на макете не прокручиваем: оно лежит на холсте, и прокрутка сдвинула бы сам холст.
+        const field = document.activeElement as HTMLElement | null;
+        if (!field?.closest('[data-canvas-text]')) field?.scrollIntoView?.({ block: 'nearest' });
         window.scrollTo(0, 0);
       });
     };

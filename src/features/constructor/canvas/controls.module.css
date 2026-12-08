@@ -95,3 +95,13 @@
 @media (prefers-reduced-motion: reduce) {
   .btn, .btnAccent, .btnDanger, .stem, .caption, .emptyRoot, .zoneBadge, .limitNote { animation: none; }
 }
+
+/* Набор текста на макете (canvas/TextEditor.tsx): буквы рисует холст, у поля видны только курсор и выделение. */
+.textEditor {
+  position: absolute; z-index: 3; box-sizing: border-box; margin: 0; border: 0; outline: none;
+  background: transparent; color: transparent; -webkit-text-fill-color: transparent;
+  resize: none; overflow: hidden; white-space: pre; letter-spacing: 0; text-indent: 0;
+  transform-origin: 0 0; -webkit-tap-highlight-color: transparent;
+}
+.textEditor:focus-visible { outline: none; }
+.textEditor::selection { background: color-mix(in srgb, var(--sel) 35%, transparent); }

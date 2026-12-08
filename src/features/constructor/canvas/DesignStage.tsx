@@ -17,6 +17,7 @@ import { placeRect } from '../model/placement';
 import { DESIGN_NODE, LayerNode } from './LayerNode';
 import { commitGroup, DESIGN_GROUP, GROUP_ID, runs } from './group';
 import { SelectionControls } from './SelectionControls';
+import { TextEditor } from './TextEditor';
 import { startPinch, type Pt, type PrintExtent } from './gestures';
 import c from './controls.module.css';
 import { SILHOUETTES, SILHOUETTE_VIEWBOX } from './silhouettes';
@@ -150,9 +151,11 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   const garmentId = garment?.id;
   const variant = useConstructor(selectVariant);
   const { side, layers, selectedLayerId, selectLayer, updateLayer, removeLayer, duplicateLayer, fontTick } = useConstructor();
-  const { selectedGroup, selectGroup, updateLayers, removeGroup, duplicateGroup } = useConstructor();
+  const { selectedGroup, selectGroup, updateLayers, removeGroup, duplicateGroup, typingId, startTyping } = useConstructor();
   // Было ли принт-группа уже выбрана до этого нажатия: второе нажатие по её слою выбирает сам слой.
   const groupWasSelected = useRef(false);
+  // Какой слой был выбран до нажатия: нажатие по уже выбранной надписи начинает набор на макете.
+  const wasSelected = useRef<string | null>(null);
 
   const shape = garment?.shapeId ? SHAPES[garment.shapeId] : null;
   const hex = variant?.hex ?? '#e4e4e4';
@@ -388,6 +391,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   const sideLayers = layers.filter((l) => l.side === side && !l.hidden);
 
   const selectedLayer = sideLayers.find((l) => l.id === selectedLayerId);
+  const typing = selectedLayer?.kind === 'text' && typingId === selectedLayer.id ? selectedLayer : undefined;
   // Группы готовых принтов на этой стороне: в группе должно остаться хотя бы два слоя.
   const groupSize = new Map<string, number>();
   for (const l of sideLayers) if (l.group) groupSize.set(l.group, (groupSize.get(l.group) ?? 0) + 1);
@@ -983,15 +987,18 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
                   return (
                     <LayerNode
                       key={l.id}
-                      layer={l}
+                      // Пока надпись набирают, она прямая и не отражена: курсор поля ложится на буквы.
+                      layer={typing?.id === l.id ? { ...typing, arc: 0, repeat: 1, flipX: false, flipY: false } : l}
                       area={{ w: area.w, h: area.h }}
                       draggable={inside}
                       onSelect={() => {
+                        wasSelected.current = useConstructor.getState().selectedLayerId;
                         if (inside) return selectLayer(l.id);
                         groupWasSelected.current = useConstructor.getState().selectedGroup === run.group;
                         selectGroup(run.group!);
                       }}
-                      onTap={inside ? undefined : () => { if (groupWasSelected.current) selectLayer(l.id); }}
+                      onTap={!inside ? () => { if (groupWasSelected.current) selectLayer(l.id); }
+                        : l.kind === 'text' ? () => { if (wasSelected.current === l.id) startTyping(l.id); } : undefined}
                       onChange={(p) => { if (!pinchBusy.current) updateLayer(l.id, p); }}
                       onDrag={onDrag}
                     />
@@ -1081,7 +1088,10 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
           </p>
         )}
       </div>
-      {area && !turn && !fade?.swap && (
+      {area && typing && !turn && (
+        <TextEditor key={typing.id} layer={typing} area={area} view={view} accent={accent} />
+      )}
+      {area && !turn && !fade?.swap && !typing && (
         <SelectionControls
           stage={stageRef.current}
           layer={selectedLayer}

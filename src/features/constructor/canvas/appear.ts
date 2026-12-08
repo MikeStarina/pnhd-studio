@@ -9,14 +9,22 @@ const APPEAR_MS = 350;
  * `finish` мгновенно доводит узел до конечного состояния — перед снимком и экспортом.
  */
 export function appearNode(node: Konva.Node, isReady: () => boolean, onEnd: () => void) {
-  const p0 = { x: node.x(), y: node.y() };
+  let p0 = { x: node.x(), y: node.y() };
   const rot = (node.rotation() * Math.PI) / 180;
   // Центр слоя относительно точки (x, y) при масштабе 1.
   const vx = node.width() / 2 - node.offsetX();
   const vy = node.height() / 2 - node.offsetY();
   const rx = vx * Math.cos(rot) - vy * Math.sin(rot);
   const ry = vx * Math.sin(rot) + vy * Math.cos(rot);
-  const place = (s: number) => node.position({ x: p0.x + rx * (1 - s), y: p0.y + ry * (1 - s) });
+  let own = false;
+  const place = (s: number) => {
+    own = true;
+    node.position({ x: p0.x + rx * (1 - s), y: p0.y + ry * (1 - s) });
+    own = false;
+  };
+  // Пока слой появляется, его могут сдвинуть извне: холст поменял размер (открылась клавиатура) или слой тащат.
+  // Новое место — конечное: иначе в конце анимации слой вернулся бы на прежнее.
+  node.on('xChange.appear yChange.appear', () => { if (!own) p0 = { x: node.x(), y: node.y() }; });
   const FROM = 0.92;
 
   node.opacity(0);
@@ -33,10 +41,10 @@ export function appearNode(node: Konva.Node, isReady: () => boolean, onEnd: () =
     ended = true;
     clearTimeout(timer);
     tween?.destroy();
+    node.off('.appear');
     node.opacity(1);
     node.scale({ x: 1, y: 1 });
-    // Если слой успели перетащить — положение не трогаем.
-    if (!node.isDragging()) node.position(p0);
+    node.position(p0);
     node.getLayer()?.batchDraw();
     onEnd();
   };

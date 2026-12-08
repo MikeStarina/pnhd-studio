@@ -87,12 +87,18 @@
 .sub { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
 .note { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
 
-.textarea {
-  box-sizing: border-box; width: 100%; padding: 10px 12px; resize: vertical; min-height: 56px;
-  border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; font: inherit; font-size: var(--fs-md);
+.textEdit {
+  box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff;
+  font: inherit; text-align: left; color: var(--ink); cursor: text; -webkit-tap-highlight-color: transparent;
 }
-.textarea:focus { border-color: var(--ink); }
-.textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.textEditValue {
+  max-width: 100%; font-size: var(--fs-md); white-space: pre-wrap; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.textEditHint { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--muted); }
+@media (hover: hover) { .textEdit:hover { border-color: var(--ink); } }
+.textEdit:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* Селектор шрифта и раскрывающийся список (десктоп) */
 .fontSel {
@@ -274,13 +280,10 @@
   .block .sub { display: none; }
   .segBtn, .segBtn.compact { height: var(--tap); }
   .placeBtn { min-height: var(--tap); }
-  .textarea { min-height: 56px; }
-  /* Набор текста (клавиатура открыта — data-kb у конструктора): видны только шапка с «Готово» и поле.
-     Вкладки, начертание и остальные настройки вернутся, когда клавиатура закроется. */
+  /* Набор текста на макете (клавиатура открыта — data-kb у конструктора): от панели остаётся шапка с «Готово»,
+     всё остальное место — изделию. Вкладки и настройки вернутся, когда клавиатура закроется. */
   [data-kb] .tabs { display: none; }
-  [data-kb] .body > :not(.editHead):not(:has(.textarea)) { display: none; }
-  [data-kb] .block:has(.textarea) > :not(.textarea) { display: none; }
-  [data-kb] .textarea { min-height: 44px; }
+  [data-kb] .body > :not(.editHead) { display: none; }
 
   /* Шрифты: две строки карточек, лента прокручивается вбок */
   .desktopFont { display: none; }
