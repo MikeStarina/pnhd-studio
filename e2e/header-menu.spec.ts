@@ -20,3 +20,20 @@ test('меню-бургер: открытое меню не уводит шап�
   await expect(burger).toBeInViewport();
   expect(await page.evaluate(() => window.scrollY)).toBe(1500);
 });
+
+test('меню-бургер: Tab не уходит под открытое меню', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'бургер — меню телефона');
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Открыть меню' }).click();
+  const contacts = page.locator('#site-menu a[href^="mailto:"]');
+  await contacts.focus();
+  // После последних ссылок меню фокус не попадает на страницу под ним
+  for (let i = 0; i < 4; i += 1) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('main, footer'))).toBe(false);
+  }
+
+  await page.getByRole('button', { name: 'Закрыть меню' }).click();
+  expect(await page.evaluate(() => document.querySelectorAll('[inert]').length)).toBe(0);
+});
