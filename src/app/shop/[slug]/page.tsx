@@ -6,6 +6,7 @@ import { Metadata } from 'next';
 import { fetchProducts, getShopData, getCategoriesData } from '@/app/utils/constants';
 import { IProduct } from '@/app/utils/types';
 import { toCategoryArray } from '@/app/utils/product-categories';
+import { collabHref, collabOf, collabProducts, withoutCollabs } from '@/components/collab/collabs';
 import { absoluteMediaUrl, productGallerySources, productMainPhotoUrl } from '@/app/utils/product-photos';
 import { SITE_INFO } from '@/app/constants';
 import { cutAtWord, plainText } from '@/app/utils/meta-text';
@@ -86,19 +87,24 @@ const ProductPage: React.FC<TProps> = async ({ params }) => {
   const [item] = await fetchProducts({ slug: params.slug });
   if (!item) notFound();
 
-  const [allProducts, tags, { rating }] = await Promise.all([
+  const [allProducts, tags, { rating }, categories] = await Promise.all([
     getShopData() as Promise<IProduct[]>,
     getTags(),
     getYandexReviews(),
+    getCategoriesData(),
   ]);
   const all = sortForShop(allProducts ?? []);
   const variants = colorVariants(item, all);
   const category = CATALOG_CATEGORIES.find((entry) => entry.type === item.type);
   const url = `${SITE_INFO.domain}/shop/${item.slug}`;
 
+  // Вещь капсулы коллаба живёт на его странице: рядом с ней — остальная капсула, а к обычным вещам капсула не подмешивается
+  const collab = collabOf(item, categories);
   // Только тот же раздел: худи к худи. Сначала другие модели, потом другие цвета этой же; чужие разделы не добираем
   const variantIds = new Set(variants.map((variant) => variant._id));
-  const sameType = all.filter((product) => product.type === item.type && product._id !== item._id);
+  const sameType = collab
+    ? collabProducts(all, categories, collab.slug).filter((product) => product._id !== item._id)
+    : withoutCollabs(all, categories).filter((product) => product.type === item.type && product._id !== item._id);
   const similar = [
     ...sameType.filter((product) => !variantIds.has(product._id)),
     ...sameType.filter((product) => variantIds.has(product._id)),
@@ -111,8 +117,9 @@ const ProductPage: React.FC<TProps> = async ({ params }) => {
 
   const crumbs = [
     { label: 'Главная', href: '/' },
-    { label: 'Каталог', href: '/shop' },
-    ...(category ? [{ label: category.label, href: category.href }] : []),
+    ...(collab
+      ? [{ label: collab.title, href: collabHref(collab) }]
+      : [{ label: 'Каталог', href: '/shop' }, ...(category ? [{ label: category.label, href: category.href }] : [])]),
     { label: item.name, href: `/shop/${item.slug}` },
   ];
 
@@ -184,10 +191,15 @@ const ProductPage: React.FC<TProps> = async ({ params }) => {
         <Section tone="white" labelledBy="similar-title">
           <SectionHead
             titleId="similar-title"
-            title="Похожие модели"
+            title={collab ? 'Ещё из\u00a0капсулы' : 'Похожие модели'}
           />
-          <ProductGrid products={similar} all={all} tags={tags} titleAs="h3" label="Похожие модели" />
-          {category && (
+          <ProductGrid products={similar} all={all} tags={tags} titleAs="h3" label={collab ? 'Ещё из капсулы' : 'Похожие модели'} />
+          {collab && (
+            <div className={styles.more}>
+              <MoreLink href={collabHref(collab)}>Вся капсула</MoreLink>
+            </div>
+          )}
+          {!collab && category && (
             <div className={styles.more}>
               <MoreLink href={category.href}>Весь раздел</MoreLink>
             </div>

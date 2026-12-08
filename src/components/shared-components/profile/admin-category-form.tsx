@@ -19,6 +19,7 @@ import {
 } from "@/components/shared-components/admin-ui/admin-ui";
 import { TextField } from "@/components/shared-components/admin-ui/fields";
 import { slugify } from "@/app/utils/slug";
+import { deleteCategoryQuestion } from "@/components/collab/collabs";
 import { revalidateCategoryData } from "@/app/utils/server-actions";
 
 
@@ -93,12 +94,14 @@ const AdminCategoryForm: React.FC<AdminCategoryFormProps> = ({ mode, category })
     try {
       if (mode === "create") {
         const res = await createCategory(body).unwrap();
+        // Сбой сброса кэша не отменяет сохранение: кэш категорий сам истекает за час
         await revalidateCategoryData().catch(() => undefined);
         router.push(`/profile/categories/${res.data._id}`);
         return;
       }
       if (!category?._id) return;
       await updateCategory({ id: category._id, body }).unwrap();
+      // Сбой сброса кэша не отменяет сохранение: кэш категорий сам истекает за час
       await revalidateCategoryData().catch(() => undefined);
       setSuccessMessage("Сохранено.");
     } catch {
@@ -108,9 +111,10 @@ const AdminCategoryForm: React.FC<AdminCategoryFormProps> = ({ mode, category })
 
   const deleteHandler = async () => {
     if (!category?._id) return;
-    if (!window.confirm(`Удалить категорию «${category.label}»? Она будет убрана из\u00A0всех товаров.`)) return;
+    if (!window.confirm(deleteCategoryQuestion(category))) return;
     try {
       await deleteCategory(category._id).unwrap();
+      // Сбой сброса кэша не отменяет сохранение: кэш категорий сам истекает за час
       await revalidateCategoryData().catch(() => undefined);
       router.push("/profile/categories");
     } catch {

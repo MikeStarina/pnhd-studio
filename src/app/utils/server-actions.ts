@@ -1,6 +1,29 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
+import { cookies } from "next/headers";
+import { apiBaseUrl } from "@/app/utils/constants";
+
+/**
+ * Server actions are public endpoints: anyone can call them. Cache busting is allowed only for a signed-in admin —
+ * the session cookie (shared by the site and the API domain) is checked against the API. Anyone else: silent no-op,
+ * so a save in the admin never fails because of the cache.
+ */
+const isAdmin = async (): Promise<boolean> => {
+  const token = cookies().get("token")?.value;
+  if (!token) return false;
+  try {
+    const res = await fetch(`${apiBaseUrl}/api/auth/me`, {
+      headers: { Cookie: `token=${encodeURIComponent(token)}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return false;
+    const json: { user?: { role?: string } } = await res.json();
+    return json.user?.role === "admin";
+  } catch {
+    return false;
+  }
+};
 
 const SHOP_LIST_PATHS = [
   "/shop",
@@ -21,6 +44,7 @@ export async function revalidateShopData(
   slug?: string | string[],
   previousSlug?: string
 ) {
+  if (!(await isAdmin())) return;
   revalidateTag("shopDataTag");
 
   for (const path of SHOP_LIST_PATHS) {
@@ -47,6 +71,7 @@ export async function revalidateBlogData(
   slug?: string,
   previousSlug?: string
 ) {
+  if (!(await isAdmin())) return;
   revalidateTag("blogTag");
   revalidatePath("/blog", "layout");
 
@@ -66,6 +91,7 @@ export async function revalidateBlogData(
  * so every page may change: the whole layout is regenerated. Deleting a category also edits products — shop data too.
  */
 export async function revalidateCategoryData() {
+  if (!(await isAdmin())) return;
   revalidateTag("categoriesDataTag");
   revalidateTag("shopDataTag");
   revalidatePath("/", "layout");
