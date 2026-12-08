@@ -12,8 +12,12 @@ export const requisitesHref = '/contacts#requisites';
 /** Сайт для бизнеса (оптовое направление) — на него ведёт переключатель в шапке. */
 export const businessSiteHref = 'https://pnhd.ru/';
 
-/** Превью ссылки (src/app/opengraph-image.jpg). Версию в адресе поднимать при каждой замене картинки: соцсети кэшируют превью по адресу. */
-export const ogImageHref = '/opengraph-image.jpg?v=2';
+/**
+ * Превью ссылки — обычный файл из public (public/og/). Не файл-соглашение Next (app/opengraph-image.*): тот отдаётся
+ * потоком без Content-Length, и Telegram показывал ссылку без картинки. Версия — в имени файла, без «?v=»:
+ * соцсети кэшируют превью по адресу, а адреса с параметрами закрыты в robots.txt. Заменил картинку — новое имя файла.
+ */
+export const ogImageHref = '/og/home-v3.jpg';
 
 
 /** Карточка студии в Яндекс Картах: «Открыть в Картах», hasMap и sameAs в разметке */

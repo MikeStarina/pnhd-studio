@@ -32,8 +32,7 @@ export const generateMetadata = ({ params }: Props): Metadata => {
     description: collab.description,
     metadataBase: new URL(SITE_INFO.domain),
     alternates: { canonical: collabHref(collab) },
-    // Картинку превью задаёт opengraph-image.tsx рядом
-    openGraph: { type: 'website', siteName: SITE_INFO.name, title: collab.title, description: collab.description },
+    openGraph: { type: 'website', siteName: SITE_INFO.name, title: collab.title, description: collab.description, images: [{ url: collab.preview, width: 1200, height: 630 }] },
   };
 };
 

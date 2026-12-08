@@ -26,8 +26,8 @@ export type Collab = {
   description: string;
   /** Тема цветов партнёра в tokens.css: [data-collab='<theme>'] */
   theme: string;
-  /** Бумага и текст темы — для картинки превью ссылки: там CSS-переменные недоступны, значения повторяют tokens.css */
-  preview: { paper: string; ink: string };
+  /** Картинка превью ссылки (1200×630) — готовый файл в public: Telegram не берёт картинку, отданную потоком без Content-Length */
+  preview: string;
   /** Название проекта партнёра — крупно на первом экране */
   headline: string;
   /** Бирка машинописью под названием */
@@ -59,7 +59,7 @@ export const COLLABS: Collab[] = [
       label: 'О квесте',
     },
     theme: 'deza',
-    preview: { paper: '#e4dcd1', ink: '#2d2726' },
+    preview: '/collab/deza/og-v1.png',
     headline: 'Creative Fire Department',
     tag: 'Спецпроект против выгорания от\u00a0студии брендинга Deza и\u00a0мерч-агентства Pinhead',
     art: {
