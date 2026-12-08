@@ -89,13 +89,13 @@
   transform: rotate(-12deg);
 }
 
-/* О коллаборации слева, карточка события справа */
+/* О коллаборации слева, карточка партнёра справа */
 .intro {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--tile-gap);
   align-items: start;
-  margin-top: 48px;
+  margin-top: var(--block-gap);
 }
 
 .about {
@@ -112,8 +112,29 @@
   text-wrap: pretty;
 }
 
-/* Событие партнёра — его акцентом, текст тёмный: белый на этом оранжевом не проходит по контрасту */
-.event {
+/* Что войдёт в капсулу — под текстом, чтобы левая колонка не обрывалась раньше карточки партнёра */
+.inside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.about .insideTitle {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+/* Капсула — продолжение того же рассказа: в той же секции, через отступ блока, а не через два отступа секций */
+.capsule {
+  margin-top: var(--block-gap);
+  scroll-margin-top: calc(var(--header-height) + var(--header-gap));
+}
+
+/* Карточка партнёра — его акцентом, текст тёмный: белый на этом оранжевом не проходит по контрасту */
+.story {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -124,7 +145,7 @@
   color: var(--collab-ink);
 }
 
-.eventTitle {
+.storyTitle {
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--tile-title-l);
@@ -134,38 +155,11 @@
   text-wrap: balance;
 }
 
-.eventText {
+.storyText {
   margin: 0;
   font-size: var(--text-m);
   line-height: 1.5;
   text-wrap: pretty;
-}
-
-/* Кнопки события: «Начать квест» — главная чёрная «таблетка», «О квесте» — тихая ссылка рядом */
-.eventActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 24px;
-}
-
-.eventLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--tap-target);
-  color: var(--collab-ink);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.eventLink:focus-visible {
-  outline: 2px solid var(--collab-ink);
-  outline-offset: 4px;
 }
 
 /* Пират партнёра — стикером рядом со словом «Капсула», в строку заголовка.
@@ -270,7 +264,6 @@
   }
 }
 
-.facts,
 .items {
   display: flex;
   flex-wrap: wrap;
@@ -280,16 +273,6 @@
   list-style: none;
 }
 
-.facts li {
-  padding: 8px 14px;
-  border-radius: var(--radius-pill);
-  background: var(--collab-paper);
-  color: var(--collab-ink);
-  font-family: var(--collab-font-mono);
-  font-size: var(--text-s);
-  font-weight: 700;
-  line-height: 1.2;
-}
 
 /* Пока вещей нет в каталоге: что будет в капсуле — на бумаге партнёра, машинописью */
 .soon {
@@ -330,7 +313,6 @@
 
   .intro {
     grid-template-columns: minmax(0, 1fr);
-    margin-top: 32px;
   }
 }
 
