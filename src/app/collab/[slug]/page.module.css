@@ -168,49 +168,104 @@
   outline-offset: 4px;
 }
 
-/* Пират партнёра — маленьким стикером рядом со словом «Капсула», в строку заголовка.
-   Пляшет очередями: джига на первые ~40% цикла, потом стоит — непрерывная пляска рядом с товарами отвлекала бы.
-   Качается от ног (transform-origin снизу), только transform: идёт на компоновщике и не дёргает вёрстку */
+/* Пират партнёра — стикером рядом со словом «Капсула», в строку заголовка.
+   Кукла из одного рисунка: пять слоёв с той же картинкой, каждый обрезан clip-path до своей части
+   (туловище с головой, рука с саблей, вторая рука, две ноги) и крутится вокруг своего сустава.
+   Конечности заходят под туловище внахлёст — при повороте на стыке нет щели. Туловище лежит сверху.
+   Пляшет очередями: джига на первую половину цикла, потом стоит — непрерывная пляска рядом с товарами отвлекала бы.
+   Только transform: идёт на компоновщике и не дёргает вёрстку */
 .mascot {
+  position: relative;
   display: inline-block;
-  width: auto;
-  height: 1.3em;
-  margin-left: 0.3em;
-  vertical-align: -0.2em;
-  transform: rotate(6deg);
+  height: 1.7em;
+  aspect-ratio: 310 / 480;
+  margin-left: 0.25em;
+  vertical-align: -0.35em;
   transform-origin: 50% 100%;
-  animation: jig var(--duration-dance) var(--ease-panel) infinite;
+  animation: pirate-body var(--duration-dance) var(--ease-panel) infinite;
 }
 
-@keyframes jig {
-  0%,
-  44%,
-  100% {
-    transform: rotate(6deg) translateY(0);
-  }
-  6% {
-    transform: rotate(-10deg) translateY(-8%);
-  }
-  12% {
-    transform: rotate(14deg) translateY(0);
-  }
-  18% {
-    transform: rotate(-12deg) translateY(-10%);
-  }
-  24% {
-    transform: rotate(12deg) translateY(0);
-  }
-  30% {
-    transform: rotate(-8deg) translateY(-6%);
-  }
-  37% {
-    transform: rotate(10deg) translateY(0);
-  }
+.part {
+  position: absolute;
+  inset: 0;
+  background: var(--mascot) center / 100% 100% no-repeat;
+  animation: var(--duration-dance) var(--ease-panel) infinite;
 }
 
-/* Без движения по просьбе системы — просто стоит стикером */
+.part[data-part='leg-left'] {
+  clip-path: polygon(12.9% 56.25%, 51.6% 56.25%, 51.6% 100%, 0% 100%);
+  transform-origin: 45.2% 59.6%;
+  animation-name: pirate-leg-left;
+}
+
+.part[data-part='leg-right'] {
+  clip-path: polygon(51.6% 56.25%, 87.1% 56.25%, 87.1% 100%, 51.6% 100%);
+  transform-origin: 57.4% 59.6%;
+  animation-name: pirate-leg-right;
+}
+
+.part[data-part='sword'] {
+  clip-path: polygon(0% 0%, 61.25% 0%, 61.25% 2.1%, 31% 18.25%, 28.4% 28.1%, 32.25% 35%, 40.25% 36.7%, 40.25% 44.2%, 0% 44.2%);
+  transform-origin: 35.5% 40%;
+  animation-name: pirate-sword;
+}
+
+.part[data-part='hand'] {
+  clip-path: polygon(71.6% 0%, 100% 0%, 100% 44.8%, 59.7% 44.8%, 59.7% 37.1%, 71.6% 31.25%);
+  transform-origin: 66.1% 39.6%;
+  animation-name: pirate-hand;
+}
+
+.part[data-part='torso'] {
+  clip-path: polygon(31% 17.5%, 74.2% 17.5%, 74.2% 31.25%, 64.5% 37.5%, 64.5% 43.8%, 66.1% 60.4%, 33.9% 60.4%, 34.8% 43.8%, 34.8% 36.7%, 32.25% 35%, 28.4% 28.1%);
+  animation: none;
+}
+
+/* Четыре такта на 0–48% цикла: подскок на каждый, сабля дважды замахивается и рубит,
+   ноги по очереди выкидывают коленца наружу, вторая рука машет. Дальше стоит до следующей очереди */
+@keyframes pirate-body {
+  0%, 48%, 100% { transform: translateY(0) rotate(0deg); }
+  6% { transform: translateY(-7%) rotate(-3deg); }
+  12% { transform: translateY(0) rotate(-4deg); }
+  18% { transform: translateY(-7%) rotate(3deg); }
+  24% { transform: translateY(0) rotate(4deg); }
+  30% { transform: translateY(-7%) rotate(-3deg); }
+  36% { transform: translateY(0) rotate(-4deg); }
+  42% { transform: translateY(-7%) rotate(3deg); }
+}
+
+@keyframes pirate-sword {
+  0%, 48%, 100% { transform: rotate(0deg); }
+  8% { transform: rotate(-22deg); }
+  14% { transform: rotate(30deg); }
+  24% { transform: rotate(8deg); }
+  32% { transform: rotate(-22deg); }
+  38% { transform: rotate(30deg); }
+}
+
+@keyframes pirate-hand {
+  0%, 48%, 100% { transform: rotate(0deg); }
+  6%, 18%, 30% { transform: rotate(18deg); }
+  12%, 24%, 36% { transform: rotate(-8deg); }
+  42% { transform: rotate(12deg); }
+}
+
+@keyframes pirate-leg-left {
+  0%, 12%, 24%, 36%, 48%, 100% { transform: rotate(0deg); }
+  6%, 30% { transform: rotate(28deg); }
+  18%, 42% { transform: rotate(-6deg); }
+}
+
+@keyframes pirate-leg-right {
+  0%, 12%, 24%, 36%, 48%, 100% { transform: rotate(0deg); }
+  6%, 30% { transform: rotate(6deg); }
+  18%, 42% { transform: rotate(-28deg); }
+}
+
+/* Без движения по просьбе системы — просто стоит стикером, собранным как исходный рисунок */
 @media (prefers-reduced-motion: reduce) {
-  .mascot {
+  .mascot,
+  .part {
     animation: none;
   }
 }

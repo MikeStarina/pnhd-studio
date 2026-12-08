@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { CSSProperties } from 'react';
 import { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
@@ -114,7 +114,13 @@ const Page: React.FC<Props> = async ({ params }) => {
           title={
             <>
               Капсула
-              {mascot && <Image src={mascot.src} width={mascot.width} height={mascot.height} alt="" className={styles.mascot} sizes="80px" />}
+              {mascot && (
+                <span className={styles.mascot} style={{ '--mascot': `url(${mascot.src})` } as CSSProperties} aria-hidden>
+                  {['leg-left', 'leg-right', 'sword', 'hand', 'torso'].map((part) => (
+                    <span key={part} className={styles.part} data-part={part} />
+                  ))}
+                </span>
+              )}
             </>
           }
         />
