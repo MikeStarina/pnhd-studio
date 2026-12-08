@@ -20,6 +20,7 @@ import SiteHeader from "@/components/site/site-header/site-header";
 import PromoBar from "@/components/site/promo-bar/promo-bar";
 import { promoActive } from "@/features/constructor/config/promo";
 import SiteFooter from "@/components/site/site-footer/site-footer";
+import { ogImageHref } from "@/components/site/links";
 import AnchorLinks from "@/components/site/anchor-links/anchor-links";
 
 export const viewport: Viewport = {
@@ -36,7 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
     // Без него относительные картинки для соцсетей на страницах без своего metadataBase получают адрес localhost.
     metadataBase: new URL(SITE_INFO.domain),
     // Страница со своим openGraph заменяет этот целиком, поэтому siteName прописан и в страницах.
-    openGraph: { type: "website", siteName: SITE_INFO.name },
+    openGraph: { type: "website", siteName: SITE_INFO.name, images: ogImageHref },
     verification: {
       yandex: "35381404e7bfd3a4",
       //google: "M4lIu49eO2o_XQZ5jyQ3zNkORxQftkEpEvf0E04pRFU",

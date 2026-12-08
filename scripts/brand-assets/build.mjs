@@ -70,6 +70,6 @@ await page.$eval('.star', (el, d) => {
 await page.evaluate(() => document.fonts.ready);
 const og = await page.screenshot({ type: 'png' });
 await browser.close();
-await sharp(og).jpeg({ quality: 88, mozjpeg: true }).toFile(`${app}opengraph-image.jpg`);
+await sharp(og).jpeg({ quality: 88, mozjpeg: true }).toFile(`${root}public/og/home-v3.jpg`);
 
-console.log('icon.svg, apple-icon.png, favicon.ico, opengraph-image.jpg → src/app');
+console.log('icon.svg, apple-icon.png, favicon.ico, → src/app; превью ссылки → public/og/home-v3.jpg (при замене — новое имя и ogImageHref)');
