@@ -22,7 +22,7 @@ const findCollab = (slug: string) => COLLABS.find((collab) => collab.slug === sl
 
 export const generateStaticParams = () => COLLABS.map((collab) => ({ slug: collab.slug }));
 
-export const dynamicParams = false;
+// Без dynamicParams = false: после сброса кэша такой маршрут отвечает 404 до следующей выкладки. Чужой slug отсекает notFound() ниже.
 
 export const generateMetadata = ({ params }: Props): Metadata => {
   const collab = findCollab(params.slug);
