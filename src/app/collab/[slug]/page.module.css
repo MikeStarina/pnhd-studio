@@ -168,14 +168,51 @@
   outline-offset: 4px;
 }
 
-/* Пират партнёра — маленьким стикером рядом со словом «Капсула», в строку заголовка */
+/* Пират партнёра — маленьким стикером рядом со словом «Капсула», в строку заголовка.
+   Пляшет очередями: джига на первые ~40% цикла, потом стоит — непрерывная пляска рядом с товарами отвлекала бы.
+   Качается от ног (transform-origin снизу), только transform: идёт на компоновщике и не дёргает вёрстку */
 .mascot {
   display: inline-block;
   width: auto;
   height: 1.3em;
-  margin-left: 0.15em;
+  margin-left: 0.3em;
   vertical-align: -0.2em;
   transform: rotate(6deg);
+  transform-origin: 50% 100%;
+  animation: jig var(--duration-dance) var(--ease-panel) infinite;
+}
+
+@keyframes jig {
+  0%,
+  44%,
+  100% {
+    transform: rotate(6deg) translateY(0);
+  }
+  6% {
+    transform: rotate(-10deg) translateY(-8%);
+  }
+  12% {
+    transform: rotate(14deg) translateY(0);
+  }
+  18% {
+    transform: rotate(-12deg) translateY(-10%);
+  }
+  24% {
+    transform: rotate(12deg) translateY(0);
+  }
+  30% {
+    transform: rotate(-8deg) translateY(-6%);
+  }
+  37% {
+    transform: rotate(10deg) translateY(0);
+  }
+}
+
+/* Без движения по просьбе системы — просто стоит стикером */
+@media (prefers-reduced-motion: reduce) {
+  .mascot {
+    animation: none;
+  }
 }
 
 .facts,
