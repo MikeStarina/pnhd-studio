@@ -102,7 +102,7 @@ export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
       {withMethod && <MethodPicker />}
 
       <div className={o.subRow}>
-        <h3 className={s.h} style={{ margin: 0 }}><span className={s.hNum} aria-hidden>3</span>Размеры</h3>
+        <h2 className={s.h} style={{ margin: 0 }}><span className={s.hNum} aria-hidden>3</span>Размеры</h2>
         {garment && variant?.sizes.some((size) => LETTER_SIZE.test(size)) && (
           sizeChartFor(garment) ? (
             <button type="button" className={o.chartLink} aria-haspopup="dialog" onClick={onSizeChart}>
@@ -264,7 +264,8 @@ export function OrderFooter({ price, hasDesign, blocked = false, onAddToCart, ad
         ) : null}
       </div>
       {/* Кнопка всегда активна: до заявки она ведёт к следующему шагу (на телефоне это единственный путь вперёд) */}
-      <button type="button" className={o.button} onClick={onAddToCart} aria-busy={adding || undefined}>
+      {/* Фокус — на кнопку и при нажатии мышью: Safari сам его не ставит, а окну «Добавлено» нужно, куда его вернуть */}
+      <button type="button" className={o.button} onClick={(e) => { e.currentTarget.focus(); onAddToCart(); }} aria-busy={adding || undefined}>
         {label}
       </button>
     </footer>

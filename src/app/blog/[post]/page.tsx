@@ -34,7 +34,8 @@ export async function generateMetadata({ params }: { params: { post: string } })
 }
 
 export const generateStaticParams = async () => {
-  const { posts } = await getPosts();
+  // API недоступен при сборке — статьи соберутся по первому запросу (dynamicParams), сборка не падает
+  const { posts } = await getPosts().catch(() => ({ posts: [] }));
   return posts.filter((item) => item.slug).map((item) => ({ post: item.slug }));
 };
 

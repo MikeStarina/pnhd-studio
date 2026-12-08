@@ -27,7 +27,8 @@ export const fetchProducts = async (searchParams?: Record<string, string>): Prom
     });
     if (!res.ok) throw new Error(`Products API answered ${res.status}`);
     const json: { data?: IProduct[] } = await res.json();
-    return json.data ?? [];
+    // Товар без цены не продаём: ни в каталоге, ни по прямой ссылке (иначе он попадает в корзину за 0 ₽)
+    return (json.data ?? []).filter((product) => product.price > 0);
 };
 
 export const getShopData = async (searchParams?: { [n: string]: string }) => {
@@ -55,30 +56,29 @@ export const getCategoriesData = async (): Promise<ICategory[]> => {
     }
 }
 
+/**
+ * Статьи блога. Сбой API — исключение, а не пустой список: страница с ошибкой не кэшируется,
+ * и при обновлении по revalidate Next оставляет прежнюю удачную версию, а не пустой блог или 404 на час.
+ */
 export const getPosts = async (): Promise<TBlogPosts> => {
-    try {
-        const posts = await fetch(`${apiBaseUrl}/api/blog`, {
-            next: { revalidate: 3600, tags: ['blogTag'] },
-        }).then(checkResponse);
+    const posts = await fetch(`${apiBaseUrl}/api/blog`, {
+        next: { revalidate: 3600, tags: ['blogTag'] },
+    }).then(checkResponse);
 
-        // Тексты из админки приходят без неразрывных пробелов — расставляем один раз здесь, для списка и статьи
-        if (!posts?.posts) return { posts: [] };
-        return {
-            ...posts,
-            posts: await Promise.all(
-                posts.posts.map(async (post: IBlogPost) => ({
-                    ...post,
-                    // Поля из админки могут быть пустыми: одна такая статья не должна обнулять весь блог
-                    title: typograph(post.title ?? ''),
-                    subtitle: post.subtitle && typograph(post.subtitle),
-                    blog: { __html: await preparePostHtml(post.blog?.__html ?? '') },
-                }))
-            ),
-        };
-    } catch (err) {
-        console.warn('getPosts failed:', err);
-        return { posts: [] };
-    }
+    // Тексты из админки приходят без неразрывных пробелов — расставляем один раз здесь, для списка и статьи
+    if (!posts?.posts) return { posts: [] };
+    return {
+        ...posts,
+        posts: await Promise.all(
+            posts.posts.map(async (post: IBlogPost) => ({
+                ...post,
+                // Поля из админки могут быть пустыми: одна такая статья не должна обнулять весь блог
+                title: typograph(post.title ?? ''),
+                subtitle: post.subtitle && typograph(post.subtitle),
+                blog: { __html: await preparePostHtml(post.blog?.__html ?? '') },
+            }))
+        ),
+    };
 }
 
 export const feedbackArr = [

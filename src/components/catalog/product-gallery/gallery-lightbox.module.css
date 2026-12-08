@@ -62,7 +62,7 @@
 }
 
 .arrow:disabled {
-  opacity: 0.32;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 

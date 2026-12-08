@@ -84,7 +84,7 @@
   position: absolute;
   left: 11%;
   top: 31.6%;
-  width: 152%;
+  width: var(--star-width, 152%);
   height: auto;
   transform: translate(-50%, -50%) rotate(-10.69deg);
   pointer-events: none;
@@ -292,6 +292,8 @@
   .big .photo {
     flex: none;
     aspect-ratio: 4 / 3;
+    /* В низкой плитке 4:3 конец луча выглядывал из-за рукава — звезда меньше, лучи кончаются за моделью */
+    --star-width: 130%;
   }
 
   .allLink {
@@ -302,6 +304,7 @@
 @media (max-width: 599px) {
   .big .photo {
     aspect-ratio: 536 / 572;
+    --star-width: 152%;
   }
 
   /* Узкая плитка: сверху место под плашку «N моделей», вещь не уходит под неё */

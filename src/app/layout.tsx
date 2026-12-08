@@ -25,6 +25,8 @@ import AnchorLinks from "@/components/site/anchor-links/anchor-links";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Как --color-page: строка браузера в цвет шапки
+  themeColor: "#ffffff",
 };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -60,6 +62,7 @@ export default function RootLayout({
       </head>
       <ReduxProvider>
         <body>
+          <a className="skip-link" href="#main">Перейти к&nbsp;содержимому</a>
           <ContactButton />
           <Suspense>
             <PromocodeNotice />
@@ -74,7 +77,7 @@ export default function RootLayout({
           <ChromeGate part="header">
             <SiteHeader />
           </ChromeGate>
-          <main>{children}</main>
+          <main id="main">{children}</main>
           <ChromeGate part="footer">
             {/* Год считается на сервере: в браузере в первые часы 1 января он другой, и гидрация не сошлась бы */}
             <SiteFooter year={new Date().getFullYear()} />

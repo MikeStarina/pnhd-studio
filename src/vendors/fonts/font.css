@@ -1,7 +1,7 @@
 @font-face {
     src:
-        url('./Neue_Machina/NeueMachina-Ultralight.woff') format('woff'),
-        url('./Neue_Machina/NeueMachina-Ultralight.woff2') format('woff2');
+        url('./Neue_Machina/NeueMachina-Ultralight.woff2') format('woff2'),
+        url('./Neue_Machina/NeueMachina-Ultralight.woff') format('woff');
 
     font-family: 'Neue_machina';
     font-style: normal;
@@ -11,8 +11,8 @@
 
 @font-face {
     src:
-        url('./Neue_Machina/NeueMachina-Light.woff') format('woff'),
-        url('./Neue_Machina/NeueMachina-Light.woff2') format('woff2');
+        url('./Neue_Machina/NeueMachina-Light.woff2') format('woff2'),
+        url('./Neue_Machina/NeueMachina-Light.woff') format('woff');
 
     font-family: 'Neue_machina';
     font-style: normal;
@@ -22,8 +22,8 @@
 
 @font-face {
     src:
-        url('./Neue_Machina/NeueMachina-Regular.woff') format('woff'),
-        url('./Neue_Machina/NeueMachina-Regular.woff2') format('woff2');
+        url('./Neue_Machina/NeueMachina-Regular.woff2') format('woff2'),
+        url('./Neue_Machina/NeueMachina-Regular.woff') format('woff');
 
     font-family: 'Neue_machina';
     font-style: normal;
@@ -33,8 +33,8 @@
 
 @font-face {
     src:
-        url('./Neue_Machina/NeueMachina-Medium.woff') format('woff'),
-        url('./Neue_Machina/NeueMachina-Medium.woff2') format('woff2');
+        url('./Neue_Machina/NeueMachina-Medium.woff2') format('woff2'),
+        url('./Neue_Machina/NeueMachina-Medium.woff') format('woff');
 
     font-family: 'Neue_machina';
     font-style: normal;
@@ -44,8 +44,8 @@
 
 @font-face {
     src:
-        url('./Neue_Machina/NeueMachina-Bold.woff') format('woff'),
-        url('./Neue_Machina/NeueMachina-Bold.woff2') format('woff2');
+        url('./Neue_Machina/NeueMachina-Bold.woff2') format('woff2'),
+        url('./Neue_Machina/NeueMachina-Bold.woff') format('woff');
 
     font-family: 'Neue_machina';
     font-style: normal;
@@ -55,8 +55,8 @@
 
 @font-face {
     src:
-        url('./Neue_Machina/NeueMachina-Ultrabold.woff') format('woff'),
-        url('./Neue_Machina/NeueMachina-Ultrabold.woff2') format('woff2');
+        url('./Neue_Machina/NeueMachina-Ultrabold.woff2') format('woff2'),
+        url('./Neue_Machina/NeueMachina-Ultrabold.woff') format('woff');
 
     font-family: 'Neue_machina';
     font-style: normal;
@@ -66,8 +66,8 @@
 
 @font-face {
     src:
-        url('./Neue_Machina/NeueMachina-Black.woff') format('woff'),
-        url('./Neue_Machina/NeueMachina-Black.woff2') format('woff2');
+        url('./Neue_Machina/NeueMachina-Black.woff2') format('woff2'),
+        url('./Neue_Machina/NeueMachina-Black.woff') format('woff');
 
     font-family: 'Neue_machina';
     font-style: normal;
@@ -78,8 +78,7 @@
 @font-face {
 	font-family: 'DrukTextWideCyr-Medium';
 	src:
-		url('./fonts/druktextwidecyr-medium.woff2') format('woff2'), /* Super Modern Browsers */
-		url('./fonts/druktextwidecyr-medium.woff') format('woff'); /* Firefox >= 3.6, any other modern browser */
+		url('./fonts/druktextwidecyr-medium.woff2') format('woff2');
     
     font-family: 'DrukTextWideCyr-Medium';
     font-style: normal;

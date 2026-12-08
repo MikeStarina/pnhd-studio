@@ -82,6 +82,9 @@ const SiteHeader: React.FC = () => {
   // Подменю в бургере, раскрытое нажатием на пункт
   const [menuGroup, setMenuGroup] = useState<string | null>(null);
   const burger = useRef<HTMLButtonElement>(null);
+  const header = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const inConstructor = pathname?.includes('/constructor') ?? false;
   const cartCount = useAppSelector((store) => (store.cart.order?.length ?? 0) + store.cartDesigns.items.length);
@@ -100,15 +103,29 @@ const SiteHeader: React.FC = () => {
       burger.current?.focus();
     };
     window.addEventListener('keydown', onKey);
+    // Ловушка фокуса: всё, что лежит под меню, недоступно для Tab и экранного диктора. Доступными остаются шапка с кнопкой
+    // меню, подложка (нажатие на неё закрывает меню) и то, что нарисовано поверх меню, — уведомление о cookie.
+    // Шапка бывает в обёртке (ChromeGate в кабинете), поэтому ищем по вложенности, а не по равенству
+    const kept = [header.current, menu.current, backdrop.current];
+    const menuLayer = menu.current ? Number(getComputedStyle(menu.current).zIndex) || 0 : 0;
+    const covered = Array.from(document.body.children).filter(
+      (el): el is HTMLElement =>
+        el instanceof HTMLElement &&
+        !el.inert &&
+        !kept.some((node) => node && el.contains(node)) &&
+        (Number(getComputedStyle(el).zIndex) || 0) < menuLayer,
+    );
+    covered.forEach((el) => (el.inert = true));
     return () => {
       document.documentElement.style.overflow = '';
       window.removeEventListener('keydown', onKey);
+      covered.forEach((el) => (el.inert = false));
     };
   }, [menuOpen]);
 
   return (
     <>
-      <header className={styles.header} data-source="header">
+      <header ref={header} className={styles.header} data-source="header">
         <div className={styles.bar}>
           <Link href="/" className={styles.logo} aria-label="Пинхэд Студия — на главную">
             <img src="/brand/logo-ru.svg" alt="" width={192} height={28} />
@@ -194,6 +211,7 @@ const SiteHeader: React.FC = () => {
       )}
 
       <div
+        ref={backdrop}
         className={styles.menuBackdrop}
         data-open={menuOpen || undefined}
         onClick={() => setMenuOpen(false)}
@@ -201,7 +219,7 @@ const SiteHeader: React.FC = () => {
       />
 
       {/* Меню всегда на странице, чтобы анимировать и открытие, и закрытие; закрытое скрыто через visibility */}
-      <div id="site-menu" className={styles.menu} data-open={menuOpen || undefined}>
+      <div id="site-menu" ref={menu} className={styles.menu} data-open={menuOpen || undefined}>
         <nav className={styles.menuNav} aria-label="Меню">
           {siteNav.map((item, i) => {
             const kind = SUBMENU[item.href];

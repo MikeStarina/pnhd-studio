@@ -25,7 +25,8 @@ test('после оформления покупателю уходит одно
   await expect.poll(() => mailsFor(number).then((m) => m.length), { timeout: 30_000 }).toBe(1);
   const [mail] = await mailsFor(number);
   expect(mail.to).toBe('autotest@example.com');
-  expect(mail.subject).toBe('Спасибо за заказ в Пинхэд Студии');
+  // Номер в теме: иначе почта склеивает письма о разных заявках в одну цепочку.
+  expect(mail.subject).toBe(`Заявка ${number} принята — Пинхэд Студия`);
   expect(mail.text).toContain('Спасибо за заказ!');
   expect(mail.text).toContain(`Номер заявки: ${number}`);
   expect(mail.text).toContain('свой принт');

@@ -166,7 +166,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     if (slug) rememberEntry({ ...readEntry(), product: slug });
     url.searchParams.delete('product');
     url.searchParams.delete('sizes');
-    window.history.replaceState(window.history.state, '', url);
+    // null, а не history.state: со служебным состоянием Next вызов не замечает и может вернуть ?product в адрес
+    window.history.replaceState(null, '', url);
   }, []);
 
   useEffect(() => {
@@ -662,7 +663,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
 
       {/* Изделие */}
       <section ref={leftRef} className={`${s.panel} ${s.left}`} data-section="garment">
-        <h3 className={s.h}><span className={s.hNum} aria-hidden>1</span>Изделие</h3>
+        <h2 className={s.h}><span className={s.hNum} aria-hidden>1</span>Изделие</h2>
         {error && <p className={s.err}>{error}</p>}
         {!st.garments.length && !error && <p className={s.muted}>Загружаем каталог…</p>}
         <GarmentPicker

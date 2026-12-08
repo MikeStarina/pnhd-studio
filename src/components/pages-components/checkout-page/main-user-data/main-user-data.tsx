@@ -2,20 +2,10 @@
 import React from 'react';
 import { useAppDispatch, useAppSelector } from '@/redux/redux-hooks';
 import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
+import { formatPhone } from '@/components/site/phone';
 import form from '../form/form.module.css';
 
 export type TCheckoutErrors = Partial<Record<'name' | 'surname' | 'phone' | 'email' | 'telegram' | 'city' | 'point' | 'feedback' | 'printFiles' | 'promo' | 'agree', string>>;
-
-/** Телефон в виде «+7 (999) 123-45-67» — тот же разбор, что в форме «Цена» на главной. */
-const formatPhone = (value: string): string => {
-  const digits = value.replace(/\D/g, '');
-  if (!digits) return '';
-  // Первая 7 или 8 — код страны, если номер уже начат с «+7», это первая цифра или цифр больше 10.
-  const prefixed = /^[78]/.test(digits) && (value.trim().startsWith('+7') || digits.length === 1 || digits.length > 10);
-  const national = (prefixed ? digits.slice(1) : digits).slice(0, 10);
-  const [a, b, c, d] = [national.slice(0, 3), national.slice(3, 6), national.slice(6, 8), national.slice(8, 10)];
-  return `+7${a ? ` (${a}` : ''}${a.length === 3 ? ')' : ''}${b ? ` ${b}` : ''}${c ? `-${c}` : ''}${d ? `-${d}` : ''}`;
-};
 
 const FIELDS = [
   { key: 'name', label: 'Имя', type: 'text', autoComplete: 'given-name', placeholder: 'Как\u00a0к\u00a0тебе обращаться' },

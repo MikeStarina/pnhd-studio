@@ -148,13 +148,8 @@ test('«Нанести принт» из корзины: перезагрузк�
   // Кнопка появляется раньше холста, а без холста превью для корзины снять не с чего — нажатие ничего не делает.
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
 
-  // Возврат фокуса нужен тем, кто идёт с клавиатуры. Нажимаем кнопку с клавиатуры: Safari на macOS
-  // по клику мышью фокус на кнопку не ставит, и возвращать его было бы некуда.
-  if (isMobile) await add.click();
-  else {
-    await add.focus();
-    await page.keyboard.press('Enter');
-  }
+  // Нажатие мышью: Safari на macOS сам фокус на кнопку не ставит — конструктор ставит его сам, чтобы было куда вернуть.
+  await add.click();
   const dialog = page.getByRole('dialog', { name: 'Добавлено в корзину' });
   await expect(dialog).toBeVisible({ timeout: 90_000 });
   await page.keyboard.press('Escape');

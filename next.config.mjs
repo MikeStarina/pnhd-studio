@@ -93,7 +93,6 @@ const nextConfig = {
             {source: '/.well-known/apple-app-site-association', destination: '/', permanent: true},
             {source: '/shop%20%D0%BE%D1%82%D0%B7%D1%8B%D0%B2%D1%8B', destination: '/shop', permanent: true},
             {source: '/tproduct/1-352755267661-klassicheskii-hudi-kakao', destination: '/shop?type=hoodie', permanent: true},
-            {source: '/.well-known/apple-app-site-association', destination: '/', permanent: true},
         ]
     },
     images: {
