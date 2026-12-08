@@ -33,8 +33,12 @@ test('?product не возвращается в адрес, когда Next са
   await openWithQuery(page, '?utm_source=ad&product=hoodie-pink');
   await expect.poll(() => new URL(page.url()).searchParams.get('product')).toBeNull();
   // Обновление данных страницы: роутер Next записывает в адрес тот, что помнит сам
-  await page.evaluate(() => (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh());
-  await page.waitForTimeout(2000);
+  await Promise.all([
+    page.waitForResponse((res) => res.request().headers().rsc === '1'),
+    page.evaluate(() => (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh()),
+  ]);
+  // Ответ пришёл — даём роутеру записать адрес
+  await page.waitForTimeout(500);
   const url = new URL(page.url());
   expect(url.searchParams.get('product')).toBeNull();
   expect(url.searchParams.get('utm_source')).toBe('ad');
