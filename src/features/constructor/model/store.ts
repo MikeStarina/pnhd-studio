@@ -336,7 +336,7 @@ export const useConstructor = create<ConstructorState>((set, get) => {
       }),
     // Скрытый слой выбрать нельзя: его нет на холсте.
     selectLayer: (selectedLayerId) =>
-      set((s) => (selectedLayerId && s.layers.find((l) => l.id === selectedLayerId)?.hidden ? {} : { selectedLayerId, selectedGroup: null, typingId: null })),
+      set((s) => (selectedLayerId && s.layers.find((l) => l.id === selectedLayerId)?.hidden ? {} : { selectedLayerId, selectedGroup: null, typingId: selectedLayerId === s.typingId ? s.typingId : null })),
     startTyping: (typingId) => set({ typingId }),
     undo: () => travel('past'),
     redo: () => travel('future'),

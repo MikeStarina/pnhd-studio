@@ -95,3 +95,52 @@ test('холст сменил размер, пока новая надпись �
   expect(Math.abs(field!.x - text.x)).toBeLessThan(3);
   expect(Math.abs(field!.y - text.y)).toBeLessThan(3);
 });
+
+/** Точка на надписи: доля её ширины слева направо, по середине высоты. */
+const pointOnText = (page: Page, part: number) => page.evaluate((k) => {
+  type Node = { getClientRect(): { x: number; y: number; width: number; height: number } };
+  const stage = (window as unknown as { Konva: { stages: Array<{ find(s: string): Node[]; container(): HTMLElement }> } }).Konva.stages[0];
+  const r = stage.find('.design')[0].getClientRect();
+  const box = stage.container().getBoundingClientRect();
+  return { x: box.left + r.x + r.width * k, y: box.top + r.y + r.height / 2 };
+}, part);
+
+async function doubleTap(page: Page, isMobile: boolean, p: { x: number; y: number }) {
+  if (!isMobile) return page.mouse.dblclick(p.x, p.y);
+  await page.touchscreen.tap(p.x, p.y);
+  await page.waitForTimeout(120);
+  await page.touchscreen.tap(p.x, p.y);
+}
+
+test('двойное нажатие по невыбранной надписи сразу начинает набор', async ({ page, isMobile }) => {
+  await addText(page, isMobile);
+  await page.keyboard.type('Пинхэд');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Готово' }).click();
+  await expect(page.getByRole('button', { name: 'Готово' })).toHaveCount(0);
+  await page.waitForTimeout(700); // камера отъехала от принта
+
+  await doubleTap(page, isMobile, await pointOnText(page, 0.5));
+  await expect(editor(page)).toBeFocused();
+  await expect(editor(page)).toHaveValue('Пинхэд');
+});
+
+test('нажатие по выбранной надписи ставит курсор туда, куда нажали', async ({ page, isMobile }) => {
+  await addText(page, isMobile);
+  await page.keyboard.type('Пинхэд');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(700);
+
+  await tapAt(page, isMobile, await pointOnText(page, 0.08));
+  await expect(editor(page)).toBeFocused();
+  await expect.poll(() => editor(page).evaluate((el: HTMLTextAreaElement) => el.selectionStart)).toBe(0);
+
+  await page.keyboard.press('Escape');
+  await tapAt(page, isMobile, await pointOnText(page, 0.97));
+  await expect.poll(() => editor(page).evaluate((el: HTMLTextAreaElement) => el.selectionStart)).toBe(6);
+});
+
+async function tapAt(page: Page, isMobile: boolean, p: { x: number; y: number }) {
+  if (isMobile) await page.touchscreen.tap(p.x, p.y);
+  else await page.mouse.click(p.x, p.y);
+}
