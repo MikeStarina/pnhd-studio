@@ -87,12 +87,17 @@ export async function revalidateBlogData(
 
 /**
  * Bust Next.js Data Cache for categories after admin create / update / delete.
- * Categories decide catalog filters and which products belong to a collab page (and are hidden from the catalog),
- * so every page may change: the whole layout is regenerated. Deleting a category also edits products — shop data too.
+ * Categories decide catalog filters and which products belong to a collab page (and are hidden from the catalog).
+ * Deleting a category also edits products — shop data too. Pages that read this data are found by its tags.
  */
 export async function revalidateCategoryData() {
   if (!(await isAdmin())) return;
   revalidateTag("categoriesDataTag");
   revalidateTag("shopDataTag");
-  revalidatePath("/", "layout");
+  // Never revalidatePath("/", "layout") here: it purges prerendered pages of routes with dynamicParams = false
+  // (methods, textile, prints), and they answer 404 until the next deploy.
+  revalidatePath("/");
+  for (const path of SHOP_LIST_PATHS) {
+    revalidatePath(path);
+  }
 }
