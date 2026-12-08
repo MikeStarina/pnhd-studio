@@ -80,6 +80,14 @@ const Page: React.FC<Props> = async ({ params }) => {
             {collab.about.map((text) => (
               <p key={text}>{text}</p>
             ))}
+            <div className={styles.inside}>
+              <p className={styles.insideTitle}>Что в&nbsp;капсуле</p>
+              <ul className={styles.items}>
+                {collab.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
           </div>
           {collab.event && (
             <aside className={styles.event} aria-labelledby="collab-event">
@@ -105,36 +113,31 @@ const Page: React.FC<Props> = async ({ params }) => {
             </aside>
           )}
         </div>
-      </Section>
 
-      <Section tone="white" id="capsule" labelledBy="capsule-title">
-        <SectionHead
-          titleId="capsule-title"
-          title={
-            <>
-              Капсула
-              {mascot && (
-                <span className={styles.mascot} style={{ '--mascot': `url(${mascot.src})` } as CSSProperties} aria-hidden>
-                  {['leg-left', 'leg-right', 'sword', 'hand', 'torso'].map((part) => (
-                    <span key={part} className={styles.part} data-part={part} />
-                  ))}
-                </span>
-              )}
-            </>
-          }
-        />
-        {products.length > 0 ? (
-          <ProductGrid products={products} all={products} tags={tags} label={`Вещи ${collab.title}`} />
-        ) : (
-          <div className={styles.soon} data-reveal>
-            <p className={styles.soonTitle}>Вещи капсулы появятся здесь совсем скоро</p>
-            <ul className={styles.items}>
-              {collab.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <section id="capsule" className={styles.capsule} aria-labelledby="capsule-title">
+          <SectionHead
+            titleId="capsule-title"
+            title={
+              <>
+                Капсула
+                {mascot && (
+                  <span className={styles.mascot} style={{ '--mascot': `url(${mascot.src})` } as CSSProperties} aria-hidden>
+                    {['leg-left', 'leg-right', 'sword', 'hand', 'torso'].map((part) => (
+                      <span key={part} className={styles.part} data-part={part} />
+                    ))}
+                  </span>
+                )}
+              </>
+            }
+          />
+          {products.length > 0 ? (
+            <ProductGrid products={products} all={products} tags={tags} label={`Вещи ${collab.title}`} />
+          ) : (
+            <div className={styles.soon} data-reveal>
+              <p className={styles.soonTitle}>Вещи капсулы появятся здесь совсем скоро</p>
+            </div>
+          )}
+        </section>
       </Section>
     </div>
   );
