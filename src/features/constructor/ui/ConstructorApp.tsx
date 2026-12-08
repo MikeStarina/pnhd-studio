@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { fetchCatalog, findBySlug, photosOf } from '../api/catalog';
 import { track } from '../analytics/events';
 import { getUtm } from '../analytics/utm';
@@ -80,6 +81,7 @@ const SumRow = ({ title, meta, onClick }: { title: string; meta: string; onClick
 
 /** Шаги на телефоне: изделие → принт → размеры; четвёртый шаг — корзина — открывает кнопка в итоге. */
 type Tab = 'garment' | 'design' | 'order';
+const STEPS: Array<[Tab, string]> = [['garment', 'Вещь'], ['design', 'Принт'], ['order', 'Размеры']];
 /** Подсказка, когда «В корзину» нажали, а холст не загрузился: кнопка — на месте холста. */
 const STAGE_FAILED_HINT = 'Редактор не\u00a0загрузился. Нажми кнопку на\u00a0его месте, чтобы загрузить заново.';
 /** Сколько отложенное «В корзину» ждёт холст (мс): запрос может зависнуть без ошибки, браузер сдаётся только через минуты. */
@@ -92,7 +94,7 @@ const RELOAD_AFTER_FAILS = 2;
 /** Сколько ждать после ухода фокуса из поля, пока экранная клавиатура закроется (мс). */
 const KEYBOARD_CLOSE_MS = 400;
 
-export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, children }: {
+export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, cartCount = 0, children }: {
   /**
    * Состояние, с которого открыть конструктор вместо черновика: правка позиции из корзины, принт на товар из корзины.
    * Вызывается один раз, когда каталог загружен; null — обычное открытие.
@@ -102,6 +104,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
   draftScope?: string;
   /** Подпись главной кнопки вместо «В корзину» (например, при правке позиции). */
   addLabel?: string;
+  /** Сколько позиций в корзине сайта: значок у корзины в шапке конструктора на телефоне. */
+  cartCount?: number;
   /** Окна сайта поверх конструктора (например, «Добавлено в корзину»): внутри корня, чтобы работали стили модуля. */
   children?: React.ReactNode;
   /** Изделие с принтом снято и сохранено — положить в корзину сайта (adr/0001): заявку оформляют в корзине. */
@@ -670,16 +674,21 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     onPointerCancel: sheetHead.onPointerCancel,
   } : {};
 
-  // Телефон: шагов сверху нет — вперёд ведёт кнопка итога внизу, назад — эта строка в начале листа.
-  const backRow = narrow && tab !== 'garment' && !selected && !st.selectedGroup && (
-    <button
-      type="button" className={s.back} {...sheetPull}
-      onClick={() => { if (!pull.current.moved) setTab(tab === 'order' ? 'design' : 'garment'); }}
-    >
-      <Icon name="chevronLeft" size={18} />
-      {tab === 'order' ? 'Принт' : 'Изделие'}
-      {tab === 'design' && garment && <span className={s.backMeta}>{garment.name}{variant ? `, ${variant.colorName}` : ''}</span>}
-    </button>
+  // Телефон: шаги — строка в начале листа, она же ручка листа. Вперёд ведёт и кнопка итога внизу.
+  const stepDone: Record<Tab, boolean> = { garment: picked || hasDesign, design: hasDesign, order: !!price?.qty };
+  const stepsNav = narrow && !selected && !st.selectedGroup && (
+    <nav className={s.steps} aria-label="Шаги">
+      {/* Жест листа — на каждой кнопке: захват указателя у родителя увёл бы на него и нажатие */}
+      {STEPS.map(([t, label], i) => (
+        <button
+          key={t} type="button" className={t === tab ? s.stepOn : s.step} aria-current={t === tab ? 'step' : undefined} {...sheetPull}
+          onClick={() => { if (!pull.current.moved) setTab(t); }}
+        >
+          {t !== tab && stepDone[t] ? <Icon name="check" size={16} /> : <span aria-hidden>{i + 1}</span>}
+          {label}
+        </button>
+      ))}
+    </nav>
   );
 
   return (
@@ -691,7 +700,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
 
       {/* Изделие */}
       <section ref={leftRef} className={`${s.panel} ${s.left}`} data-section="garment">
-        <h2 className={s.h} {...sheetPull}><span className={s.hNum} aria-hidden>1</span>Вещь</h2>
+        {narrow ? stepsNav : <h2 className={s.h}><span className={s.hNum} aria-hidden>1</span>Вещь</h2>}
         {error && <p className={s.err}>{error}</p>}
         {!st.garments.length && !error && <p className={s.muted}>Загружаем каталог…</p>}
         <GarmentPicker garments={st.garments} garmentId={st.garmentId} onSelect={st.selectGarment} linked={linked}>
@@ -706,6 +715,22 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
 
       {/* Холст */}
       <main className={s.center} data-canvas-zoom="">
+        {/* Телефон: шапка сайта спрятана (page.module.css) — вместо неё строка конструктора: назад, модель и цвет, корзина */}
+        {narrow && (
+          <div className={s.topBar}>
+            <button type="button" className={s.topBtn} aria-label="Назад" onClick={() => (history.length > 1 ? history.back() : location.assign('/'))}>
+              <Icon name="chevronLeft" size={22} />
+            </button>
+            <p className={s.topTitle}>
+              <b>{garment?.name ?? 'Конструктор'}</b>
+              {variant && <span>{[variant.colorName, variant.composition].filter(Boolean).join(', ')}</span>}
+            </p>
+            <Link href="/cart" className={s.topBtn} aria-label={`Корзина, товаров: ${cartCount}`}>
+              <Icon name="bag" size={22} />
+              {cartCount > 0 && <span className={s.topCount} aria-hidden>{cartCount}</span>}
+            </Link>
+          </div>
+        )}
         <div className={s.sides}>
           {sides.map((side) => (
             <button
@@ -819,7 +844,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
           onPointerUp={sheetHead.onPointerUp}
           onPointerCancel={sheetHead.onPointerCancel}
         >
-          {backRow}
+          {stepsNav}
           <DesignPanel
             stage={stageRef} fileError={fileError} onUpload={pickFile} onAddText={addText}
             onTemplates={() => setTemplatesOpen(true)} onReplacePhoto={pickPhotoFor} onMaskText={setMaskText}
@@ -847,7 +872,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
 
         {/* Заказ: на компьютере — нанесение и цена (размеры слева), на телефоне — шаг «Размеры» */}
         <section ref={orderRef} className={s.section} data-section="order">
-          {backRow}
+          {stepsNav}
           <div className={s.summary}>
             <SumRow title="Нанесение" meta={methodName} onClick={() => finishTo('order')} />
           </div>
