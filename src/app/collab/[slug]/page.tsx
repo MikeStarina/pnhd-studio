@@ -13,7 +13,6 @@ import { getTags, sortForShop } from '@/components/catalog/data';
 import { COLLABS, collabHref, collabProducts } from '@/components/collab/collabs';
 import { collabMono } from '@/components/collab/collab-font';
 import { tornEdge } from '@/components/collab/torn-edge';
-import { Icon } from '@/features/constructor/ui/icons';
 import styles from './page.module.css';
 
 type Props = { params: { slug: string } };
@@ -89,27 +88,17 @@ const Page: React.FC<Props> = async ({ params }) => {
               </ul>
             </div>
           </div>
-          {collab.event && (
-            <aside className={styles.event} aria-labelledby="collab-event">
-              <h2 id="collab-event" className={styles.eventTitle}>
-                {collab.event.title}
+          {collab.story && (
+            <aside className={styles.story} aria-labelledby="collab-story">
+              <h2 id="collab-story" className={styles.storyTitle}>
+                {collab.story.title}
               </h2>
-              <p className={styles.eventText}>{collab.event.text}</p>
-              <ul className={styles.facts}>
-                {collab.event.facts.map((fact) => (
-                  <li key={fact}>{fact}</li>
-                ))}
-              </ul>
-              <div className={styles.eventActions}>
-                <MoreLink href={collab.event.start.href}>
-                  {collab.event.start.label}
-                </MoreLink>
-                <a href={collab.event.href} className={styles.eventLink} target="_blank" rel="noopener noreferrer">
-                  {collab.event.label}
-                  <span className="visually-hidden"> (откроется в&nbsp;новой вкладке)</span>
-                  <Icon name="arrowUpRight" size={16} stroke={2} />
-                </a>
-              </div>
+              {collab.story.text.map((text) => (
+                <p key={text} className={styles.storyText}>
+                  {text}
+                </p>
+              ))}
+              <MoreLink href={collab.story.href}>{collab.story.label}</MoreLink>
             </aside>
           )}
         </div>
