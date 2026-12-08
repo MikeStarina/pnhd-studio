@@ -18,6 +18,7 @@ import ChromeGate from "@/components/site/chrome-gate";
 import RevealObserver from "@/components/site/reveal/reveal-observer";
 import SiteHeader from "@/components/site/site-header/site-header";
 import PromoBar from "@/components/site/promo-bar/promo-bar";
+import { getPromoBarData } from "@/app/utils/constants";
 import { promoActive } from "@/features/constructor/config/promo";
 import SiteFooter from "@/components/site/site-footer/site-footer";
 import { ogImageHref } from "@/components/site/links";
@@ -45,11 +46,12 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const promoBar = await getPromoBarData();
   return (
     <html lang="ru" suppressHydrationWarning>
       <head>
@@ -74,7 +76,7 @@ export default function RootLayout({
           <RevealObserver />
           <AnchorLinks />
           <AuthInit />
-          <PromoBar initiallyActive={promoActive()} />
+          <PromoBar initiallyActive={promoActive()} setting={promoBar} />
           <ChromeGate part="header">
             <SiteHeader />
           </ChromeGate>

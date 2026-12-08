@@ -101,3 +101,13 @@ export async function revalidateCategoryData() {
     revalidatePath(path);
   }
 }
+
+/**
+ * After the promo bar setting is saved: the home page (collab card) updates at once, other pages within a minute.
+ * No tag busting: the setting is read by the root layout, so a tag would mark every page stale, and routes with
+ * dynamicParams = false answer 404 after that. Same reason as above: never revalidatePath("/", "layout").
+ */
+export async function revalidatePromoBar() {
+  if (!(await isAdmin())) return;
+  revalidatePath("/");
+}

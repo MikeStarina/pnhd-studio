@@ -6,6 +6,7 @@ import {
   fetchBaseQuery,
 } from "@reduxjs/toolkit/query/react";
 import { apiBaseUrl } from "@/app/utils/constants";
+import type { PromoBarAdmin } from "@/app/utils/promo-bar";
 import {
   ICdekCitySearchResponse,
   ICdekPointsResponse,
@@ -87,7 +88,7 @@ export type TOtpPurpose = "register" | "reset" | "change";
 export const api = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithAuth,
-  tagTypes: ["Auth", "Products", "Banners", "Blog", "Categories", "Tags", "Promocodes", "Orders"],
+  tagTypes: ["Auth", "Products", "Banners", "Blog", "Categories", "Tags", "Promocodes", "Orders", "PromoBar"],
   endpoints: (builder) => ({
     register: builder.mutation<
       { message: string; email: string },
@@ -649,6 +650,14 @@ export const api = createApi({
         { type: "Tags", id: "LIST" },
       ],
     }),
+    getAdminPromoBar: builder.query<{ data: PromoBarAdmin }, void>({
+      query: () => ({ url: "/api/promo-bar/admin", method: "GET" }),
+      providesTags: [{ type: "PromoBar", id: "ADMIN" }],
+    }),
+    updatePromoBar: builder.mutation<{ data: PromoBarAdmin }, PromoBarAdmin>({
+      query: (body) => ({ url: "/api/promo-bar", method: "PUT", body }),
+      invalidatesTags: [{ type: "PromoBar", id: "ADMIN" }],
+    }),
     getAdminPromocodes: builder.query<{ data: IPromocode[] }, void>({
       query: () => ({
         url: "/api/promocodes/admin",
@@ -783,6 +792,8 @@ export const {
   useUploadProductPhotoMutation,
   useDeleteProductPhotoMutation,
   useGetAdminBannersQuery,
+  useGetAdminPromoBarQuery,
+  useUpdatePromoBarMutation,
   useGetBannerByIdQuery,
   useCreateBannerMutation,
   useUpdateBannerMutation,

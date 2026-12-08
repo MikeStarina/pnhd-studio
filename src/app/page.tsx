@@ -17,6 +17,7 @@ import About from '@/components/home/about/about';
 import Marquee from '@/components/home/marquee/marquee';
 import SheetCut from '@/components/home/sheet-cut/sheet-cut';
 import CollabTeaser from '@/components/home/collab-teaser/collab-teaser';
+import { getPromoBarData } from '@/app/utils/constants';
 import { ogImageHref } from '@/components/site/links';
 
 const callLine = ['Закажи одежду', 'С\u00a0любым принтом', 'Пинхэд'];
@@ -32,13 +33,15 @@ export const metadata: Metadata = {
   openGraph: { type: 'website', siteName: SITE_INFO.name, title: 'Пинхэд Студия — печать на одежде от 1 штуки в Санкт-Петербурге', images: ogImageHref },
 };
 
-const HomePage: React.FC = () => (
+const HomePage = async () => {
+  const promoBar = await getPromoBarData();
+  return (
   <div data-layout="wide">
     <Hero />
     <SeoIntro />
     <ConstructorPromo />
     <CatalogPreview />
-    <CollabTeaser />
+    <CollabTeaser setting={promoBar} />
     <SheetCut index={0} />
     <PrintMethods />
     <SheetCut index={1} />
@@ -56,6 +59,7 @@ const HomePage: React.FC = () => (
     <MarkupScript jsonLd={WebPageJsonLD} />
     <MarkupScript jsonLd={ServiceJsonLD} />
   </div>
-);
+  );
+};
 
 export default HomePage;
