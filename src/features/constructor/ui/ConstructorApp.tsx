@@ -166,7 +166,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     if (slug) rememberEntry({ ...readEntry(), product: slug });
     url.searchParams.delete('product');
     url.searchParams.delete('sizes');
-    window.history.replaceState(window.history.state, '', url);
+    // null, а не history.state: со служебным состоянием Next вызов не замечает и может вернуть ?product в адрес
+    window.history.replaceState(null, '', url);
   }, []);
 
   useEffect(() => {

@@ -29,6 +29,17 @@ test('?product=<slug> открывает конструктор с этим из
   expect(url.searchParams.get('utm_source')).toBe('ad');
 });
 
+test('?product не возвращается в адрес, когда Next сам переписывает адрес', async ({ page }) => {
+  await openWithQuery(page, '?utm_source=ad&product=hoodie-pink');
+  await expect.poll(() => new URL(page.url()).searchParams.get('product')).toBeNull();
+  // Обновление данных страницы: роутер Next записывает в адрес тот, что помнит сам
+  await page.evaluate(() => (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh());
+  await page.waitForTimeout(2000);
+  const url = new URL(page.url());
+  expect(url.searchParams.get('product')).toBeNull();
+  expect(url.searchParams.get('utm_source')).toBe('ad');
+});
+
 test('?sizes= со страницы товара: выбранные размеры уже стоят в конструкторе, параметр уходит из адреса', async ({ page }) => {
   await openWithQuery(page, '?product=tee-black&sizes=M%3A2%2CXXL%3A4');
   await expect(page.getByRole('radio', { name: /черная/i, checked: true })).toBeVisible();
