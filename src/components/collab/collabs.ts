@@ -1,4 +1,5 @@
 import type { ICategory, IProduct } from '@/app/utils/types';
+import { toCategoryArray } from '@/app/utils/product-categories';
 
 /**
  * Коллаборации: своя страница /collab/<slug> и полоса над шапкой.
@@ -19,13 +20,14 @@ export type Collab = {
   bar: { badge: string; long: string; short: string };
   /** Полоса видна, пока true */
   barOn: boolean;
-  /** Квест или событие партнёра: внешняя ссылка */
   /** Событие партнёра: главная кнопка — сразу в его бот или сервис, вторая — на страницу о событии */
   event?: { title: string; text: string; facts: string[]; start: { href: string; label: string }; href: string; label: string };
   /** Описание для поиска */
   description: string;
   /** Тема цветов партнёра в tokens.css: [data-collab='<theme>'] */
   theme: string;
+  /** Бумага и текст темы — для картинки превью ссылки: там CSS-переменные недоступны, значения повторяют tokens.css */
+  preview: { paper: string; ink: string };
   /** Название проекта партнёра — крупно на первом экране */
   headline: string;
   /** Бирка машинописью под названием */
@@ -57,6 +59,7 @@ export const COLLABS: Collab[] = [
       label: 'О квесте',
     },
     theme: 'deza',
+    preview: { paper: '#e4dcd1', ink: '#2d2726' },
     headline: 'Creative Fire Department',
     tag: 'Спецпроект против выгорания от\u00a0студии брендинга Deza и\u00a0мерч-агентства Pinhead',
     art: {
@@ -74,17 +77,31 @@ export const collabHref = (collab: Collab) => `/collab/${collab.slug}`;
 /** Коллаб, чья полоса сейчас над шапкой */
 export const barCollab = COLLABS.find((collab) => collab.barOn);
 
-const collabCategoryIds = (categories: ICategory[], slugs: string[]) =>
+/** Id категорий коллабов (всех или названных): категория коллаба — та, чей slug совпадает со slug коллаба */
+export const collabCategoryIds = (categories: Pick<ICategory, '_id' | 'slug'>[], slugs = COLLABS.map((collab) => collab.slug)) =>
   new Set(categories.filter((category) => slugs.includes(category.slug)).map((category) => category._id));
+
+const inCategories = (product: Pick<IProduct, 'category'>, ids: Set<string>) =>
+  toCategoryArray(product.category).some((id) => ids.has(id));
+
+/** Коллаб, к которому относится товар */
+export const collabOf = (product: Pick<IProduct, 'category'>, categories: Pick<ICategory, '_id' | 'slug'>[]) =>
+  COLLABS.find((collab) => inCategories(product, collabCategoryIds(categories, [collab.slug])));
 
 /** Вещи одного коллаба */
 export const collabProducts = (products: IProduct[], categories: ICategory[], slug: string) => {
   const ids = collabCategoryIds(categories, [slug]);
-  return products.filter((product) => product.category?.some((id) => ids.has(id)));
+  return products.filter((product) => inCategories(product, ids));
 };
 
 /** Каталог для печати без вещей коллабов */
 export const withoutCollabs = (products: IProduct[], categories: ICategory[]) => {
-  const ids = collabCategoryIds(categories, COLLABS.map((collab) => collab.slug));
-  return products.filter((product) => !product.category?.some((id) => ids.has(id)));
+  const ids = collabCategoryIds(categories);
+  return products.filter((product) => !inCategories(product, ids));
 };
+
+/** Вопрос перед удалением категории в админке: у категории коллаба последствия шире — её вещи выйдут в общий каталог */
+export const deleteCategoryQuestion = (category: Pick<ICategory, 'label' | 'slug'>) =>
+  COLLABS.some((collab) => collab.slug === category.slug)
+    ? `Удалить категорию «${category.label}»? Это категория коллаборации: её вещи пропадут со\u00a0страницы коллаба и\u00a0появятся в\u00a0общем каталоге.`
+    : `Удалить категорию «${category.label}»? Она будет убрана из\u00a0всех товаров.`;

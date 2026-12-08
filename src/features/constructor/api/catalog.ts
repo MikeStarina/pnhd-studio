@@ -1,5 +1,7 @@
 import { resolveColorHex } from '@/app/utils/product-colors';
 import { normalizeSizeKey } from '@/app/utils/product-sizes';
+import { toCategoryArray } from '@/app/utils/product-categories';
+import { collabCategoryIds } from '@/components/collab/collabs';
 import { shapeFor } from '../config/garment-shapes';
 import { sortSizes } from '../model/sizes';
 import type { ApiProduct, Garment, GarmentType, GarmentVariant } from '../model/types';
@@ -81,11 +83,16 @@ function cutRank(g: Garment): number {
 
 const hasFabric = (g: Garment) => FABRIC.test(g.name.split(/\s+/).pop() ?? '');
 
-/** Группирует товары API в модели с цветами. Только isForPrinting и с ценой: без цены изделие ушло бы в заявку за 0 ₽. */
-export function groupProducts(products: ApiProduct[]): Garment[] {
+/**
+ * Группирует товары API в модели с цветами. Только isForPrinting и с ценой: без цены изделие ушло бы в заявку за 0 ₽.
+ * Вещи из категорий `excluded` (капсулы коллабов) не берём, даже если у них осталась галочка «Для печати»:
+ * они продаются готовыми, а по названию слились бы с обычной моделью как ещё один цвет.
+ */
+export function groupProducts(products: ApiProduct[], excluded: Set<string> = new Set()): Garment[] {
   const map = new Map<string, Garment>();
   for (const p of products) {
     if (!p.isForPrinting || !SUPPORTED.includes(p.type) || !(p.price > 0)) continue;
+    if (toCategoryArray(p.category).some((id) => excluded.has(id))) continue;
     const name = modelNameOf(p);
     const id = `${p.type}:${name.toLowerCase()}`;
     const g = map.get(id) ?? { id, type: p.type, name, shapeId: shapeFor(p.type, name), basePrice: p.price, variants: [] };
@@ -111,8 +118,15 @@ export function findBySlug(garments: Garment[], slug: string) {
 }
 
 export async function fetchCatalog(signal?: AbortSignal): Promise<Garment[]> {
-  const res = await fetch(`${PNHD_API_URL}/api/products`, { signal });
+  const [res, collabIds] = await Promise.all([
+    fetch(`${PNHD_API_URL}/api/products`, { signal }),
+    // Сбой списка категорий не должен ронять конструктор: тогда вещи коллабов отсекает только галочка «Для печати»
+    fetch(`${PNHD_API_URL}/api/categories`, { signal })
+      .then((answer) => (answer.ok ? (answer.json() as Promise<{ data?: Array<{ _id: string; slug: string }> }>) : { data: [] }))
+      .then((json) => collabCategoryIds(json.data ?? []))
+      .catch(() => new Set<string>()),
+  ]);
   if (!res.ok) throw new Error(`Каталог недоступен: ${res.status}`);
   const json = (await res.json()) as { data: ApiProduct[] };
-  return groupProducts(json.data);
+  return groupProducts(json.data, collabIds);
 }

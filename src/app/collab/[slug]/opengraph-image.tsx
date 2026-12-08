@@ -15,7 +15,6 @@ const asDataUrl = async (src: string) =>
 
 /**
  * Превью ссылки на коллаб (Telegram, соцсети): бумага партнёра, логотипы парой, название проекта латиницей и знак.
- * Цвета — из темы коллаба в tokens.css; CSS-переменные здесь недоступны, поэтому значения повторены.
  */
 const OpengraphImage = async ({ params }: { params: { slug: string } }) => {
   const collab = COLLABS.find((item) => item.slug === params.slug) ?? COLLABS[0];
@@ -28,12 +27,12 @@ const OpengraphImage = async ({ params }: { params: { slug: string } }) => {
 
   return new ImageResponse(
     (
-      <div style={{ display: 'flex', width: '100%', height: '100%', background: '#e4dcd1', color: '#2d2726', padding: 64, fontFamily: 'Roboto Condensed' }}>
+      <div style={{ display: 'flex', width: '100%', height: '100%', background: collab.preview.paper, color: collab.preview.ink, padding: 64, fontFamily: 'Roboto Condensed' }}>
         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flex: 1 }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse принимает только img */}
           <img src={lockup} width={440} height={220} alt="" />
           <div style={{ display: 'flex', fontSize: 120, fontWeight: 900, lineHeight: 0.92, textTransform: 'uppercase' }}>
-            Creative Fire Department
+            {collab.headline}
           </div>
           <div style={{ display: 'flex', fontSize: 28, fontWeight: 900, letterSpacing: 2, textTransform: 'uppercase' }}>studio.pnhd.ru</div>
         </div>

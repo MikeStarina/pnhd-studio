@@ -28,6 +28,7 @@ import {
 import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
 import { revalidateShopData } from "@/app/utils/server-actions";
 import { slugify } from "@/app/utils/slug";
+import { collabOf } from "@/components/collab/collabs";
 import {
   AdminButton,
   AdminForm,
@@ -284,8 +285,12 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
     setForm((prev) => {
       const next = { ...prev, [key]: value };
       const named = nameAuto && NAME_PARTS.includes(key) && next.model.trim() ? { ...next, name: buildProductName(next) } : next;
-      // Состав («92/8») в адрес не идёт
-      return slugAuto && key !== "slug" ? { ...named, slug: slugify(named.name.replace(/\d+\/\d+/g, "")) } : named;
+      if (!slugAuto || key === "slug") return named;
+      // Состав («92/8») в адрес не идёт. Вещь капсулы коллаба получает его приставку: по типу, модели и цвету
+      // она называется так же, как обычная вещь, а slug у товаров один на всех.
+      const base = slugify(named.name.replace(/\d+\/\d+/g, ""));
+      const collab = collabOf(named, categories);
+      return { ...named, slug: collab && base && !base.split("-").includes(collab.slug) ? `${collab.slug}-${base}` : base };
     });
     if (key === "slug") setSlugAuto(false);
     setFieldErrors((prev) => (key in prev ? { ...prev, [key]: undefined } : prev));
