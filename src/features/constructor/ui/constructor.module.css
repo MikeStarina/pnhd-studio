@@ -350,7 +350,10 @@
   .app[data-sheet='hidden'] :is(.left, .section) { display: none; }
   /* Набор текста: только изделие над клавиатурой, без панели цвета. */
   .center { overflow: hidden; }
-  .app[data-kb] .center { height: calc(var(--vvh, 100dvh) * .45); transition: none; }
+  /* Набор текста: панель — по своему содержимому (шапка с «Готово» и поле, см. design.module.css), остальное — изделию. */
+  .app[data-kb] { grid-template-rows: minmax(0, 1fr) 0 auto 0; }
+  .app[data-kb] .center { height: auto; min-height: 0; transition: none; }
+  .app[data-kb] .section { --edit-top: -8px; padding-top: 8px; padding-bottom: 8px; }
   .app[data-kb] :is(.sides, .toolbar, .grip, .footer) { display: none; }
 
   .sides { align-self: stretch; margin-inline: var(--canvas-edge); }

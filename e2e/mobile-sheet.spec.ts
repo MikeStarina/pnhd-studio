@@ -52,7 +52,7 @@ test('нажатие на шапку редактора не меняет выс
   await uploadImage(page, 'logo.png', solidPng(800, 800, [230, 50, 50]));
   await expect(page.getByRole('button', { name: /Готово/ })).toBeVisible();
   const before = await canvasHeight(page);
-  // Плашка «Картинка · Перед» — не кнопка: промах мимо «Готово» не должен раскрывать лист.
+  // Плашка «Картинка, перед» — не кнопка: промах мимо «Готово» не должен раскрывать лист.
   await page.locator('[data-section="design"] [data-keep]').first().getByText('Картинка').click();
   await page.waitForTimeout(500);
   expect(await canvasHeight(page)).toBeCloseTo(before, 0);
