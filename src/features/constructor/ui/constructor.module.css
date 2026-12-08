@@ -358,15 +358,17 @@
   /* Область нажатия стороны — 44 px при плашке 32 px */
   .tab::after, .tabActive::after { content: ''; position: absolute; inset: -6px 0; }
 
-  /* Ручка листа без видимой ручки: верхний край листа (скругление и тень) тянется пальцем (useSheet);
-     «граббера» нет — решение владельца 08.12. Лист и край сдвигаются вместе — --sheet-dy. */
+  /* Ручки над листом не видно (решение владельца 08.12): в обычном положении у неё нулевая высота, лист начинается
+     сразу с панели. Элемент остаётся — по нему useSheet меряет положение листа. Тянуть лист можно за шапку редактора;
+     в спрятанном положении ручка — полоса «Настройки принта». Лист и ручка сдвигаются вместе — --sheet-dy. */
   .grip {
-    grid-area: grip; display: block; position: relative; height: 12px; padding: 0; border: 0; cursor: grab;
-    background: #fff; border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-sheet);
+    grid-area: grip; display: block; position: relative; height: 0; padding: 0; border: 0; background: none; cursor: grab;
     touch-action: none; user-select: none; -webkit-user-select: none; z-index: 2;
   }
   .gripLabel { display: none; }
-  .app[data-sheet='hidden'] .grip { height: auto; padding: 20px 12px 8px; }
+  .app[data-sheet='hidden'] .grip {
+    height: auto; padding: 20px 12px 8px; background: #fff; border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-sheet);
+  }
   .app[data-sheet='hidden'] .gripLabel {
     display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--ink); font-size: var(--fs-sm); font-weight: 700;
   }
