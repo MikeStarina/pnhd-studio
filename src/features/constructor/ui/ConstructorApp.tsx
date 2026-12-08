@@ -672,19 +672,17 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
 
       {/* Изделие */}
       <section ref={leftRef} className={`${s.panel} ${s.left}`} data-section="garment">
-        <h2 className={s.h}><span className={s.hNum} aria-hidden>1</span>Изделие</h2>
+        <h2 className={s.h}><span className={s.hNum} aria-hidden>1</span>Вещь</h2>
         {error && <p className={s.err}>{error}</p>}
         {!st.garments.length && !error && <p className={s.muted}>Загружаем каталог…</p>}
-        <GarmentPicker
-          garments={st.garments} garmentId={st.garmentId} variant={variant}
-          onSelect={st.selectGarment} linked={linked}
-        />
-        {/* Компьютер: размеры — здесь, рядом с изделием; на телефоне это отдельный шаг в листе */}
-        {!narrow && variant && (
-          <div ref={sizesRef} className={s.sizesBlock} data-section="sizes">
-            <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} />
-          </div>
-        )}
+        <GarmentPicker garments={st.garments} garmentId={st.garmentId} onSelect={st.selectGarment} linked={linked} narrow={narrow}>
+          {/* Компьютер: размеры — раздел той же карточки; на телефоне это отдельный шаг в листе */}
+          {!narrow && variant && (
+            <div ref={sizesRef} className={s.sizesBlock} data-section="sizes">
+              <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} card />
+            </div>
+          )}
+        </GarmentPicker>
       </section>
 
       {/* Холст */}

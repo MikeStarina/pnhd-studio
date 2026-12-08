@@ -30,10 +30,12 @@ async function composeDesign(page: Page, isMobile: boolean) {
   await page.getByRole('radiogroup', { name: 'Тип изделия' }).getByRole('radio', { name: /Худи/ }).click();
   // Не первые модель и цвет: восстановление не должно совпасть с выбором по умолчанию случайно
   await expect(models(page)).toHaveCount(2);
-  await models(page).nth(1).click();
+  // Модель запоминаем до нажатия: на компьютере выбранная модель сворачивает список в строку.
+  const target = models(page).nth(1);
+  const chosenModel = (await target.getAttribute('title')) ?? '';
+  await target.click();
   await expect(colors(page)).toHaveCount(2);
   await colors(page).nth(1).click();
-  const chosenModel = (await models(page).and(page.locator('[aria-checked=true]')).getAttribute('title')) ?? '';
   const chosenColor = (await colors(page).and(page.locator('[aria-checked=true]')).getAttribute('aria-label')) ?? '';
 
   if (isMobile) await page.getByRole('button', { name: 'Добавить принт' }).click();

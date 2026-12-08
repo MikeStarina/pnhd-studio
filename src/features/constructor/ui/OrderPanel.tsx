@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'motion/react';
+import { EASE, EASE_OUT_SOFT, motionSeconds } from '@/styles/motion';
 import { sizeChartFor } from '@/components/catalog/size-charts';
 import { track } from '../analytics/events';
 import { METHOD_INFO } from '../config/pricing';
@@ -30,6 +32,19 @@ export function stockHint(stock: number | undefined, want: number): string | nul
   return stock <= 0 ? 'нет в\u00a0наличии\u00a0— под\u00a0заказ' : `в\u00a0наличии ${stock}\u00a0— остальное под\u00a0заказ`;
 }
 
+/** Появление и уход по высоте с прозрачностью — для блока «В заявке» и его строк. Токены движения сайта. */
+const grow = {
+  initial: { height: 0, opacity: 0 },
+  animate: {
+    height: 'auto', opacity: 1,
+    transition: { height: { duration: motionSeconds('--duration-slow'), ease: EASE_OUT_SOFT }, opacity: { duration: motionSeconds('--duration'), ease: EASE } },
+  },
+  exit: {
+    height: 0, opacity: 0,
+    transition: { height: { duration: motionSeconds('--duration-exit'), ease: EASE }, opacity: { duration: motionSeconds('--duration') / 2, ease: EASE } },
+  },
+};
+
 /** «DTG — прямая печать» → «DTG» и «прямая печать». */
 const splitTitle = (t: string) => {
   const [a, ...b] = t.split(/\s+[—–-]\s+/);
@@ -40,6 +55,39 @@ const splitSize = (size: string) => {
   const m = size.match(/^(\S+ (?:лет|года?))\s+(.+)$/);
   return m ? ([m[1], m[2]] as const) : ([size, ''] as const);
 };
+
+/** Набранное по цветам: строка на цвет (размеры, штуки, сумма), нажатие открывает цвет, крестик убирает. Строки въезжают по высоте. */
+export function CartLines({ variant, price }: { variant: GarmentVariant | null; price: Price | null }) {
+  const { clearSizes, selectVariant } = useConstructor.getState();
+  const lines = price?.lines ?? [];
+  return (
+    <>
+      <AnimatePresence initial={false}>
+        {lines.map((l) => (
+          <motion.div key={l.productId} className={o.lineWrap} {...grow}>
+            <div className={l.productId === variant?.productId ? o.lineActive : o.line}>
+              <button type="button" className={o.lineMain} onClick={() => selectVariant(l.productId)}
+                aria-label={`${l.color}: ${sizeList(l.sizes)}`}>
+                <i style={{ background: l.hex }} />
+                <span className={o.lineName}>{l.color}<small>{sizeList(l.sizes)}</small></span>
+                <span className={o.lineSum}>{l.qty}&nbsp;шт<small>{rub(l.total)}</small></span>
+              </button>
+              <button type="button" className={o.lineDel} aria-label={`Убрать ${l.color} из\u00a0заявки`} title="Убрать из&nbsp;заявки"
+                onClick={() => { clearSizes(l.productId); track('color_remove'); }}>
+                <Icon name="close" size={14} />
+              </button>
+            </div>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+      <AnimatePresence initial={false}>
+        {lines.length > 1 && (
+          <motion.p key="total" className={o.total} {...grow}>Итого: <b>{price!.qty}&nbsp;шт</b></motion.p>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
 
 /** Выбор метода печати. На компьютере — в правой колонке над ценой, на телефоне — в шаге «Принт», где его видно сразу. */
 export function MethodPicker() {
@@ -76,18 +124,20 @@ export function MethodPicker() {
  * Размеры с количеством и набранное по цветам. На компьютере — в левой колонке под изделием (всё про вещь — в одном месте),
  * на телефоне — отдельный шаг «Размеры» с номером.
  */
-export function SizesPanel({ variant, price, onSizeChart, step }: {
+export function SizesPanel({ variant, price, onSizeChart, step, card }: {
   variant: GarmentVariant | null;
   price: Price | null;
   onSizeChart: () => void;
   /** Номер шага в заголовке — только на телефоне, где размеры — свой шаг. */
   step?: number;
+  /** Компьютер: размеры — раздел карточки вещи. Подпись — как у строк карточки, набранное по цветам — сразу под сеткой. */
+  card?: boolean;
 }) {
   const sizes = useConstructor(selectSizes);
   const quantities = useConstructor((st) => st.quantities);
   const garments = useConstructor((st) => st.garments);
   const garment = useConstructor(selectGarment);
-  const { incSize, setSizeQty, copySizes, clearSizes, selectVariant, selectGarment: openGarment } = useConstructor.getState();
+  const { incSize, setSizeQty, copySizes, selectGarment: openGarment } = useConstructor.getState();
 
   const lines = price?.lines ?? [];
   const curQty = price?.current?.qty ?? 0;
@@ -102,7 +152,7 @@ export function SizesPanel({ variant, price, onSizeChart, step }: {
   return (
     <>
       <div className={o.subRow}>
-        <h2 className={s.h} style={{ margin: 0 }}>{step && <span className={s.hNum} aria-hidden>{step}</span>}Размеры</h2>
+        <h2 className={card ? o.cardLabel : s.h} style={{ margin: 0 }}>{step && <span className={s.hNum} aria-hidden>{step}</span>}Размеры</h2>
         {garment && variant?.sizes.some((size) => LETTER_SIZE.test(size)) && (
           sizeChartFor(garment) ? (
             <button type="button" className={o.chartLink} aria-haspopup="dialog" onClick={onSizeChart}>
@@ -152,25 +202,17 @@ export function SizesPanel({ variant, price, onSizeChart, step }: {
           );
         })}
       </div>
-      {lines.length > 0 && (
-        <div className={o.cart}>
-          <p className={o.cartHead}>В&nbsp;заявке{lines.length > 1 && ` · ${colorsWord(lines.length)}`}</p>
-          {lines.map((l) => (
-            <div key={l.productId} className={l.productId === variant?.productId ? o.lineActive : o.line}>
-              <button type="button" className={o.lineMain} onClick={() => selectVariant(l.productId)}
-                aria-label={`${l.color}: ${sizeList(l.sizes)}`}>
-                <i style={{ background: l.hex }} />
-                <span className={o.lineName}>{l.color}<small>{sizeList(l.sizes)}</small></span>
-                <span className={o.lineSum}>{l.qty}&nbsp;шт<small>{rub(l.total)}</small></span>
-              </button>
-              <button type="button" className={o.lineDel} aria-label={`Убрать ${l.color} из\u00a0заявки`} title="Убрать из&nbsp;заявки"
-                onClick={() => { clearSizes(l.productId); track('color_remove'); }}>
-                <Icon name="close" size={14} />
-              </button>
-            </div>
-          ))}
-          {lines.length > 1 && <p className={o.total}>Итого: <b>{price!.qty}&nbsp;шт</b></p>}
-        </div>
+      {card ? <div><CartLines variant={variant} price={price} /></div> : (
+        <AnimatePresence initial={false}>
+          {lines.length > 0 && (
+            <motion.div key="cart" className={o.cartWrap} {...grow}>
+              <div className={o.cart}>
+                <p className={o.cartHead}>В&nbsp;заявке{lines.length > 1 && ` · ${colorsWord(lines.length)}`}</p>
+                <CartLines variant={variant} price={price} />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       )}
       {elsewhere.map(({ g, qty }) => (
         <p key={g.id} className={o.elsewhere}>
