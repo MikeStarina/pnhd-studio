@@ -360,12 +360,12 @@
 
   /* Ручка листа: вся полоса во всю ширину тянется пальцем (useSheet); лист и ручка сдвигаются вместе — --sheet-dy. */
   .grip {
-    grid-area: grip; display: block; position: relative; height: 28px; padding: 0; border: 0; cursor: grab;
+    grid-area: grip; display: block; position: relative; height: 20px; padding: 0; border: 0; cursor: grab;
     background: #fff; border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-sheet);
     touch-action: none; user-select: none; -webkit-user-select: none; z-index: 2;
   }
   .grip::before {
-    content: ''; position: absolute; left: 50%; top: 10px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px;
+    content: ''; position: absolute; left: 50%; top: 8px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px;
     background: var(--muted);
   }
   .gripLabel { display: none; }
@@ -388,6 +388,12 @@
     border: 0; padding: 4px 12px 16px; gap: 8px; background: #fff;
   }
   .section + .section { border: 0; }
+  /* Край листа под ручкой: прокрученное содержимое растворяется в белом, а не обрезается ступенькой — ручка
+     не читается отдельной пустой полосой. Псевдоэлемент липнет к верху панели и места в ней не занимает. */
+  .left::before, .section::before {
+    content: ''; position: sticky; top: -4px; z-index: 1; flex: none; height: 16px; margin: -4px -12px -24px;
+    background: linear-gradient(#fff, rgb(255 255 255 / 0)); pointer-events: none;
+  }
   /* Слои на телефоне — список внутри шага «Принт», отдельной панели нет. */
   .app [data-section='layers'] { display: none; }
   /* Панель — колонка фиксированной высоты: блоки внутри не сжимаются, а прокручиваются. */
