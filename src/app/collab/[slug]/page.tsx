@@ -1,5 +1,6 @@
 import React from 'react';
 import { Metadata } from 'next';
+import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { SITE_INFO } from '@/app/constants';
 import { getCategoriesData, getShopData } from '@/app/utils/constants';
@@ -10,6 +11,8 @@ import MoreLink from '@/components/home/more-link/more-link';
 import ProductGrid from '@/components/catalog/product-grid/product-grid';
 import { getTags, sortForShop } from '@/components/catalog/data';
 import { COLLABS, collabHref, collabProducts } from '@/components/collab/collabs';
+import { collabMono } from '@/components/collab/collab-font';
+import { tornEdge } from '@/components/collab/torn-edge';
 import { ogImageHref } from '@/components/site/links';
 import styles from './page.module.css';
 
@@ -33,21 +36,44 @@ export const generateMetadata = ({ params }: Props): Metadata => {
   };
 };
 
-/** Страница коллаборации: о проекте, вещи капсулы из каталога и событие партнёра */
+/**
+ * Страница коллаборации. Сетка, заголовки и кнопки — наши; бумага, акцент, машинопись и стикеры — партнёра
+ * (тема [data-collab] в tokens.css), чтобы с первого взгляда было видно, чей это проект.
+ */
 const Page: React.FC<Props> = async ({ params }) => {
   const collab = findCollab(params.slug);
   if (!collab) notFound();
 
   const [shopData, categories, tags] = await Promise.all([getShopData(), getCategoriesData(), getTags()]);
   const products = sortForShop(collabProducts(shopData, categories, collab.slug));
+  const { lockup, badge, poster } = collab.art;
 
   return (
-    <div data-layout="wide" data-inner-page>
+    <div data-layout="wide" data-inner-page data-collab={collab.theme} className={collabMono.variable}>
       <Section tone="white" labelledBy="collab-title">
         <div className={styles.crumbs}>
           <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: collab.title, href: collabHref(collab) }]} />
         </div>
-        <SectionHead as="h1" titleId="collab-title" title={collab.title} lead={collab.lead} />
+
+        <div className={styles.hero} style={{ clipPath: tornEdge() }}>
+          <div className={styles.heroText}>
+            <h1 id="collab-title" className={styles.title}>
+              <Image src={lockup.src} width={lockup.width} height={lockup.height} alt={lockup.alt} className={styles.lockup} priority />
+              <span className={styles.headline}>{collab.headline}</span>
+            </h1>
+            <p className={styles.tag}>{collab.tag}</p>
+            <p className={styles.lead}>{collab.lead}</p>
+            <MoreLink href="#capsule" size="l">
+              Смотреть капсулу
+            </MoreLink>
+          </div>
+          <div className={styles.heroArt} aria-hidden="true">
+            {poster && (
+              <Image src={poster.src} width={poster.width} height={poster.height} alt="" className={styles.poster} sizes="(max-width: 1023px) 60vw, 30vw" priority />
+            )}
+            <Image src={badge.src} width={badge.width} height={badge.height} alt="" className={styles.badge} sizes="160px" />
+          </div>
+        </div>
 
         <div className={styles.intro} data-reveal>
           <div className={styles.about}>
@@ -56,7 +82,7 @@ const Page: React.FC<Props> = async ({ params }) => {
             ))}
           </div>
           {collab.event && (
-            <aside className={styles.event} data-surface="dark" aria-labelledby="collab-event">
+            <aside className={styles.event} aria-labelledby="collab-event">
               <h2 id="collab-event" className={styles.eventTitle}>
                 {collab.event.title}
               </h2>
@@ -66,7 +92,7 @@ const Page: React.FC<Props> = async ({ params }) => {
                   <li key={fact}>{fact}</li>
                 ))}
               </ul>
-              <MoreLink href={collab.event.href} onDark>
+              <MoreLink href={collab.event.href} onLime>
                 {collab.event.label}
               </MoreLink>
             </aside>

@@ -461,3 +461,13 @@
     --duration-reveal-part: 0ms;
   }
 }
+
+/* Тема коллаборации: блок с data-collab="<slug>" берёт цвета партнёра. Сетка, заголовки и кнопки остаются нашими,
+   от партнёра — материал: бумага, акцент, машинописный шрифт (collab/collab-font.ts) и его стикеры */
+[data-collab='deza'] {
+  --collab-paper: #e4dcd1;
+  --collab-stone: #9d938e;
+  --collab-accent: #e94e1a;
+  --collab-ink: #2d2726;
+  --collab-font-mono: var(--font-collab-mono), 'Courier New', monospace;
+}

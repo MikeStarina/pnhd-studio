@@ -1,6 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { Icon } from '@/features/constructor/ui/icons';
 import { PROMO_ENDS_AT, PROMO_TEXT, promoActive } from '@/features/constructor/config/promo';
@@ -39,9 +40,11 @@ const CollabBar: React.FC<{ collab: Collab }> = ({ collab }) => (
     className={styles.bar}
     data-promo-bar
     data-source="collab-bar"
+    data-collab={collab.theme}
     aria-label={`${collab.bar.long}. Открыть страницу коллаборации`}
   >
     <span className={styles.inner} aria-hidden="true">
+      <Image src={collab.art.badge.src} width={collab.art.badge.width} height={collab.art.badge.height} alt="" className={styles.mark} sizes="24px" />
       <span className={styles.badge}>{collab.bar.badge}</span>
       <span className={styles.textLong}>{collab.bar.long}</span>
       <span className={styles.textShort}>{collab.bar.short}</span>

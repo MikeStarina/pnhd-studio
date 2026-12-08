@@ -23,13 +23,23 @@ export type Collab = {
   event?: { title: string; text: string; facts: string[]; href: string; label: string };
   /** Описание для поиска */
   description: string;
+  /** Тема цветов партнёра в tokens.css: [data-collab='<theme>'] */
+  theme: string;
+  /** Название проекта партнёра — крупно на первом экране */
+  headline: string;
+  /** Бирка машинописью под названием */
+  tag: string;
+  /** Графика партнёра в public/collab/<slug>: логотипы парой, знак-стикер, иллюстрация */
+  art: { lockup: Art; badge: Art; poster?: Art };
 };
+
+type Art = { src: string; width: number; height: number; alt: string };
 
 export const COLLABS: Collab[] = [
   {
     slug: 'deza',
     title: 'Deza × Pinhead',
-    lead: 'Капсула мерча Creative Fire Department\u00a0— против выгорания',
+    lead: 'Капсула мерча против выгорания: футболки, худи, шопперы и\u00a0аксессуары',
     about: [
       'Creative Fire Department\u00a0— сообщество тех, кто не\u00a0готов мириться с\u00a0выгоранием и\u00a0бережёт свой внутренний огонь для\u00a0любимого дела.',
       'Вместе с\u00a0Deza мы сделали для\u00a0него капсулу мерча. Шьём и\u00a0печатаем её на\u00a0своём производстве в\u00a0Санкт-Петербурге.',
@@ -43,6 +53,14 @@ export const COLLABS: Collab[] = [
       facts: ['4\u00a0этапа', '4\u00a0приза', '12\u00a0дней'],
       href: 'https://creative-fire-department.tilda.ws/',
       label: 'О квесте',
+    },
+    theme: 'deza',
+    headline: 'Creative Fire Department',
+    tag: 'Спецпроект против выгорания от\u00a0студии брендинга Deza и\u00a0мерч-агентства Pinhead',
+    art: {
+      lockup: { src: '/collab/deza/lockup.png', width: 1200, height: 600, alt: 'Deza × Pinhead' },
+      badge: { src: '/collab/deza/heart.png', width: 473, height: 579, alt: '' },
+      poster: { src: '/collab/deza/wanted.png', width: 703, height: 900, alt: '' },
     },
     description: 'Deza × Pinhead: капсула мерча Creative Fire Department против выгорания — футболки, худи, лонгслив, шопперы и аксессуары. Пинхэд Студия, Санкт-Петербург.',
   },

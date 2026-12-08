@@ -1,27 +1,31 @@
 import React from 'react';
+import Image from 'next/image';
 import { barCollab, collabHref } from '@/components/collab/collabs';
+import { collabMono } from '@/components/collab/collab-font';
+import { tornEdge } from '@/components/collab/torn-edge';
 import Section from '../section/section';
 import MoreLink from '../more-link/more-link';
 import styles from './collab-teaser.module.css';
 
-/** Блок главной о текущей коллаборации: салатовая карточка с названием и переходом на её страницу. Нет коллаба — нет блока */
+/** Блок главной о текущей коллаборации: лист бумаги партнёра с его логотипом и знаком, переход на страницу коллаба. Нет коллаба — нет блока */
 const CollabTeaser: React.FC = () => {
   if (!barCollab) return null;
+  const { lockup, badge } = barCollab.art;
   return (
     <Section tone="white" labelledBy="collab-teaser-title">
-      <div className={styles.card} data-reveal>
+      <div className={`${styles.card} ${collabMono.variable}`} data-collab={barCollab.theme} style={{ clipPath: tornEdge(11) }} data-reveal>
         <div className={styles.text}>
-          <p className={styles.badge}>{barCollab.bar.badge}</p>
           <h2 id="collab-teaser-title" className={styles.title}>
-            {barCollab.title}
+            <Image src={lockup.src} width={lockup.width} height={lockup.height} alt={lockup.alt} className={styles.lockup} />
+            <span className={styles.headline}>{barCollab.headline}</span>
           </h2>
+          <p className={styles.tag}>{barCollab.tag}</p>
           <p className={styles.lead}>{barCollab.lead}</p>
+          <MoreLink href={collabHref(barCollab)} size="l">
+            Смотреть капсулу
+          </MoreLink>
         </div>
-        <MoreLink href={collabHref(barCollab)} size="l" onLime>
-          Смотреть капсулу
-        </MoreLink>
-        {/* eslint-disable-next-line @next/next/no-img-element -- декоративный знак бренда, не фото */}
-        <img className={styles.mark} src="/brand/asterisk.svg" alt="" aria-hidden="true" />
+        <Image src={badge.src} width={badge.width} height={badge.height} alt="" aria-hidden="true" className={styles.badge} sizes="(max-width: 767px) 40vw, 280px" />
       </div>
     </Section>
   );

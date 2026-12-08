@@ -2,7 +2,94 @@
   margin: 0 0 var(--header-gap);
 }
 
-/* О коллаборации слева, чёрная карточка события партнёра справа */
+/* Первый экран — лист бумаги партнёра с рваным низом (clip-path из collab/torn-edge): текст слева, плакат и знак справа */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 32px;
+  align-items: center;
+  padding: 48px 48px 72px;
+  background: var(--collab-paper);
+  color: var(--collab-ink);
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin: 0;
+}
+
+/* Логотипы парой — как у партнёра; белый фон файла растворяется в бумаге */
+.lockup {
+  width: min(360px, 70%);
+  height: auto;
+  mix-blend-mode: multiply;
+}
+
+.headline {
+  font-family: var(--font-display);
+  font-size: var(--display-xl);
+  font-weight: var(--weight-black);
+  line-height: 0.95;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+/* Бирка машинописью, как на лендинге партнёра: серый клочок, чуть повёрнут */
+.tag {
+  max-width: 44ch;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--collab-stone);
+  color: var(--collab-ink);
+  font-family: var(--collab-font-mono);
+  font-size: var(--text-s);
+  font-weight: 700;
+  line-height: 1.35;
+  transform: rotate(-2deg);
+  text-wrap: pretty;
+}
+
+.lead {
+  max-width: 52ch;
+  margin: 0;
+  font-size: var(--text-l);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.heroArt {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 380px);
+}
+
+.poster {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: rotate(3deg);
+}
+
+/* Знак Creative Fire Department — стикером на углу плаката */
+.badge {
+  position: absolute;
+  bottom: -24px;
+  left: -40px;
+  width: 42%;
+  height: auto;
+  transform: rotate(-12deg);
+}
+
+/* О коллаборации слева, карточка события справа */
 .intro {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -25,6 +112,7 @@
   text-wrap: pretty;
 }
 
+/* Событие партнёра — его акцентом, текст тёмный: белый на этом оранжевом не проходит по контрасту */
 .event {
   display: flex;
   flex-direction: column;
@@ -32,8 +120,8 @@
   gap: 20px;
   padding: var(--card-pad);
   border-radius: var(--radius-card);
-  background: var(--color-ink);
-  color: var(--color-white);
+  background: var(--collab-accent);
+  color: var(--collab-ink);
 }
 
 .eventTitle {
@@ -48,13 +136,11 @@
 
 .eventText {
   margin: 0;
-  color: var(--color-white-80);
   font-size: var(--text-m);
   line-height: 1.5;
   text-wrap: pretty;
 }
 
-/* Цифры события — салатовыми таблетками, как факты на посадочных */
 .facts,
 .items {
   display: flex;
@@ -68,21 +154,23 @@
 .facts li {
   padding: 8px 14px;
   border-radius: var(--radius-pill);
-  background: var(--color-lime);
-  color: var(--color-ink);
+  background: var(--collab-paper);
+  color: var(--collab-ink);
+  font-family: var(--collab-font-mono);
   font-size: var(--text-s);
-  font-weight: var(--weight-bold);
+  font-weight: 700;
   line-height: 1.2;
 }
 
-/* Пока вещей нет в каталоге: что будет в капсуле */
+/* Пока вещей нет в каталоге: что будет в капсуле — на бумаге партнёра, машинописью */
 .soon {
   display: flex;
   flex-direction: column;
   gap: 24px;
   padding: var(--card-pad);
   border-radius: var(--radius-card);
-  background: var(--color-surface);
+  background: var(--collab-paper);
+  color: var(--collab-ink);
 }
 
 .soonTitle {
@@ -94,16 +182,31 @@
 
 .items li {
   padding: 8px 14px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--collab-ink);
   border-radius: var(--radius-pill);
+  font-family: var(--collab-font-mono);
   font-size: var(--text-s);
-  font-weight: var(--weight-medium);
   line-height: 1.2;
 }
 
 @media (max-width: 1023px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 32px 24px 56px;
+  }
+
+  .heroArt {
+    width: min(70%, 320px);
+  }
+
   .intro {
     grid-template-columns: minmax(0, 1fr);
     margin-top: 32px;
+  }
+}
+
+@media (max-width: 599px) {
+  .badge {
+    left: -24px;
   }
 }
