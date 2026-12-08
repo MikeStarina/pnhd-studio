@@ -264,7 +264,8 @@ export function OrderFooter({ price, hasDesign, blocked = false, onAddToCart, ad
         ) : null}
       </div>
       {/* Кнопка всегда активна: до заявки она ведёт к следующему шагу (на телефоне это единственный путь вперёд) */}
-      <button type="button" className={o.button} onClick={onAddToCart} aria-busy={adding || undefined}>
+      {/* Фокус — на кнопку и при нажатии мышью: Safari сам его не ставит, а окну «Добавлено» нужно, куда его вернуть */}
+      <button type="button" className={o.button} onClick={(e) => { e.currentTarget.focus(); onAddToCart(); }} aria-busy={adding || undefined}>
         {label}
       </button>
     </footer>

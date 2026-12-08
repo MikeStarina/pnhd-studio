@@ -1,5 +1,6 @@
 import React from 'react';
 import { Metadata } from 'next';
+import { PHASE_PRODUCTION_BUILD } from 'next/constants';
 import { getPosts } from '../utils/constants';
 import { SITE_INFO } from '@/app/constants';
 import Breadcrumbs from '@/components/shared-components/breadcrumbs/Breadcrumbs';
@@ -21,7 +22,13 @@ export const metadata: Metadata = {
 };
 
 const Blog = async () => {
-  const { posts } = await getPosts();
+  // При сборке сбой API не роняет выкладку: блог соберётся пустым и обновится по revalidate.
+  // На работающем сайте ошибка идёт дальше — Next оставляет прежнюю удачную версию страницы
+  const { posts } = await getPosts().catch((err) => {
+    if (process.env.NEXT_PHASE !== PHASE_PRODUCTION_BUILD) throw err;
+    console.warn('getPosts failed at build:', err);
+    return { posts: [] };
+  });
   const sorted = [...posts].sort((a, b) => b.post_id - a.post_id);
 
   return (

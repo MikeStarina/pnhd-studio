@@ -67,7 +67,11 @@ function productUpdatedAt(product: IProduct): Date | undefined {
 export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   const [products, blogPayload] = await Promise.all([
     getShopData(),
-    getPosts(),
+    // Карта сайта без статей лучше, чем без карты: при сбое блога отдаём остальные адреса
+    getPosts().catch((err) => {
+      console.warn('getPosts failed:', err);
+      return { posts: [] };
+    }),
   ]);
 
   const posts = blogPayload?.posts ?? [];
