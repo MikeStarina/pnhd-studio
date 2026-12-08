@@ -23,6 +23,8 @@
   /* Радиусы: карточка-колонка, плашка, поле/кнопка, «таблетка» */
   --r-card: var(--radius-card-s, 20px);
   --r-lg: 16px;
+  /* Верх листа на телефоне — как у шторки iOS */
+  --r-sheet: 32px;
   --r-ctl: var(--radius-control, 12px);
   /* Кнопки, строки списков и плитки — тот же радиус, что у полей: скругление витрины на главной */
   --r-sm: var(--radius-control, 12px);
@@ -358,17 +360,24 @@
   /* Область нажатия стороны — 44 px при плашке 32 px */
   .tab::after, .tabActive::after { content: ''; position: absolute; inset: -6px 0; }
 
-  /* Ручки над листом не видно (решение владельца 08.12): в обычном положении у неё нулевая высота, лист начинается
-     сразу с панели. Элемент остаётся — по нему useSheet меряет положение листа. Тянуть лист можно за шапку редактора;
-     в спрятанном положении ручка — полоса «Настройки принта». Лист и ручка сдвигаются вместе — --sheet-dy. */
+  /* Лист как в iOS-шторке: скруглённый верх, содержимое доходит до края, ручка-таблетка лежит поверх него — отдельной
+     полосы нет (решение владельца 08.12). Ручка — элемент нулевой высоты: по нему useSheet меряет положение листа;
+     зона касания 16 px — поле панели под таблеткой. Тянуть можно и за верхнюю строку ([data-pull]) и шапку редактора.
+     Лист и ручка сдвигаются вместе — --sheet-dy. */
   .grip {
     grid-area: grip; display: block; position: relative; height: 0; padding: 0; border: 0; background: none; cursor: grab;
-    touch-action: none; user-select: none; -webkit-user-select: none; z-index: 2;
+    touch-action: none; user-select: none; -webkit-user-select: none; z-index: 3;
   }
+  .grip::before {
+    content: ''; position: absolute; left: 50%; top: 6px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px;
+    background: color-mix(in srgb, var(--ink) 18%, transparent); pointer-events: none;
+  }
+  .grip::after { content: ''; position: absolute; inset: 0 0 auto; height: 16px; }
   .gripLabel { display: none; }
   .app[data-sheet='hidden'] .grip {
-    height: auto; padding: 20px 12px 8px; background: #fff; border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-sheet);
+    height: auto; padding: 20px 12px 8px; background: #fff; border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow-sheet);
   }
+  .app[data-sheet='hidden'] .grip::after { display: none; }
   .app[data-sheet='hidden'] .gripLabel {
     display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--ink); font-size: var(--fs-sm); font-weight: 700;
   }
@@ -378,13 +387,16 @@
   /* Шапку редактора тянут как ручку: вертикальный свайп по ней — жест листа, а не прокрутка панели
      (иначе браузер забирает его под прокрутку и обрывает жест). */
   .section[data-section='design'] [data-keep] { touch-action: none; }
+  /* Верхняя строка листа («‹ Принт», «1 Вещь») — его ручка: вертикальный свайп по ней тянет лист, а не прокручивает. */
+  :is(.left, .section) [data-pull] { touch-action: none; user-select: none; -webkit-user-select: none; }
 
   .panel { border: 0; border-radius: 0; }
   .right { display: contents; }
   /* Каждая вкладка прокручивается в своей строке сетки; прокрутка не утекает на страницу. */
   .left, .section {
     grid-area: panel; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-    border: 0; padding: 4px 12px 16px; gap: 8px; background: #fff;
+    border: 0; padding: 16px 12px 16px; gap: 8px; background: #fff;
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow-sheet);
   }
   .section + .section { border: 0; }
   /* Слои на телефоне — список внутри шага «Принт», отдельной панели нет. */
@@ -393,7 +405,7 @@
   .left > *, .section > *, .section .full > * { flex-shrink: 0; }
   /* Шапка редактора слоя прилипает к самому верху своей панели: липкий отступ считается от края
      внутри padding прокручиваемой панели, поэтому — минус отступ. */
-  .section { --pad: 12px; --edit-top: -4px; }
+  .section { --pad: 12px; --edit-top: -16px; }
   .h { margin: 2px 0 0; font-size: var(--fs-sm); }
   .muted, .err, .warn { font-size: var(--fs-xs); }
   /* Поле в фокусе не прячется под закреплённую шапку редактора. */
@@ -401,7 +413,7 @@
   /* На мобильном разделы — вкладки: сводки не нужны, каждая вкладка показывает своё целиком. */
   .right[data-editing] .full { display: contents; }
   .right[data-editing] .summary { display: none; }
-  .right[data-editing] .section:not([data-section='design']) { padding: 4px 12px 16px; }
+  .right[data-editing] .section:not([data-section='design']) { padding: 16px 12px 16px; }
   .app[data-tab='garment'] :is([data-section='design'], [data-section='order']),
   .app[data-tab='design'] :is([data-section='garment'], [data-section='order']),
   .app[data-tab='order'] :is([data-section='garment'], [data-section='design']) { display: none; }

@@ -654,9 +654,26 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
     return () => clearTimeout(t);
   }, [queued]);
 
+  // Телефон: видимой ручки у листа нет — его тянут за верхнюю строку («‹ Принт», «1 Вещь»), как за шапку редактора.
+  // Протянутая строка «назад» не срабатывает как нажатие.
+  const pull = useRef({ y: 0, moved: false });
+  const sheetPull = narrow ? {
+    'data-pull': '',
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => { pull.current = { y: e.clientY, moved: false }; sheetHead.onPointerDown(e); },
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      if (Math.abs(e.clientY - pull.current.y) > 8) pull.current.moved = true;
+      sheetHead.onPointerMove(e);
+    },
+    onPointerUp: sheetHead.onPointerUp,
+    onPointerCancel: sheetHead.onPointerCancel,
+  } : {};
+
   // Телефон: шагов сверху нет — вперёд ведёт кнопка итога внизу, назад — эта строка в начале листа.
   const backRow = narrow && tab !== 'garment' && !selected && !st.selectedGroup && (
-    <button type="button" className={s.back} onClick={() => setTab(tab === 'order' ? 'design' : 'garment')}>
+    <button
+      type="button" className={s.back} {...sheetPull}
+      onClick={() => { if (!pull.current.moved) setTab(tab === 'order' ? 'design' : 'garment'); }}
+    >
       <Icon name="chevronLeft" size={18} />
       {tab === 'order' ? 'Принт' : 'Изделие'}
       {tab === 'design' && garment && <span className={s.backMeta}>{garment.name}{variant ? ` · ${variant.colorName}` : ''}</span>}
@@ -672,7 +689,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
 
       {/* Изделие */}
       <section ref={leftRef} className={`${s.panel} ${s.left}`} data-section="garment">
-        <h2 className={s.h}><span className={s.hNum} aria-hidden>1</span>Вещь</h2>
+        <h2 className={s.h} {...sheetPull}><span className={s.hNum} aria-hidden>1</span>Вещь</h2>
         {error && <p className={s.err}>{error}</p>}
         {!st.garments.length && !error && <p className={s.muted}>Загружаем каталог…</p>}
         <GarmentPicker garments={st.garments} garmentId={st.garmentId} onSelect={st.selectGarment} linked={linked} narrow={narrow}>
