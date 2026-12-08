@@ -2,7 +2,7 @@ import type { ICategory, IProduct } from '@/app/utils/types';
 import { toCategoryArray } from '@/app/utils/product-categories';
 
 /**
- * Коллаборации: своя страница /collab/<slug> и полоса над шапкой.
+ * Коллаборации: своя страница /collab/<slug>. Полоса над шапкой и карточка на главной включаются в админке (promo-bar).
  * Вещи коллаба — обычные товары из админки в категории с тем же slug: страница берёт их из каталога,
  * а каталог для печати (/shop, разделы, плитки главной) их не показывает.
  */
@@ -18,8 +18,6 @@ export type Collab = {
   items: string[];
   /** Полоса над шапкой: длинный текст для компьютера и короткий для телефона */
   bar: { badge: string; long: string; short: string };
-  /** Полоса видна, пока true */
-  barOn: boolean;
   /** Событие партнёра: главная кнопка — сразу в его бот или сервис, вторая — на страницу о событии */
   event?: { title: string; text: string; facts: string[]; start: { href: string; label: string }; href: string; label: string };
   /** Описание для поиска */
@@ -49,7 +47,6 @@ export const COLLABS: Collab[] = [
     ],
     items: ['Футболки двух моделей', 'Лонгслив', 'Худи трёх цветов', 'Шопперы', 'Брелок-открывашка', 'Кружка', 'Платок'],
     bar: { badge: 'Коллаб', long: 'Deza × Pinhead: капсула мерча против выгорания', short: 'Deza × Pinhead' },
-    barOn: true,
     event: {
       title: 'Квест «В\u00a0поисках утраченного огня»',
       text: 'Путешествие за\u00a0внутренним огнём в\u00a0Telegram-боте: новые этапы открываются раз в\u00a0несколько дней, за\u00a0каждый\u00a0— подарок, а\u00a0в\u00a0конце\u00a0— главный приз.',
@@ -74,8 +71,8 @@ export const COLLABS: Collab[] = [
 
 export const collabHref = (collab: Collab) => `/collab/${collab.slug}`;
 
-/** Коллаб, чья полоса сейчас над шапкой */
-export const barCollab = COLLABS.find((collab) => collab.barOn);
+/** Коллаб по slug из настройки полосы; неизвестный slug — undefined */
+export const findCollab = (slug: string) => COLLABS.find((collab) => collab.slug === slug);
 
 /** Id категорий коллабов (всех или названных): категория коллаба — та, чей slug совпадает со slug коллаба */
 export const collabCategoryIds = (categories: Pick<ICategory, '_id' | 'slug'>[], slugs = COLLABS.map((collab) => collab.slug)) =>

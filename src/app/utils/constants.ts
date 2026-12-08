@@ -3,6 +3,7 @@ import { IBlogPost, TBlogPosts } from "./types";
 import { typograph } from "@/components/site/typograph";
 import { preparePostHtml } from "./post-html";
 import { retry } from "@reduxjs/toolkit/query";
+import { parsePromoBar, type PromoBarSetting } from "./promo-bar";
 
 
 export const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://api.pnhd.ru';
@@ -120,3 +121,20 @@ export const feedbackArr = [
 ]
 
 
+
+
+/**
+ * Настройка полосы над шапкой. Любой сбой или неверный ответ — null: полосы просто нет, страница не ломается.
+ * Сбрасывается из админки (revalidatePromoBar), иначе обновляется раз в 5 минут.
+ */
+export const getPromoBarData = async (): Promise<PromoBarSetting | null> => {
+    try {
+        const res = await fetch(`${apiBaseUrl}/api/promo-bar`, { next: { revalidate: 300, tags: ['promoBarTag'] } });
+        if (!res.ok) return null;
+        const setting = parsePromoBar((await res.json())?.data);
+        return setting && { ...setting, badge: typograph(setting.badge), textLong: typograph(setting.textLong), textShort: typograph(setting.textShort) };
+    } catch (err) {
+        console.warn('getPromoBarData failed:', err);
+        return null;
+    }
+};

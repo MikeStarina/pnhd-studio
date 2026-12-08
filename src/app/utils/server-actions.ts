@@ -101,3 +101,13 @@ export async function revalidateCategoryData() {
     revalidatePath(path);
   }
 }
+
+/**
+ * Bust Next.js Data Cache for the promo bar setting (strip above the header and the collab card on the home page).
+ * Same rule as above: never revalidatePath("/", "layout").
+ */
+export async function revalidatePromoBar() {
+  if (!(await isAdmin())) return;
+  revalidateTag("promoBarTag");
+  revalidatePath("/");
+}
