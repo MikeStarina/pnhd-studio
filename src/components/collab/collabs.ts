@@ -1,0 +1,69 @@
+import type { ICategory, IProduct } from '@/app/utils/types';
+
+/**
+ * Коллаборации: своя страница /collab/<slug> и полоса над шапкой.
+ * Вещи коллаба — обычные товары из админки в категории с тем же slug: страница берёт их из каталога,
+ * а каталог для печати (/shop, разделы, плитки главной) их не показывает.
+ */
+export type Collab = {
+  slug: string;
+  /** «Deza × Pinhead» — заголовок страницы и полосы */
+  title: string;
+  /** Что за капсула, одной строкой под заголовком */
+  lead: string;
+  /** Абзацы о коллаборации */
+  about: string[];
+  /** Какие вещи будут, пока их нет в каталоге */
+  items: string[];
+  /** Полоса над шапкой: длинный текст для компьютера и короткий для телефона */
+  bar: { badge: string; long: string; short: string };
+  /** Полоса видна, пока true */
+  barOn: boolean;
+  /** Квест или событие партнёра: внешняя ссылка */
+  event?: { title: string; text: string; facts: string[]; href: string; label: string };
+  /** Описание для поиска */
+  description: string;
+};
+
+export const COLLABS: Collab[] = [
+  {
+    slug: 'deza',
+    title: 'Deza × Pinhead',
+    lead: 'Капсула мерча Creative Fire Department\u00a0— против выгорания',
+    about: [
+      'Creative Fire Department\u00a0— сообщество тех, кто не\u00a0готов мириться с\u00a0выгоранием и\u00a0бережёт свой внутренний огонь для\u00a0любимого дела.',
+      'Вместе с\u00a0Deza мы сделали для\u00a0него капсулу мерча. Шьём и\u00a0печатаем её на\u00a0своём производстве в\u00a0Санкт-Петербурге.',
+    ],
+    items: ['Футболки двух моделей', 'Лонгслив', 'Худи трёх цветов', 'Шопперы', 'Брелок-открывашка', 'Кружка', 'Платок'],
+    bar: { badge: 'Коллаб', long: 'Deza × Pinhead: капсула мерча против выгорания', short: 'Deza × Pinhead' },
+    barOn: true,
+    event: {
+      title: 'Квест «В\u00a0поисках утраченного огня»',
+      text: 'Путешествие за\u00a0внутренним огнём в\u00a0Telegram-боте: новые этапы открываются раз в\u00a0несколько дней, за\u00a0каждый\u00a0— подарок, а\u00a0в\u00a0конце\u00a0— главный приз.',
+      facts: ['4\u00a0этапа', '4\u00a0приза', '12\u00a0дней'],
+      href: 'https://creative-fire-department.tilda.ws/',
+      label: 'О квесте',
+    },
+    description: 'Deza × Pinhead: капсула мерча Creative Fire Department против выгорания — футболки, худи, лонгслив, шопперы и аксессуары. Пинхэд Студия, Санкт-Петербург.',
+  },
+];
+
+export const collabHref = (collab: Collab) => `/collab/${collab.slug}`;
+
+/** Коллаб, чья полоса сейчас над шапкой */
+export const barCollab = COLLABS.find((collab) => collab.barOn);
+
+const collabCategoryIds = (categories: ICategory[], slugs: string[]) =>
+  new Set(categories.filter((category) => slugs.includes(category.slug)).map((category) => category._id));
+
+/** Вещи одного коллаба */
+export const collabProducts = (products: IProduct[], categories: ICategory[], slug: string) => {
+  const ids = collabCategoryIds(categories, [slug]);
+  return products.filter((product) => product.category?.some((id) => ids.has(id)));
+};
+
+/** Каталог для печати без вещей коллабов */
+export const withoutCollabs = (products: IProduct[], categories: ICategory[]) => {
+  const ids = collabCategoryIds(categories, COLLABS.map((collab) => collab.slug));
+  return products.filter((product) => !product.category?.some((id) => ids.has(id)));
+};

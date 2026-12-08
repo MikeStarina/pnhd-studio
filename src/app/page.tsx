@@ -16,6 +16,7 @@ import Faq from '@/components/home/faq/faq';
 import About from '@/components/home/about/about';
 import Marquee from '@/components/home/marquee/marquee';
 import SheetCut from '@/components/home/sheet-cut/sheet-cut';
+import CollabTeaser from '@/components/home/collab-teaser/collab-teaser';
 import { ogImageHref } from '@/components/site/links';
 
 const callLine = ['Закажи одежду', 'С\u00a0любым принтом', 'Пинхэд'];
@@ -37,6 +38,7 @@ const HomePage: React.FC = () => (
     <SeoIntro />
     <ConstructorPromo />
     <CatalogPreview />
+    <CollabTeaser />
     <SheetCut index={0} />
     <PrintMethods />
     <SheetCut index={1} />

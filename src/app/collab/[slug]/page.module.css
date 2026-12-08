@@ -1,0 +1,109 @@
+.crumbs :global(.breadcrumbs) {
+  margin: 0 0 var(--header-gap);
+}
+
+/* О коллаборации слева, чёрная карточка события партнёра справа */
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--tile-gap);
+  align-items: start;
+  margin-top: 48px;
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 60ch;
+  font-size: var(--text-l);
+  line-height: 1.5;
+}
+
+.about p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.event {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  padding: var(--card-pad);
+  border-radius: var(--radius-card);
+  background: var(--color-ink);
+  color: var(--color-white);
+}
+
+.eventTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--tile-title-l);
+  font-weight: var(--weight-black);
+  line-height: 1;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.eventText {
+  margin: 0;
+  color: var(--color-white-80);
+  font-size: var(--text-m);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* Цифры события — салатовыми таблетками, как факты на посадочных */
+.facts,
+.items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.facts li {
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--color-lime);
+  color: var(--color-ink);
+  font-size: var(--text-s);
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+}
+
+/* Пока вещей нет в каталоге: что будет в капсуле */
+.soon {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: var(--card-pad);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.soonTitle {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: var(--weight-semibold);
+  text-wrap: balance;
+}
+
+.items li {
+  padding: 8px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-s);
+  font-weight: var(--weight-medium);
+  line-height: 1.2;
+}
+
+@media (max-width: 1023px) {
+  .intro {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 32px;
+  }
+}

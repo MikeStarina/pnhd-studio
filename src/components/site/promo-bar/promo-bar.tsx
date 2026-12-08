@@ -6,6 +6,7 @@ import { Icon } from '@/features/constructor/ui/icons';
 import { PROMO_ENDS_AT, PROMO_TEXT, promoActive } from '@/features/constructor/config/promo';
 import { constructorHref } from '../links';
 import { CATALOG_CATEGORIES } from '@/components/catalog/data';
+import { barCollab, collabHref, type Collab } from '@/components/collab/collabs';
 import styles from './promo-bar.module.css';
 
 /** Скрытая заглушка той же ширины, что отсчёт, — пока браузер не посчитал время */
@@ -31,8 +32,29 @@ const left = (now: number) => {
   return days ? `${days} ${daysWord(days)} ${clock}` : clock;
 };
 
+/** Полоса коллаборации — когда акции нет: метка, название и стрелка, вся полоса — ссылка на страницу коллаба */
+const CollabBar: React.FC<{ collab: Collab }> = ({ collab }) => (
+  <Link
+    href={collabHref(collab)}
+    className={styles.bar}
+    data-promo-bar
+    data-source="collab-bar"
+    aria-label={`${collab.bar.long}. Открыть страницу коллаборации`}
+  >
+    <span className={styles.inner} aria-hidden="true">
+      <span className={styles.badge}>{collab.bar.badge}</span>
+      <span className={styles.textLong}>{collab.bar.long}</span>
+      <span className={styles.textShort}>{collab.bar.short}</span>
+      <span className={styles.arrow}>
+        <Icon name="arrowRight" size={18} stroke={2} />
+      </span>
+    </span>
+  </Link>
+);
+
 /**
  * Полоса акции над шапкой (главная, каталог, товары): скидка в конструкторе и обратный отсчёт до конца. Вся полоса — ссылка в конструктор.
+ * Без акции на её месте полоса коллаборации, если она включена (collab/collabs.ts).
  * Отсчёт считается только в браузере: до этого место под ним занято, чтобы полоса не прыгала. После конца акции полосы нет.
  * Первая отрисовка в браузере повторяет решение сервера (`initiallyActive`), иначе при расхождении часов полоса
  * не совпала бы с HTML сервера; дальше решают часы посетителя.
@@ -47,7 +69,8 @@ const PromoBar: React.FC<{ initiallyActive: boolean }> = ({ initiallyActive }) =
     return () => window.clearInterval(timer);
   }, []);
 
-  if (!shownOn(pathname) || !(now === null ? initiallyActive : promoActive(now))) return null;
+  if (!shownOn(pathname)) return null;
+  if (!(now === null ? initiallyActive : promoActive(now))) return barCollab ? <CollabBar collab={barCollab} /> : null;
 
   return (
     <Link
