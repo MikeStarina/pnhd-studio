@@ -279,7 +279,7 @@ const AdminOrdersList: React.FC = () => {
                     {item.anonymized ? (
                       <span className={styles.sub}>Данные удалены</span>
                     ) : item.imported ? (
-                      <span className={styles.sub}>В&nbsp;сделке Битрикса</span>
+                      <span className={styles.sub}>Контакты не&nbsp;сохранились</span>
                     ) : (
                       <span className={styles.client}>
                         {splitOwnerName(item.owner_name).name}
