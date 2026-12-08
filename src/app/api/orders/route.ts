@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { forwardToBackend, sendLedgerOnce } from './_lib/backend';
+import { backendPayload, forwardToBackend, ingestEnabled, sendLedgerOnce } from './_lib/backend';
 import { deliverAndMark, ensureRetryLoop, hasChannel, logOrder } from './_lib/deliver';
 import { logEvent } from './_lib/events';
 import { BadOrder, DuplicateOrder, parseOrder, type Order } from './_lib/parse';
@@ -17,7 +17,8 @@ import { markLogged, saveOrder } from './_lib/store';
  *    Битрикс принимает файлы минутами — так долго клиента не держим: телефон обрывает запрос, и покупатель видит
  *    ошибку, хотя заявка принята. Не дошла — уходит при повторных попытках.
  *    Если диск недоступен, заявка отправляется сразу и считается принятой, только если дошла до канала.
- * 4. Копия заявки без файлов уходит в бэкенд для админки (ORDERS_INGEST_TOKEN, _lib/backend.ts).
+ * 4. Копия заявки без файлов уходит в бэкенд для админки (ORDERS_INGEST_TOKEN, _lib/backend.ts). Она хранится
+ *    в записи заявки, пока бэкенд её не примет, и досылается фоновым повтором.
  * Без настроенных каналов (локальная разработка) заявка остаётся на диске и в логе сервера.
  * Каждый отказ и каждая принятая заявка пишутся в журнал событий (_lib/events.ts).
  */
@@ -50,9 +51,14 @@ export async function POST(req: Request) {
   // Черновик письма покупателю (mail/drafts.ts): без него письмо просто не упомянет это изделие.
   await saveDraft(order).catch((e) => console.error('[mail]', order.number, 'draft not saved:', e));
 
+  // Копия для админки собирается сразу: после доставки в Битрикс файлов и контактов на диске уже не будет.
+  const copy = ingestEnabled()
+    ? await backendPayload(order).catch((e) => { console.error('[order]', order.number, 'backend copy not built:', e); return undefined; })
+    : undefined;
+
   let stored = true;
   try {
-    await saveOrder(order);
+    await saveOrder(order, copy);
   } catch (e) {
     // Диск недоступен — работаем как без хранилища: заявка считается принятой, только если дошла до канала.
     stored = false;
@@ -62,7 +68,7 @@ export async function POST(req: Request) {
   // Копия в базе бэкенда для админки — только у принятой заявки: в фоне, сбой на приём и доставку не влияет (см. _lib/backend.ts).
   const { number } = order;
   const copyToBackend = () => {
-    void forwardToBackend(order).catch((e) => console.error('[order]', number, 'backend copy failed:', e));
+    if (copy !== undefined) void forwardToBackend(number, copy, stored).catch((e) => console.error('[order]', number, 'backend copy failed:', e));
     // Журнал прежних заявок — один раз (см. sendLedgerOnce): здесь на случай, если попытка при старте сервера сорвалась.
     void sendLedgerOnce().catch((e) => console.error('[order] ledger copy failed:', e));
   };

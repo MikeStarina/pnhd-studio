@@ -27,7 +27,7 @@ const SELF_URL = process.env.HEALTH_SELF_URL || `http://127.0.0.1:${process.env.
 
 /**
  * Здоровье сайта для внешнего мониторинга.
- * 503 — авария: нет связи с Битриксом или бэкендом, застряли заявки, диск не пишет или кончается место,
+ * 503 — авария: нет связи с Битриксом или бэкендом, застряли заявки или их копии для админки, диск не пишет или кончается место,
  * остановилась повторная отправка заявок, ключевая страница не открывается на самом сервере. 200 — работает; предупреждения — в поле warnings (слово warning
  * в ответе ловит проверка по ключевому слову). В ответе только итоги проверок и версия — без ключей и данных клиентов.
  */
@@ -40,12 +40,15 @@ export async function GET() {
   ]);
   const now = Date.now();
   const stuck = orders.filter((m) => m.status === 'pending' && now - Date.parse(m.receivedAt) > STUCK_AFTER_MS).length;
+  // Копия для админки не дошла за 15 минут или бэкенд её отверг: заявки нет в «Заявках».
+  const copiesStuck = orders.filter((m) => m.backend && (m.backend.refused || now - Date.parse(m.receivedAt) > STUCK_AFTER_MS)).length;
   const keptFiles = orders.filter((m) => m.filesKept?.length && now - Date.parse(m.deliveredAt ?? m.receivedAt) < KEPT_FILES_WARN_MS).length;
   const retryAge = retryLoopAge();
 
   const checks = {
     bitrix: remote.bitrix,
     orders: stuck ? `${stuck} stuck` : 'ok',
+    copies: copiesStuck ? `${copiesStuck} stuck` : 'ok',
     disk: disk ? 'ok' : 'not_writable',
     space: free === null ? 'unknown' : free < SPACE_CRITICAL ? `low_${(free / GB).toFixed(1)}gb` : 'ok',
     backend: remote.backend,

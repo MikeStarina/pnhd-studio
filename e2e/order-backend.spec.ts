@@ -74,3 +74,32 @@ test('журнал прежних заявок уходит в бэкенд од
   }, { timeout: 30_000 }).toBe(true);
   expect((await ledgers()).length).toBe(sentBefore + 1);
 });
+
+test('бэкенд лежал дольше быстрых повторов: копия ждёт на диске с контактами и уходит, когда он поднялся', async ({ page, request }, info) => {
+  test.skip(info.project.name !== 'desktop-1440', 'передача серверная — хватает одного прогона');
+  const stub = `http://localhost:${INGEST_STUB_PORT}`;
+  const acceptedNumbers = async (): Promise<string[]> =>
+    ((await (await request.get(`${stub}/accepted`)).json()) as Array<{ order: { number: string } }>).map((a) => a.order.number);
+  const meta = async (number: string) => JSON.parse(await readFile(path.resolve(ORDERS_DIR, number, 'meta.json'), 'utf8'));
+
+  await request.post(`${stub}/down`);
+  try {
+    await openConstructor(page);
+    await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
+    const number = await orderAndSubmit(page, { M: 1 });
+
+    // Быстрые повторы (по 300 мс в тестах) и несколько проходов фонового повтора прошли — бэкенд всё ещё лежит.
+    await expect.poll(async () => (await meta(number)).backend?.attempts ?? 0, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
+    expect(await acceptedNumbers()).not.toContain(number);
+    // Копия с контактами ждёт на диске: после доставки в Битрикс сайт стирает заявку, а копия остаётся.
+    expect(JSON.stringify((await meta(number)).backend.payload)).toContain('autotest@example.com');
+
+    await request.post(`${stub}/up`);
+    await expect.poll(acceptedNumbers, { timeout: 30_000 }).toContain(number);
+    // Дошла — копия с контактами с диска удалена, остаётся отметка.
+    await expect.poll(async () => (await meta(number)).backend, { timeout: 10_000 }).toBeUndefined();
+    expect((await meta(number)).backendSavedAt).toBeTruthy();
+  } finally {
+    await request.post(`${stub}/up`);
+  }
+});
