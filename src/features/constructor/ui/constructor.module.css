@@ -323,7 +323,7 @@
   .center {
     /* Холст ограничен высотой, а не шириной: изделие вписывается по высоте, поэтому высоту отдаём ему,
        а боковые поля убираем со стадии (они остаются только у вкладок сторон и панели под холстом). */
-    height: var(--canvas-h); gap: 4px; padding: 4px 0 2px;
+    height: var(--canvas-h); gap: 4px; padding: 4px 0 8px;
     transition: height var(--t-base) var(--ease-out);
     /* Свои слои холста (плашки, подписи) не поднимаются над листом, который тянут вверх поверх холста. */
     isolation: isolate;
@@ -434,7 +434,8 @@
   .history { padding: 0; background: none; }
   .history button { min-width: 40px; padding: 0; background: none; }
   .colorBar { padding: 0 6px; overflow: visible; }
-  .colors { gap: 2px; padding: 0; margin: 0; }
+  /* Лента цветов прокручивается вбок и потому режет и по вертикали: запас сверху и снизу — под значок количества. */
+  .colors { gap: 2px; padding: 8px 4px; margin: -8px -4px; }
   /* Кружок 22 px, как на витрине, в области нажатия 32 px: цвет рисуется внутренним кругом, сам button прозрачный */
   .swatch, .swatchActive {
     width: 32px; height: 32px; background-clip: content-box !important; padding: 5px; box-shadow: none;
