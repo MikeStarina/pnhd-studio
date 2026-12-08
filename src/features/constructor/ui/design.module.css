@@ -67,7 +67,7 @@
 }
 .segBtn:hover:not(:disabled) { background: var(--lime-soft); }
 .segBtn[aria-pressed='true'] { background: var(--lime); box-shadow: inset 0 0 0 1px var(--ink); }
-.segBtn:disabled { opacity: .3; cursor: default; }
+.segBtn:disabled { opacity: var(--disabled-opacity, .4); cursor: default; }
 .segBtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .segBtn.compact { height: 40px; }
 
@@ -231,7 +231,7 @@
 }
 .act:not(:disabled):hover { background: var(--lime-soft); }
 .actDanger:not(:disabled):hover { background: var(--danger); color: #fff; }
-.act:disabled { opacity: .25; cursor: default; }
+.act:disabled { opacity: var(--disabled-opacity, .4); cursor: default; }
 .act:focus-visible, .main:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 
 /* Скрытый слой: строка приглушена, глаз остаётся ярким */

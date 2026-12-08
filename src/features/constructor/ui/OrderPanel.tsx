@@ -102,7 +102,7 @@ export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
       {withMethod && <MethodPicker />}
 
       <div className={o.subRow}>
-        <h3 className={s.h} style={{ margin: 0 }}><span className={s.hNum} aria-hidden>3</span>Размеры</h3>
+        <h2 className={s.h} style={{ margin: 0 }}><span className={s.hNum} aria-hidden>3</span>Размеры</h2>
         {garment && variant?.sizes.some((size) => LETTER_SIZE.test(size)) && (
           sizeChartFor(garment) ? (
             <button type="button" className={o.chartLink} aria-haspopup="dialog" onClick={onSizeChart}>

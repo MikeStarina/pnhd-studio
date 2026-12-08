@@ -262,7 +262,7 @@
 }
 
 .button:disabled {
-  opacity: 0.4;
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 
@@ -328,7 +328,7 @@
 }
 
 .textButton:disabled {
-  opacity: 0.4;
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 
@@ -708,7 +708,7 @@ th[aria-sort="descending"] .sortButton {
 }
 
 .field:has(:disabled) {
-  opacity: 0.5;
+  opacity: var(--disabled-field-opacity);
 }
 
 .label {
@@ -861,7 +861,7 @@ th[aria-sort="descending"] .sortButton {
 
 .checkInput:disabled + .checkBox,
 .checkInput:disabled ~ .checkText {
-  opacity: 0.4;
+  opacity: var(--disabled-opacity);
 }
 
 .checkText {
@@ -943,7 +943,7 @@ th[aria-sort="descending"] .sortButton {
 }
 
 .drop:has(:disabled) {
-  opacity: 0.5;
+  opacity: var(--disabled-field-opacity);
   cursor: not-allowed;
 }
 

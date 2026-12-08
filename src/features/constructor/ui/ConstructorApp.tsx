@@ -662,7 +662,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
 
       {/* Изделие */}
       <section ref={leftRef} className={`${s.panel} ${s.left}`} data-section="garment">
-        <h3 className={s.h}><span className={s.hNum} aria-hidden>1</span>Изделие</h3>
+        <h2 className={s.h}><span className={s.hNum} aria-hidden>1</span>Изделие</h2>
         {error && <p className={s.err}>{error}</p>}
         {!st.garments.length && !error && <p className={s.muted}>Загружаем каталог…</p>}
         <GarmentPicker

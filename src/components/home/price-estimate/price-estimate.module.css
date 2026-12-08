@@ -152,7 +152,7 @@
 }
 
 .submit:disabled {
-  opacity: 0.6;
+  opacity: var(--busy-opacity);
   cursor: progress;
 }
 

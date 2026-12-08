@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { openConstructor, solidPng, uploadImage } from './helpers';
 
 const LOW = 'Файл маленький для такого размера';
