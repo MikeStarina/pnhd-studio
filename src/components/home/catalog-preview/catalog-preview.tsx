@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { getShopData } from '@/app/utils/constants';
+import { getCategoriesData, getShopData } from '@/app/utils/constants';
+import { withoutCollabs } from '@/components/collab/collabs';
 import { Icon } from '@/features/constructor/ui/icons';
 import { IProduct } from '@/app/utils/types';
 import { modelsWord, rub, sortForShop } from '@/components/catalog/data';
@@ -19,8 +20,8 @@ const categories = [
 ] as const;
 
 const CatalogPreview: React.FC = async () => {
-  const products: IProduct[] = (await getShopData()) ?? [];
-  const sorted = sortForShop(products);
+  const [products, apiCategories] = await Promise.all([getShopData(), getCategoriesData()]);
+  const sorted = sortForShop(withoutCollabs(products, apiCategories));
 
   const tiles = categories
     .map((category) => ({ ...category, products: sorted.filter((product) => product.type === category.type) }))

@@ -9,9 +9,13 @@ export const PRODUCT_TYPE_LABELS: Record<string, string> = {
   hoodie: "Худи",
   totebag: "Шоппер",
   cap: "Кепка",
+  // Аксессуары коллабов: не для печати в конструкторе, продаются готовыми
+  mug: "Кружка",
+  keychain: "Брелок",
+  scarf: "Платок",
 };
 
-const FEMININE_TYPES = new Set(["tshirt", "cap"]);
+const FEMININE_TYPES = new Set(["tshirt", "cap", "mug"]);
 
 /** Справочник цветов: строчными, в мужском роде, «ё» как «е». */
 export const STANDARD_COLORS = [

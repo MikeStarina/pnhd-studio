@@ -1,0 +1,341 @@
+.crumbs :global(.breadcrumbs) {
+  margin: 0 0 var(--header-gap);
+}
+
+/* Первый экран — лист бумаги партнёра с рваным низом (clip-path из collab/torn-edge): текст слева, плакат и знак справа */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 32px;
+  align-items: center;
+  padding: 48px 48px 72px;
+  background: var(--collab-paper);
+  color: var(--collab-ink);
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin: 0;
+}
+
+/* Логотипы парой — как у партнёра; белый фон файла растворяется в бумаге */
+.lockup {
+  width: min(360px, 70%);
+  height: auto;
+  mix-blend-mode: multiply;
+}
+
+.headline {
+  font-family: var(--font-display);
+  font-size: var(--display-xl);
+  font-weight: var(--weight-black);
+  line-height: 0.95;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+/* Бирка машинописью, как на лендинге партнёра: серый клочок, чуть повёрнут */
+.tag {
+  max-width: 44ch;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--collab-stone);
+  color: var(--collab-ink);
+  font-family: var(--collab-font-mono);
+  font-size: var(--text-s);
+  font-weight: 700;
+  line-height: 1.35;
+  transform: rotate(-2deg);
+  text-wrap: pretty;
+}
+
+.lead {
+  max-width: 52ch;
+  margin: 0;
+  font-size: var(--text-l);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.heroArt {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 380px);
+}
+
+.poster {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: rotate(3deg);
+}
+
+/* Знак Creative Fire Department — стикером на углу плаката */
+.badge {
+  position: absolute;
+  bottom: -24px;
+  left: -40px;
+  width: 42%;
+  height: auto;
+  transform: rotate(-12deg);
+}
+
+/* О коллаборации слева, карточка события справа */
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--tile-gap);
+  align-items: start;
+  margin-top: 48px;
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 60ch;
+  font-size: var(--text-l);
+  line-height: 1.5;
+}
+
+.about p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+/* Событие партнёра — его акцентом, текст тёмный: белый на этом оранжевом не проходит по контрасту */
+.event {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  padding: var(--card-pad);
+  border-radius: var(--radius-card);
+  background: var(--collab-accent);
+  color: var(--collab-ink);
+}
+
+.eventTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--tile-title-l);
+  font-weight: var(--weight-black);
+  line-height: 1;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.eventText {
+  margin: 0;
+  font-size: var(--text-m);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* Кнопки события: «Начать квест» — главная чёрная «таблетка», «О квесте» — тихая ссылка рядом */
+.eventActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.eventLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap-target);
+  color: var(--collab-ink);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.eventLink:focus-visible {
+  outline: 2px solid var(--collab-ink);
+  outline-offset: 4px;
+}
+
+/* Пират партнёра — стикером рядом со словом «Капсула», в строку заголовка.
+   Кукла из одного рисунка: пять слоёв с той же картинкой, каждый обрезан clip-path до своей части
+   (туловище с головой, рука с саблей, вторая рука, две ноги) и крутится вокруг своего сустава.
+   Конечности заходят под туловище внахлёст — при повороте на стыке нет щели. Туловище лежит сверху.
+   Пляшет очередями: джига на первую половину цикла, потом стоит — непрерывная пляска рядом с товарами отвлекала бы.
+   Только transform: идёт на компоновщике и не дёргает вёрстку */
+.mascot {
+  position: relative;
+  display: inline-block;
+  height: 1.7em;
+  aspect-ratio: 310 / 480;
+  margin-left: 0.25em;
+  vertical-align: -0.35em;
+  transform-origin: 50% 100%;
+  animation: pirate-body var(--duration-dance) var(--ease-panel) infinite;
+}
+
+.part {
+  position: absolute;
+  inset: 0;
+  background: var(--mascot) center / 100% 100% no-repeat;
+  animation: var(--duration-dance) var(--ease-panel) infinite;
+}
+
+.part[data-part='leg-left'] {
+  clip-path: polygon(12.9% 56.25%, 51.6% 56.25%, 51.6% 100%, 0% 100%);
+  transform-origin: 45.2% 59.6%;
+  animation-name: pirate-leg-left;
+}
+
+.part[data-part='leg-right'] {
+  clip-path: polygon(51.6% 56.25%, 87.1% 56.25%, 87.1% 100%, 51.6% 100%);
+  transform-origin: 57.4% 59.6%;
+  animation-name: pirate-leg-right;
+}
+
+.part[data-part='sword'] {
+  clip-path: polygon(0% 0%, 61.25% 0%, 61.25% 2.1%, 31% 18.25%, 28.4% 28.1%, 32.25% 35%, 40.25% 36.7%, 40.25% 44.2%, 0% 44.2%);
+  transform-origin: 35.5% 40%;
+  animation-name: pirate-sword;
+}
+
+.part[data-part='hand'] {
+  clip-path: polygon(71.6% 0%, 100% 0%, 100% 44.8%, 59.7% 44.8%, 59.7% 37.1%, 71.6% 31.25%);
+  transform-origin: 66.1% 39.6%;
+  animation-name: pirate-hand;
+}
+
+.part[data-part='torso'] {
+  clip-path: polygon(31% 17.5%, 74.2% 17.5%, 74.2% 31.25%, 64.5% 37.5%, 64.5% 43.8%, 66.1% 60.4%, 33.9% 60.4%, 34.8% 43.8%, 34.8% 36.7%, 32.25% 35%, 28.4% 28.1%);
+  animation: none;
+}
+
+/* Четыре такта на 0–48% цикла: подскок на каждый, сабля дважды замахивается и рубит,
+   ноги по очереди выкидывают коленца наружу, вторая рука машет. Дальше стоит до следующей очереди */
+@keyframes pirate-body {
+  0%, 48%, 100% { transform: translateY(0) rotate(0deg); }
+  6% { transform: translateY(-7%) rotate(-3deg); }
+  12% { transform: translateY(0) rotate(-4deg); }
+  18% { transform: translateY(-7%) rotate(3deg); }
+  24% { transform: translateY(0) rotate(4deg); }
+  30% { transform: translateY(-7%) rotate(-3deg); }
+  36% { transform: translateY(0) rotate(-4deg); }
+  42% { transform: translateY(-7%) rotate(3deg); }
+}
+
+@keyframes pirate-sword {
+  0%, 48%, 100% { transform: rotate(0deg); }
+  8% { transform: rotate(-22deg); }
+  14% { transform: rotate(30deg); }
+  24% { transform: rotate(8deg); }
+  32% { transform: rotate(-22deg); }
+  38% { transform: rotate(30deg); }
+}
+
+@keyframes pirate-hand {
+  0%, 48%, 100% { transform: rotate(0deg); }
+  6%, 18%, 30% { transform: rotate(18deg); }
+  12%, 24%, 36% { transform: rotate(-8deg); }
+  42% { transform: rotate(12deg); }
+}
+
+@keyframes pirate-leg-left {
+  0%, 12%, 24%, 36%, 48%, 100% { transform: rotate(0deg); }
+  6%, 30% { transform: rotate(28deg); }
+  18%, 42% { transform: rotate(-6deg); }
+}
+
+@keyframes pirate-leg-right {
+  0%, 12%, 24%, 36%, 48%, 100% { transform: rotate(0deg); }
+  6%, 30% { transform: rotate(6deg); }
+  18%, 42% { transform: rotate(-28deg); }
+}
+
+/* Без движения по просьбе системы — просто стоит стикером, собранным как исходный рисунок */
+@media (prefers-reduced-motion: reduce) {
+  .mascot,
+  .part {
+    animation: none;
+  }
+}
+
+.facts,
+.items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.facts li {
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--collab-paper);
+  color: var(--collab-ink);
+  font-family: var(--collab-font-mono);
+  font-size: var(--text-s);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Пока вещей нет в каталоге: что будет в капсуле — на бумаге партнёра, машинописью */
+.soon {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: var(--card-pad);
+  border-radius: var(--radius-card);
+  background: var(--collab-paper);
+  color: var(--collab-ink);
+}
+
+.soonTitle {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: var(--weight-semibold);
+  text-wrap: balance;
+}
+
+.items li {
+  padding: 8px 14px;
+  border: 1px solid var(--collab-ink);
+  border-radius: var(--radius-pill);
+  font-family: var(--collab-font-mono);
+  font-size: var(--text-s);
+  line-height: 1.2;
+}
+
+@media (max-width: 1023px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 32px 24px 56px;
+  }
+
+  .heroArt {
+    width: min(70%, 320px);
+  }
+
+  .intro {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 32px;
+  }
+}
+
+@media (max-width: 599px) {
+  .badge {
+    left: -24px;
+  }
+}

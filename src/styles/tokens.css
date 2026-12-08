@@ -88,6 +88,8 @@
   --radius-pill: 999px;
   /* «Блок в блоке»: отступ внутренней карточки от края внешней (блоки «О нас» и «Цена») */
   --card-inset: 16px;
+  /* Внутренний отступ текстовой карточки (коллаб на главной, событие и «скоро» на странице коллаба), как у блока «Цена» */
+  --card-pad: 32px;
   --border-control: 1.5px;
   --control-height: 40px;
   /* Мелкая кнопка внутри строки (админка: действия у фото и строк размеров) */
@@ -316,6 +318,8 @@
   --duration-fade: 800ms;
   /* Спокойное «дыхание» знака состояния (полоска пройденного шага на «Спасибо»): половина цикла, туда или обратно */
   --duration-breath: 1400ms;
+  /* Пляска пирата-стикера на странице коллаба: цикл «джига на 4 такта ~2,3 с, пауза ~2,5 с» (collab/[slug]) */
+  --duration-dance: 4800ms;
   /* Один круг бегущей строки */
   --marquee-duration: 40s;
   /* Меню-бургер: выезд, уход (быстрее) и шаг задержки между пунктами */
@@ -414,6 +418,7 @@
     --tile-bar: 80px;
     --tile-chip-inset: 8px;
     --card-inset: 8px;
+    --card-pad: 24px;
     --display-hero: 48px;
     --display-xl: 44px;
     --display-l: 40px;
@@ -450,6 +455,7 @@
     --duration-celebrate: 0ms;
     --duration-fade: 0ms;
     --duration-breath: 0ms;
+    --duration-dance: 0ms;
     --duration-menu-in: 0ms;
     --duration-menu-out: 0ms;
     --menu-stagger: 0ms;
@@ -457,4 +463,14 @@
     --duration-panel: 0ms;
     --duration-reveal-part: 0ms;
   }
+}
+
+/* Тема коллаборации: блок с data-collab="<slug>" берёт цвета партнёра. Сетка, заголовки и кнопки остаются нашими,
+   от партнёра — материал: бумага, акцент, машинописный шрифт (collab/collab-font.ts) и его стикеры */
+[data-collab='deza'] {
+  --collab-paper: #e4dcd1;
+  --collab-stone: #9d938e;
+  --collab-accent: #e94e1a;
+  --collab-ink: #2d2726;
+  --collab-font-mono: var(--font-collab-mono), 'Courier New', monospace;
 }
