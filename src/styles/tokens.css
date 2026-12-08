@@ -71,6 +71,8 @@
   --display-leading: 1;
 
   /* Текст */
+  /* Вступление статьи блога — первый абзац крупнее текста */
+  --text-lead: 22px;
   --text-l: 18px;
   --text-m: 16px;
   --text-s: 15px;
@@ -394,6 +396,7 @@
 
 @media (max-width: 599px) {
   :root {
+    --text-lead: 19px;
     --footer-compact-pad: 32px;
     --footer-row: var(--tap-target);
     --footer-compact-gap: 24px;
