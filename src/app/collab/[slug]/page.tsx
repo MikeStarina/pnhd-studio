@@ -13,7 +13,7 @@ import { getTags, sortForShop } from '@/components/catalog/data';
 import { COLLABS, collabHref, collabProducts } from '@/components/collab/collabs';
 import { collabMono } from '@/components/collab/collab-font';
 import { tornEdge } from '@/components/collab/torn-edge';
-import { ogImageHref } from '@/components/site/links';
+import { Icon } from '@/features/constructor/ui/icons';
 import styles from './page.module.css';
 
 type Props = { params: { slug: string } };
@@ -32,7 +32,8 @@ export const generateMetadata = ({ params }: Props): Metadata => {
     description: collab.description,
     metadataBase: new URL(SITE_INFO.domain),
     alternates: { canonical: collabHref(collab) },
-    openGraph: { type: 'website', siteName: SITE_INFO.name, title: collab.title, images: ogImageHref },
+    // Картинку превью задаёт opengraph-image.tsx рядом
+    openGraph: { type: 'website', siteName: SITE_INFO.name, title: collab.title, description: collab.description },
   };
 };
 
@@ -46,7 +47,7 @@ const Page: React.FC<Props> = async ({ params }) => {
 
   const [shopData, categories, tags] = await Promise.all([getShopData(), getCategoriesData(), getTags()]);
   const products = sortForShop(collabProducts(shopData, categories, collab.slug));
-  const { lockup, badge, poster } = collab.art;
+  const { lockup, badge, poster, mascot } = collab.art;
 
   return (
     <div data-layout="wide" data-inner-page data-collab={collab.theme} className={collabMono.variable}>
@@ -92,16 +93,31 @@ const Page: React.FC<Props> = async ({ params }) => {
                   <li key={fact}>{fact}</li>
                 ))}
               </ul>
-              <MoreLink href={collab.event.href} onLime>
-                {collab.event.label}
-              </MoreLink>
+              <div className={styles.eventActions}>
+                <MoreLink href={collab.event.start.href}>
+                  {collab.event.start.label}
+                </MoreLink>
+                <a href={collab.event.href} className={styles.eventLink} target="_blank" rel="noopener noreferrer">
+                  {collab.event.label}
+                  <span className="visually-hidden"> (откроется в&nbsp;новой вкладке)</span>
+                  <Icon name="arrowUpRight" size={16} stroke={2} />
+                </a>
+              </div>
             </aside>
           )}
         </div>
       </Section>
 
       <Section tone="white" id="capsule" labelledBy="capsule-title">
-        <SectionHead titleId="capsule-title" title="Капсула" />
+        <SectionHead
+          titleId="capsule-title"
+          title={
+            <>
+              Капсула
+              {mascot && <Image src={mascot.src} width={mascot.width} height={mascot.height} alt="" className={styles.mascot} sizes="80px" />}
+            </>
+          }
+        />
         {products.length > 0 ? (
           <ProductGrid products={products} all={products} tags={tags} label={`Вещи ${collab.title}`} />
         ) : (

@@ -141,6 +141,43 @@
   text-wrap: pretty;
 }
 
+/* Кнопки события: «Начать квест» — главная чёрная «таблетка», «О квесте» — тихая ссылка рядом */
+.eventActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.eventLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap-target);
+  color: var(--collab-ink);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.eventLink:focus-visible {
+  outline: 2px solid var(--collab-ink);
+  outline-offset: 4px;
+}
+
+/* Пират партнёра — маленьким стикером рядом со словом «Капсула», в строку заголовка */
+.mascot {
+  display: inline-block;
+  width: auto;
+  height: 1.3em;
+  margin-left: 0.15em;
+  vertical-align: -0.2em;
+  transform: rotate(6deg);
+}
+
 .facts,
 .items {
   display: flex;

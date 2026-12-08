@@ -20,7 +20,8 @@ export type Collab = {
   /** Полоса видна, пока true */
   barOn: boolean;
   /** Квест или событие партнёра: внешняя ссылка */
-  event?: { title: string; text: string; facts: string[]; href: string; label: string };
+  /** Событие партнёра: главная кнопка — сразу в его бот или сервис, вторая — на страницу о событии */
+  event?: { title: string; text: string; facts: string[]; start: { href: string; label: string }; href: string; label: string };
   /** Описание для поиска */
   description: string;
   /** Тема цветов партнёра в tokens.css: [data-collab='<theme>'] */
@@ -30,7 +31,7 @@ export type Collab = {
   /** Бирка машинописью под названием */
   tag: string;
   /** Графика партнёра в public/collab/<slug>: логотипы парой, знак-стикер, иллюстрация */
-  art: { lockup: Art; badge: Art; poster?: Art };
+  art: { lockup: Art; badge: Art; poster?: Art; mascot?: Art };
 };
 
 type Art = { src: string; width: number; height: number; alt: string };
@@ -51,6 +52,7 @@ export const COLLABS: Collab[] = [
       title: 'Квест «В\u00a0поисках утраченного огня»',
       text: 'Путешествие за\u00a0внутренним огнём в\u00a0Telegram-боте: новые этапы открываются раз в\u00a0несколько дней, за\u00a0каждый\u00a0— подарок, а\u00a0в\u00a0конце\u00a0— главный приз.',
       facts: ['4\u00a0этапа', '4\u00a0приза', '12\u00a0дней'],
+      start: { href: 'https://t.me/CreativeFireDepartment_bot', label: 'Начать квест' },
       href: 'https://creative-fire-department.tilda.ws/',
       label: 'О квесте',
     },
@@ -61,6 +63,7 @@ export const COLLABS: Collab[] = [
       lockup: { src: '/collab/deza/lockup.png', width: 1200, height: 600, alt: 'Deza × Pinhead' },
       badge: { src: '/collab/deza/heart.png', width: 473, height: 579, alt: '' },
       poster: { src: '/collab/deza/wanted.png', width: 703, height: 900, alt: '' },
+      mascot: { src: '/collab/deza/pirate.png', width: 310, height: 480, alt: '' },
     },
     description: 'Deza × Pinhead: капсула мерча Creative Fire Department против выгорания — футболки, худи, лонгслив, шопперы и аксессуары. Пинхэд Студия, Санкт-Петербург.',
   },
