@@ -355,6 +355,8 @@
   .app[data-kb] .center { height: auto; min-height: 0; transition: none; }
   .app[data-kb] .section { --edit-top: -8px; padding-top: 8px; padding-bottom: 8px; }
   .app[data-kb] :is(.sides, .toolbar, .grip, .footer) { display: none; }
+  /* Набор на макете: «Готово» дублирует галочку над клавиатурой iOS — лист прячется целиком, экран отдан изделию. */
+  .app[data-kb]:has([data-canvas-text]:focus) .section { display: none; }
 
   .sides { align-self: stretch; margin-inline: var(--canvas-edge); }
   .toolbar { margin-inline: var(--canvas-edge); }
