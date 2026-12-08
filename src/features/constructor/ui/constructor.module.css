@@ -358,15 +358,12 @@
   /* Область нажатия стороны — 44 px при плашке 32 px */
   .tab::after, .tabActive::after { content: ''; position: absolute; inset: -6px 0; }
 
-  /* Ручка листа: вся полоса во всю ширину тянется пальцем (useSheet); лист и ручка сдвигаются вместе — --sheet-dy. */
+  /* Ручка листа без видимой ручки: верхний край листа (скругление и тень) тянется пальцем (useSheet);
+     «граббера» нет — решение владельца 08.12. Лист и край сдвигаются вместе — --sheet-dy. */
   .grip {
-    grid-area: grip; display: block; position: relative; height: 20px; padding: 0; border: 0; cursor: grab;
+    grid-area: grip; display: block; position: relative; height: 12px; padding: 0; border: 0; cursor: grab;
     background: #fff; border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-sheet);
     touch-action: none; user-select: none; -webkit-user-select: none; z-index: 2;
-  }
-  .grip::before {
-    content: ''; position: absolute; left: 50%; top: 8px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px;
-    background: var(--muted);
   }
   .gripLabel { display: none; }
   .app[data-sheet='hidden'] .grip { height: auto; padding: 20px 12px 8px; }
