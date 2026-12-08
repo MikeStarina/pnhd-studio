@@ -34,6 +34,16 @@
   text-wrap: balance;
 }
 
+/* Заголовок на обложке: над ней только мета и подзаголовок — строкой на две колонки под метой */
+.head[data-titled-cover] {
+  align-items: start;
+  row-gap: 16px;
+}
+
+.head[data-titled-cover] .lead {
+  grid-column: 1 / span 2;
+}
+
 .lead {
   margin: 0;
   color: var(--color-ink-64);
