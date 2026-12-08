@@ -214,12 +214,29 @@ export function SizesPanel({ variant, price, onSizeChart, step, card }: {
           )}
         </AnimatePresence>
       )}
-      {elsewhere.map(({ g, qty }) => (
-        <p key={g.id} className={o.elsewhere}>
-          У&nbsp;модели «{g.name}» набрано {qty}&nbsp;шт&nbsp;— в&nbsp;корзину они добавляются отдельно, а&nbsp;оформляются одной заявкой.{' '}
-          <button type="button" className={o.inlineLink} onClick={() => openGarment(g.id)}>Открыть</button>
-        </p>
-      ))}
+      {/* Набранное у других моделей: «В корзину» кладёт только открытую, остальные добавляют из их экрана */}
+      <AnimatePresence initial={false}>
+        {elsewhere.length > 0 && (
+          <motion.div key="elsewhere" className={o.cartWrap} {...grow}>
+            <div className={o.cart}>
+              <p className={card ? o.cardLabel : o.cartHead}>Ещё в&nbsp;заявке</p>
+              <AnimatePresence initial={false}>
+                {elsewhere.map(({ g, qty }) => (
+                  <motion.div key={g.id} className={o.lineWrap} {...grow}>
+                    <div className={o.line}>
+                      <button type="button" className={o.lineMain} onClick={() => openGarment(g.id)} aria-label={`Открыть ${g.name}: ${qty}\u00a0шт`}>
+                        <span className={o.lineName}>{g.name}<small>в&nbsp;корзину&nbsp;— отдельно</small></span>
+                        <span className={o.lineSum}>{qty}&nbsp;шт</span>
+                        <Icon name="chevronRight" size={16} />
+                      </button>
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }
