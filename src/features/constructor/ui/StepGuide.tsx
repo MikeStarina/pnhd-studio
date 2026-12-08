@@ -5,9 +5,9 @@ import g from './guide.module.css';
 export type GuideStep = 1 | 2 | 3;
 
 const STEPS: Array<{ n: GuideStep; title: string; note: string }> = [
-  { n: 1, title: 'Выбери вещь', note: 'модель и\u00a0цвет слева' },
+  { n: 1, title: 'Выбери вещь', note: 'модель и\u00a0цвет' },
   { n: 2, title: 'Нанеси принт', note: 'картинка, текст или\u00a0готовый принт' },
-  { n: 3, title: 'Положи в\u00a0корзину', note: 'размеры и\u00a0цена справа' },
+  { n: 3, title: 'Положи в\u00a0корзину', note: 'размеры слева, цена справа' },
 ];
 
 /**

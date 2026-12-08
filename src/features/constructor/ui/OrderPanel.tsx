@@ -41,7 +41,7 @@ const splitSize = (size: string) => {
   return m ? ([m[1], m[2]] as const) : ([size, ''] as const);
 };
 
-/** Выбор метода печати. На компьютере — над размерами, на телефоне — в шаге «Принт», где его видно сразу. */
+/** Выбор метода печати. На компьютере — в правой колонке над ценой, на телефоне — в шаге «Принт», где его видно сразу. */
 export function MethodPicker() {
   const orderMethod = useConstructor((st) => st.method);
   const side = useConstructor((st) => st.side);
@@ -72,13 +72,16 @@ export function MethodPicker() {
   );
 }
 
-/** Нанесение (если не вынесено в шаг «Принт»), размеры с количеством и разбивка цены. */
-export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
+/**
+ * Размеры с количеством и набранное по цветам. На компьютере — в левой колонке под изделием (всё про вещь — в одном месте),
+ * на телефоне — отдельный шаг «Размеры» с номером.
+ */
+export function SizesPanel({ variant, price, onSizeChart, step }: {
   variant: GarmentVariant | null;
   price: Price | null;
   onSizeChart: () => void;
-  /** На телефоне метод выбирают в шаге «Принт» — здесь не повторяем. */
-  withMethod: boolean;
+  /** Номер шага в заголовке — только на телефоне, где размеры — свой шаг. */
+  step?: number;
 }) {
   const sizes = useConstructor(selectSizes);
   const quantities = useConstructor((st) => st.quantities);
@@ -87,7 +90,6 @@ export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
   const { incSize, setSizeQty, copySizes, clearSizes, selectVariant, selectGarment: openGarment } = useConstructor.getState();
 
   const lines = price?.lines ?? [];
-  const mixed = new Set(price?.current?.sides.map((x) => x.method)).size > 1;
   const curQty = price?.current?.qty ?? 0;
   // Цвет пока пустой, а другие набраны — предлагаем взять их размеры (только те, что есть у этого цвета).
   const copyFrom = curQty ? [] : lines.filter((l) => l.productId !== variant?.productId && l.sizes.some(([k]) => variant?.sizes.includes(k)));
@@ -99,10 +101,8 @@ export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
 
   return (
     <>
-      {withMethod && <MethodPicker />}
-
       <div className={o.subRow}>
-        <h2 className={s.h} style={{ margin: 0 }}><span className={s.hNum} aria-hidden>3</span>Размеры</h2>
+        <h2 className={s.h} style={{ margin: 0 }}>{step && <span className={s.hNum} aria-hidden>{step}</span>}Размеры</h2>
         {garment && variant?.sizes.some((size) => LETTER_SIZE.test(size)) && (
           sizeChartFor(garment) ? (
             <button type="button" className={o.chartLink} aria-haspopup="dialog" onClick={onSizeChart}>
@@ -131,7 +131,8 @@ export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
           ))}
         </div>
       )}
-      <div className={o.sizes}>
+      {/* Детские размеры с ростом («10-12 лет 128-134 см») длинные: в узкой колонке — по одному в ряд */}
+      <div className={o.sizes} data-long={variant?.sizes.some((z) => splitSize(z)[1]) ? '' : undefined}>
         {variant?.sizes.map((size) => {
           const q = sizes[size] ?? 0;
           const [main, sub] = splitSize(size);
@@ -177,7 +178,16 @@ export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
           <button type="button" className={o.inlineLink} onClick={() => openGarment(g.id)}>Открыть</button>
         </p>
       ))}
+    </>
+  );
+}
 
+/** Разбивка цены за штуку: изделие, печать по сторонам, скидка за тираж. */
+export function PriceCard({ price }: { price: Price | null }) {
+  const lines = price?.lines ?? [];
+  const mixed = new Set(price?.current?.sides.map((x) => x.method)).size > 1;
+  return (
+    <>
       {price?.current && price.current.sides.length > 0 && (
         <div className={o.card}>
           {lines.length > 1 && <div className={`${o.row} ${o.plain}`}><span className={o.note}>Цена за&nbsp;шт · {price.current.color}</span></div>}
@@ -209,7 +219,6 @@ export function OrderPanel({ variant, price, onSizeChart, withMethod }: {
   );
 }
 
-/** Закреплённый итог: сумма и кнопка заявки (дизайн → размеры → заявка). */
 /** Плавный пересчёт числа (~0,4 с, ease-out); при reduced-motion — сразу. */
 function CountUp({ value }: { value: number }) {
   const [shown, setShown] = useState(value);

@@ -3,7 +3,7 @@ import { openConstructor } from './helpers';
 
 test('шаг сверху прокручивает только панель: шапка сайта и шаги остаются на месте', async ({ page, isMobile }) => {
   test.skip(isMobile, 'на телефоне шагов сверху нет');
-  // Невысокое окно ноутбука: правая панель прокручивается.
+  // Невысокое окно ноутбука: левая панель прокручивается.
   await page.setViewportSize({ width: 1280, height: 620 });
   await openConstructor(page);
   // Страница длиннее экрана, как было с текстом под конструктором: scrollIntoView сдвинул бы её вместе с панелью.
@@ -11,8 +11,8 @@ test('шаг сверху прокручивает только панель: ш
 
   const guide = page.getByRole('navigation', { name: 'Как заказать' });
   await guide.getByRole('button', { name: /Положи в корзину/ }).click();
-  // Ждём, пока панель докрутится до раздела и остановится.
-  const panel = page.locator('[data-section="order"]').locator('..');
+  // Размеры не выбраны — шаг ведёт к ним в левую колонку. Ждём, пока панель докрутится до раздела и остановится.
+  const panel = page.locator('[data-section="sizes"]').locator('..');
   const scrollTop = () => panel.evaluate((el) => el.scrollTop);
   await expect.poll(async () => {
     const before = await scrollTop();

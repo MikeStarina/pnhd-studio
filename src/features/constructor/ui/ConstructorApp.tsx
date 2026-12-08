@@ -35,7 +35,7 @@ import { DesignPanel } from './DesignPanel';
 import { DraftPrompt } from './DraftPrompt';
 import { LayersPanel } from './LayersPanel';
 import { ModelInfo } from './ModelInfo';
-import { MethodPicker, OrderFooter, OrderPanel } from './OrderPanel';
+import { MethodPicker, OrderFooter, PriceCard, SizesPanel } from './OrderPanel';
 import { StepGuide, type GuideStep } from './StepGuide';
 import { TemplatePicker } from './TemplatePicker';
 import s from './constructor.module.css';
@@ -516,10 +516,17 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
   // «Готово» из строки-сводки: снимаем выбор и показываем раздел целиком.
   const layersRef = useRef<HTMLElement>(null);
   const orderRef = useRef<HTMLElement>(null);
+  const sizesRef = useRef<HTMLDivElement>(null);
   const finishTo = (to: 'layers' | 'order') => {
     st.selectLayer(null);
     if (to === 'layers') setLayersOpen(true);
     requestAnimationFrame(() => scrollInPanel((to === 'layers' ? layersRef : orderRef).current));
+  };
+  /** К размерам: на телефоне — шаг «Размеры», на компьютере — блок под изделием в левой колонке. */
+  const toSizes = () => {
+    if (narrow) { setTab('order'); finishTo('order'); return; }
+    st.selectLayer(null);
+    requestAnimationFrame(() => { scrollInPanel(sizesRef.current); flash(sizesRef.current); });
   };
   const sideLayerCount = st.layers.filter((l) => l.side === st.side).length;
 
@@ -560,6 +567,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
   };
   const showStep = (n: GuideStep) => {
     if (n === 1) { leftRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); return flash(leftRef.current); }
+    // Компьютер: пока размеры не выбраны, третий шаг ведёт к ним — в левую колонку.
+    if (n === 3 && !narrow && !price?.qty) return toSizes();
     st.selectLayer(null);
     const el = n === 2 ? designRef : orderRef;
     if (n === 3) setTab('order');
@@ -592,7 +601,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
       setHint(`Принт должен помещаться в\u00a0${MAX_PRINT_CM.short}\u00a0×\u00a0${MAX_PRINT_CM.long}\u00a0см\u00a0— сдвинь элементы ближе или\u00a0уменьши.`);
       return false;
     }
-    if (!price?.qty) { setTab('order'); finishTo('order'); return false; }
+    if (!price?.qty) { toSizes(); return false; }
     return true;
   };
   const [adding, setAdding] = useState(false);
@@ -670,6 +679,12 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
           garments={st.garments} garmentId={st.garmentId} variant={variant}
           onSelect={st.selectGarment} linked={linked}
         />
+        {/* Компьютер: размеры — здесь, рядом с изделием; на телефоне это отдельный шаг в листе */}
+        {!narrow && variant && (
+          <div ref={sizesRef} className={s.sizesBlock} data-section="sizes">
+            <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} />
+          </div>
+        )}
       </section>
 
       {/* Холст */}
@@ -813,14 +828,14 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
           </div>
         </section>
 
-        {/* Размеры */}
+        {/* Заказ: на компьютере — нанесение и цена (размеры слева), на телефоне — шаг «Размеры» */}
         <section ref={orderRef} className={s.section} data-section="order">
           {backRow}
           <div className={s.summary}>
             <SumRow title="Нанесение" meta={methodName} onClick={() => finishTo('order')} />
-            <SumRow title="Размеры" meta={price?.qty ? `${price.qty}\u00a0шт` : 'не\u00a0выбраны'} onClick={() => finishTo('order')} />
           </div>
           <div className={s.full}>
+            {!narrow && <MethodPicker />}
             {weak && garment && weakQuality !== 'ok' && (
               <p className={weakQuality === 'low' ? s.warnLow : s.warn} role="status" data-testid="quality-warn">
                 {/* Картинка может лежать не на той стороне, что открыта: называем сторону, если их несколько. */}
@@ -828,7 +843,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, chi
                 {qualityMessage(weakQuality, weak.dpi)}
               </p>
             )}
-            <OrderPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} withMethod={!narrow} />
+            {narrow && <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} step={3} />}
+            <PriceCard price={price} />
           </div>
         </section>
 

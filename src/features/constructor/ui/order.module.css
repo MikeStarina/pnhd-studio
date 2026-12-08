@@ -56,6 +56,20 @@
   font: inherit; font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; -moz-appearance: textfield;
 }
 .step input::-webkit-outer-spin-button, .step input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+/* Размеры в левой колонке (компьютер, контейнер sizes): плитка — одна строка, название слева, степпер 28 px справа.
+   Узкая колонка (901–1200 px) — по одной плитке в ряд, иначе число между кнопками не помещается. */
+@container sizes (min-width: 1px) {
+  .sizes { gap: 6px; }
+  .size, .sizeActive { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; padding: 4px 4px 4px 8px; }
+  .sizeName { padding-left: 0; font-size: var(--fs-xs); }
+  .step { grid-template-columns: 28px 24px 28px; gap: 0; }
+  .step button { height: 28px; }
+  .step input { font-size: var(--fs-sm); }
+}
+@container sizes (min-width: 1px) { .sizes[data-long] { grid-template-columns: minmax(0, 1fr); } }
+@container sizes (max-width: 230px) {
+  .sizes { grid-template-columns: minmax(0, 1fr); }
+}
 .total { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
 .total b { color: var(--ink); font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) {

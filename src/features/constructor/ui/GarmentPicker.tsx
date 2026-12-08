@@ -63,12 +63,18 @@ export function GarmentPicker({ garments, garmentId, variant, onSelect, linked }
   // Пока покупатель не выбрал тип руками, список типов раскрыт; после выбора он сворачивается в строку «Изменить».
   const [typePicked, setTypePicked] = useState(false);
   const [typesOpen, setTypesOpen] = useState(true);
+  // Модель — так же (только компьютер): выбрал — список сворачивается в строку, и размеры поднимаются ближе.
+  const [modelPicked, setModelPicked] = useState(false);
+  const [modelsOpen, setModelsOpen] = useState(true);
   useEffect(() => {
     if (!linked) return;
     setTypePicked(true);
     setTypesOpen(false);
+    setModelPicked(true);
+    setModelsOpen(false);
   }, [linked]);
   const changeBtn = useRef<HTMLButtonElement>(null);
+  const changeModelBtn = useRef<HTMLButtonElement>(null);
   const current = garments.find((g) => g.id === garmentId);
   const types = [...new Set(garments.map((g) => g.type))];
   const models = garments.filter((g) => g.type === current?.type);
@@ -77,8 +83,18 @@ export function GarmentPicker({ garments, garmentId, variant, onSelect, linked }
     pick(id);
     setTypePicked(true);
     setTypesOpen(false);
+    // Новый тип — новые модели: список снова раскрыт, пока модель не выбрали.
+    setModelPicked(false);
+    setModelsOpen(true);
     // Нажатая кнопка типа исчезает вместе с фокусом: возвращаем его на «Изменить».
     requestAnimationFrame(() => changeBtn.current?.focus());
+  };
+
+  const pickModel = (id: string) => {
+    pick(id);
+    setModelPicked(true);
+    setModelsOpen(false);
+    requestAnimationFrame(() => changeModelBtn.current?.focus());
   };
 
   const about = variant?.description ?? '';
@@ -125,7 +141,22 @@ export function GarmentPicker({ garments, garmentId, variant, onSelect, linked }
       {models.length > 0 && (
         <>
           <h3 className={s.h}>Модель</h3>
-          <div className={c.models} role="radiogroup" aria-label="Модель">
+          {modelPicked && current && (
+            <div className={c.modelSummary}>
+              <span className={c.modelName}>{modelLabel(current)}</span>
+              <PriceTag type={current.type} price={current.basePrice} from={Math.max(...current.variants.map((v) => v.price)) > current.basePrice} />
+              <button
+                ref={changeModelBtn} className={c.linkBtn} aria-expanded={modelsOpen} aria-controls="garment-models"
+                aria-label="Изменить модель" onClick={() => setModelsOpen((o) => !o)}
+              >
+                Изменить
+              </button>
+            </div>
+          )}
+          <div
+            id="garment-models" className={c.models} role="radiogroup" aria-label="Модель"
+            data-collapsed={modelPicked && !modelsOpen ? '' : undefined}
+          >
             {models.map((g) => {
               const active = g.id === garmentId;
               const prices = g.variants.map((v) => v.price);
@@ -133,7 +164,7 @@ export function GarmentPicker({ garments, garmentId, variant, onSelect, linked }
               return (
                 <button
                   key={g.id} role="radio" aria-checked={active} className={active ? c.modelActive : c.model}
-                  title={g.name} onClick={() => !active && pick(g.id)}
+                  title={g.name} onClick={() => (active ? setModelsOpen(false) : pickModel(g.id))}
                 >
                   <span className={c.modelName}>{modelLabel(g)}</span>
                   <PriceTag type={g.type} price={g.basePrice} from={range} />

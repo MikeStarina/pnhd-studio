@@ -56,6 +56,16 @@
 .model:nth-child(n+5), .modelActive:nth-child(n+5) { animation-delay: .16s; }
 .modelName { min-width: 0; }
 .modelActive .price { color: var(--ink); font-weight: 700; }
+/* Выбранная модель строкой (компьютер): как строка типа, только без картинки. На телефоне модели — короткая лента, её не сворачиваем. */
+.modelSummary {
+  display: flex; align-items: center; gap: 10px; flex: none; min-height: var(--tap); padding: 6px 12px;
+  border: 1px solid var(--ink); border-radius: var(--r-sm); background: var(--lime-soft); font-size: var(--fs-sm); font-weight: 700;
+}
+.modelSummary .modelName { flex: 1; }
+.modelSummary .price { color: var(--ink); font-weight: 700; }
+.modelSummary .linkBtn { align-self: center; margin: 0; padding: 0 4px; }
+@media (min-width: 901px) { .models[data-collapsed] { display: none; } }
+@media (max-width: 900px) { .modelSummary { display: none; } }
 
 /* ---------- О модели ---------- */
 .about {
@@ -71,6 +81,8 @@
   font-size: var(--fs-sm); font-weight: 700; text-decoration: underline;
 }
 .aboutSizes { display: flex; flex-direction: column; gap: 6px; }
+/* Компьютер: прямо под изделием — выбор размеров с тем же списком, плашки его повторили бы */
+@media (min-width: 901px) { .aboutSizes { display: none; } }
 .aboutLabel { font-size: var(--fs-xs); color: var(--muted); }
 .sizeChips { display: flex; flex-wrap: wrap; gap: 4px; }
 .sizeChip {

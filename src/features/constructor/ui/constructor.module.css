@@ -82,6 +82,10 @@
 .right { grid-area: right; display: flex; flex-direction: column; overflow-x: hidden; }
 .section { --pad: 20px; padding: var(--pad); display: flex; flex-direction: column; gap: 10px; }
 .section + .section { border-top: 1px solid var(--line); }
+/* Размеры под изделием (компьютер): свой блок колонки «Изделие», отделён линией. Поле по бокам — место для подсветки
+   из полосы шагов и кнопки «Выбрать размеры», чтобы рамка не липла к подписям. */
+.sizesBlock { container: sizes / inline-size; position: relative; display: flex; flex-direction: column; gap: 10px; margin: 6px -10px 0; padding: 14px 10px 10px; border-radius: var(--r-ctl); }
+.sizesBlock::before { content: ''; position: absolute; top: 0; left: 10px; right: 10px; border-top: 1px solid var(--line); }
 
 /*
  * Режим редактирования слоя (десктоп): слои, нанесение и размеры сворачиваются в строки-сводки,
