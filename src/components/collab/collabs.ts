@@ -18,7 +18,7 @@ export type Collab = {
   items: string[];
   /** Полоса над шапкой: длинный текст для компьютера и короткий для телефона */
   bar: { badge: string; long: string; short: string };
-  /** Полоса видна, пока true */
+  /** Полоса над шапкой и карточка на главной видны, пока true */
   barOn: boolean;
   /** Событие партнёра: главная кнопка — сразу в его бот или сервис, вторая — на страницу о событии */
   event?: { title: string; text: string; facts: string[]; start: { href: string; label: string }; href: string; label: string };
@@ -49,7 +49,7 @@ export const COLLABS: Collab[] = [
     ],
     items: ['Футболки двух моделей', 'Лонгслив', 'Худи трёх цветов', 'Шопперы', 'Брелок-открывашка', 'Кружка', 'Платок'],
     bar: { badge: 'Коллаб', long: 'Deza × Pinhead: капсула мерча против выгорания', short: 'Deza × Pinhead' },
-    barOn: true,
+    barOn: false,
     event: {
       title: 'Квест «В\u00a0поисках утраченного огня»',
       text: 'Путешествие за\u00a0внутренним огнём в\u00a0Telegram-боте: новые этапы открываются раз в\u00a0несколько дней, за\u00a0каждый\u00a0— подарок, а\u00a0в\u00a0конце\u00a0— главный приз.',
