@@ -125,11 +125,12 @@ export const feedbackArr = [
 
 /**
  * Настройка полосы над шапкой. Любой сбой или неверный ответ — null: полосы просто нет, страница не ломается.
- * Сбрасывается из админки (revalidatePromoBar), иначе обновляется раз в 5 минут.
+ * Обновляется раз в минуту. Без тега кэша: её читает корневой layout, и сброс тега пометил бы устаревшими все страницы,
+ * а страницы с dynamicParams = false (методы, текстиль, принты) после такого сброса отвечают 404 до выкладки.
  */
 export const getPromoBarData = async (): Promise<PromoBarSetting | null> => {
     try {
-        const res = await fetch(`${apiBaseUrl}/api/promo-bar`, { next: { revalidate: 300, tags: ['promoBarTag'] } });
+        const res = await fetch(`${apiBaseUrl}/api/promo-bar`, { next: { revalidate: 60 } });
         if (!res.ok) return null;
         const setting = parsePromoBar((await res.json())?.data);
         return setting && { ...setting, badge: typograph(setting.badge), textLong: typograph(setting.textLong), textShort: typograph(setting.textShort) };
