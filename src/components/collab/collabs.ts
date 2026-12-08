@@ -20,8 +20,8 @@ export type Collab = {
   bar: { badge: string; long: string; short: string };
   /** Полоса видна, пока true */
   barOn: boolean;
-  /** Событие партнёра: главная кнопка — сразу в его бот или сервис, вторая — на страницу о событии */
-  event?: { title: string; text: string; facts: string[]; start: { href: string; label: string }; href: string; label: string };
+  /** Карточка партнёра рядом с текстом: подробнее о его проекте и кнопка на его сайт */
+  story?: { title: string; text: string[]; href: string; label: string };
   /** Описание для поиска */
   description: string;
   /** Тема цветов партнёра в tokens.css: [data-collab='<theme>'] */
@@ -50,13 +50,14 @@ export const COLLABS: Collab[] = [
     items: ['Футболки двух моделей', 'Лонгслив', 'Худи трёх цветов', 'Шопперы', 'Брелок-открывашка', 'Кружка', 'Платок'],
     bar: { badge: 'Коллаб', long: 'Deza × Pinhead: капсула мерча против выгорания', short: 'Deza × Pinhead' },
     barOn: true,
-    event: {
-      title: 'Квест «В\u00a0поисках утраченного огня»',
-      text: 'Путешествие за\u00a0внутренним огнём в\u00a0Telegram-боте: новые этапы открываются раз в\u00a0несколько дней, за\u00a0каждый\u00a0— подарок, а\u00a0в\u00a0конце\u00a0— главный приз.',
-      facts: ['4\u00a0этапа', '4\u00a0приза', '12\u00a0дней'],
-      start: { href: 'https://t.me/CreativeFireDepartment_bot', label: 'Начать квест' },
+    story: {
+      title: 'Мы с\u00a0тобой в\u00a0одной лодке',
+      text: [
+        'Если потух огонёк в\u00a0глазах, работа больше не\u00a0радует и\u00a0всё уже в\u00a0край достало\u00a0— ты не\u00a0один. Мы в\u00a0Deza и\u00a0Pinhead сами через это проходили, и\u00a0не\u00a0раз.',
+        'Creative Fire Department помогает сохранить внутренний огонь, энергию и\u00a0ресурс, чтобы продолжать заниматься любимым делом. А\u00a0капсула мерча\u00a0— поддержка для\u00a0всех выгоревших и\u00a0загрустивших.',
+      ],
       href: 'https://creative-fire-department.tilda.ws/',
-      label: 'О квесте',
+      label: 'О проекте',
     },
     theme: 'deza',
     preview: '/collab/deza/og-v1.png',
