@@ -103,10 +103,17 @@ const SiteHeader: React.FC = () => {
       burger.current?.focus();
     };
     window.addEventListener('keydown', onKey);
-    // Ловушка фокуса: всё, что лежит под меню, недоступно для Tab и экранного диктора. Шапка с кнопкой меню доступна,
-    // подложка тоже: нажатие на неё закрывает меню
+    // Ловушка фокуса: всё, что лежит под меню, недоступно для Tab и экранного диктора. Доступными остаются шапка с кнопкой
+    // меню, подложка (нажатие на неё закрывает меню) и то, что нарисовано поверх меню, — уведомление о cookie.
+    // Шапка бывает в обёртке (ChromeGate в кабинете), поэтому ищем по вложенности, а не по равенству
+    const kept = [header.current, menu.current, backdrop.current];
+    const menuLayer = menu.current ? Number(getComputedStyle(menu.current).zIndex) || 0 : 0;
     const covered = Array.from(document.body.children).filter(
-      (el): el is HTMLElement => el instanceof HTMLElement && ![header.current, menu.current, backdrop.current].includes(el) && !el.inert,
+      (el): el is HTMLElement =>
+        el instanceof HTMLElement &&
+        !el.inert &&
+        !kept.some((node) => node && el.contains(node)) &&
+        (Number(getComputedStyle(el).zIndex) || 0) < menuLayer,
     );
     covered.forEach((el) => (el.inert = true));
     return () => {
