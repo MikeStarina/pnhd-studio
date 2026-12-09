@@ -363,13 +363,16 @@
   .dock {
     flex: none; position: relative; z-index: 3; display: flex; flex-direction: column;
     background: #fff; border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow-sheet);
-    /* Прокрученная панель не вылезает за скруглённые углы: док обрезает содержимое по ним (тень снаружи остаётся) */
+    /* Прокрученная панель не вылезает за скруглённые углы: док обрезает содержимое по ним (тень снаружи остаётся).
+       Safari рисует прокрутку отдельным слоем и обрезку родителя к нему не применяет — поэтому углы скруглены
+       ещё и у самой панели (.toolPanel): свои углы прокрутка обрезает везде. */
     overflow: clip;
   }
   .toolPanel {
     --pad: 12px;
     max-height: var(--tool-panel-h); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
     display: flex; flex-direction: column; gap: 10px; padding: 16px var(--pad) 12px; border-bottom: 1px solid var(--ink-10);
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
     animation: rise var(--t-base) var(--ease-out) backwards;
   }
   .toolPanel > * { flex-shrink: 0; }
