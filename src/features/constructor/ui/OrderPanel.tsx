@@ -26,6 +26,12 @@ export const colorsWord = (n: number) => {
   return `${n} ${d === 1 && h !== 11 ? 'цвет' : d >= 2 && d <= 4 && (h < 12 || h > 14) ? 'цвета' : 'цветов'}`;
 };
 
+/** 2 модели, 5 моделей. */
+const modelsWord = (n: number) => {
+  const d = n % 10, h = n % 100;
+  return `${n}\u00a0${d === 1 && h !== 11 ? 'модель' : d >= 2 && d <= 4 && (h < 12 || h > 14) ? 'модели' : 'моделей'}`;
+};
+
 /** Мягкая подпись об остатке: нужно больше, чем есть (в том числе при нуле) — остальное под заказ. null — остаток известен и хватает. */
 export function stockHint(stock: number | undefined, want: number): string | null {
   if (!STOCK_HINTS || stock === undefined || want <= stock) return null;
@@ -143,7 +149,7 @@ export function SizesPanel({ variant, price, onSizeChart, card, need = 0 }: {
   const curQty = price?.current?.qty ?? 0;
   // Цвет пока пустой, а другие набраны — предлагаем взять их размеры (только те, что есть у этого цвета).
   const copyFrom = curQty ? [] : lines.filter((l) => l.productId !== variant?.productId && l.sizes.some(([k]) => variant?.sizes.includes(k)));
-  // Кнопка «В корзину» кладёт только открытую модель: набранное у других добавляют из их экрана, заявка собирается в корзине.
+  // Набранное у других моделей «В корзину» кладёт вместе с открытой — каждую модель своей позицией.
   const elsewhere = garments
     .filter((g) => g.id !== garment?.id)
     .map((g) => ({ g, qty: g.variants.reduce((n, v) => n + variantQty(quantities, v), 0) }))
@@ -218,7 +224,7 @@ export function SizesPanel({ variant, price, onSizeChart, card, need = 0 }: {
           )}
         </AnimatePresence>
       )}
-      {/* Набранное у других моделей: «В корзину» кладёт только открытую, остальные добавляют из их экрана */}
+      {/* Набранное у других моделей: «В корзину» кладёт их вместе с открытой, каждую своей позицией */}
       <AnimatePresence initial={false}>
         {elsewhere.length > 0 && (
           <motion.div key="elsewhere" className={o.cartWrap} {...grow}>
@@ -229,7 +235,7 @@ export function SizesPanel({ variant, price, onSizeChart, card, need = 0 }: {
                   <motion.div key={g.id} className={o.lineWrap} {...grow}>
                     <div className={o.line}>
                       <button type="button" className={o.lineMain} onClick={() => openGarment(g.id)} aria-label={`Открыть ${g.name}: ${qty}\u00a0шт`}>
-                        <span className={o.lineName}>{g.name}<small>в&nbsp;корзину&nbsp;— отдельно</small></span>
+                        <span className={o.lineName}>{g.name}<small>тоже уйдёт в&nbsp;корзину</small></span>
                         <span className={o.lineSum}>{qty}&nbsp;шт</span>
                         <Icon name="chevronRight" size={16} />
                       </button>
@@ -309,8 +315,10 @@ function CountUp({ value }: { value: number }) {
   return <>{rub(shown)}</>;
 }
 
-export function OrderFooter({ price, hasDesign, blocked = false, onAddToCart, adding = false, addLabel = 'В\u00a0корзину', stepLabel }: {
+export function OrderFooter({ price, more, hasDesign, blocked = false, onAddToCart, adding = false, addLabel = 'В\u00a0корзину', stepLabel }: {
   price: Price | null;
+  /** Набранное у других моделей: уходит в корзину вместе с открытой, итог — общий. */
+  more?: { models: number; qty: number; total: number };
   hasDesign: boolean;
   /** Принт выходит за зону печати (zone) или больше самого крупного листа (size): кнопка ведёт к проблеме. */
   blocked?: false | 'zone' | 'size';
@@ -328,8 +336,10 @@ export function OrderFooter({ price, hasDesign, blocked = false, onAddToCart, ad
   return (
     <footer className={`${s.footer} ${o.footer}`}>
       <div className={o.footerPrice}>
-        <div className={o.sum} data-testid="constructor-total">{price ? <CountUp value={price.qty ? price.total : price.current?.perItem ?? 0} /> : '—'}</div>
-        {price?.qty ? (
+        <div className={o.sum} data-testid="constructor-total">{price ? <CountUp value={price.qty ? price.total + (more?.total ?? 0) : price.current?.perItem ?? 0} /> : '—'}</div>
+        {price?.qty && more ? (
+          <p className={o.sub2}>{price.qty + more.qty}&nbsp;шт, {modelsWord(more.models + 1)}</p>
+        ) : price?.qty ? (
           <p className={o.sub2}>{one ? `${one.qty}\u00a0шт по\u00a0${rub(one.perItem)}` : `${price.qty}\u00a0шт, ${colorsWord(price.lines.length)}`}</p>
         ) : price?.current ? (
           <p className={o.sub2}>за&nbsp;1&nbsp;шт</p>

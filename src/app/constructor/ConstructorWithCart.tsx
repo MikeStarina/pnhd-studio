@@ -25,8 +25,9 @@ export function ConstructorWithCart() {
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
   const router = useRouter();
-  // Только что добавленное изделие: окно «Добавлено в корзину». При правке позиции окна нет — сразу в корзину.
-  const [added, setAdded] = useState<CartDesign | null>(null);
+  // Только что добавленные изделия (одно нажатие кладёт все модели с размерами): окно «Добавлено в корзину».
+  // При правке позиции окна нет — сразу в корзину.
+  const [added, setAdded] = useState<CartDesign[]>([]);
   // Параметры запоминаем при первом рендере: конструктор сам убирает ?product из адреса.
   // useSearchParams, а не window.location: при переходе по ссылке без перезагрузки адрес в окне ещё старый.
   const search = useSearchParams();
@@ -75,7 +76,7 @@ export function ConstructorWithCart() {
       trackAdd({ id: line.productId, name: `${design.garment.name} — свой принт`, price: line.perItem, variant: line.color, quantity: line.qty });
     }
     if (editing) router.push('/cart');
-    else setAdded(design);
+    else setAdded((list) => [...list, design]);
   };
 
   return (
@@ -86,11 +87,11 @@ export function ConstructorWithCart() {
       addLabel={editFound ? 'Сохранить в корзине' : undefined}
       cartCount={cartCount}
     >
-      {added && (
+      {added.length > 0 && (
         <AddedPrompt
-          design={added}
+          designs={added}
           onCart={() => router.push('/cart')}
-          onMore={() => setAdded(null)}
+          onMore={() => setAdded([])}
           onShop={() => router.push('/shop')}
         />
       )}
