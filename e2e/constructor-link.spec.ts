@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { chosenModel } from './helpers';
 
 /** Каталог из двух цветов одной футболки и худи: slug-и известны заранее. */
 const product = (slug: string, type: string, name: string, color: string, stageColor: string) => ({
@@ -16,12 +17,13 @@ async function openWithQuery(page: import('@playwright/test').Page, query: strin
   await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
   await page.route('**/api/products', (route) => route.fulfill({ json: { data: FAKE_CATALOG } }));
   await page.goto(`/constructor${query}`);
-  await expect(page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio', { checked: true })).toBeVisible({ timeout: 60_000 });
+  // По ссылке на товар обе ступени сразу свёрнуты: модель — в строке «Модель».
+  await expect(chosenModel(page)).toBeVisible({ timeout: 60_000 });
 }
 
 test('?product=<slug> открывает конструктор с этим изделием и цветом, параметр уходит из адреса', async ({ page }) => {
   await openWithQuery(page, '?utm_source=ad&product=hoodie-pink');
-  await expect(page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio', { checked: true })).toContainText('OVERSIZE');
+  await expect(chosenModel(page)).toContainText('OVERSIZE');
   await expect(page.getByRole('button', { name: 'Изменить тип изделия' })).toBeVisible();
   await expect(page.getByRole('radio', { name: /розовое/i, checked: true })).toBeVisible();
   const url = new URL(page.url());
@@ -72,7 +74,7 @@ test('черновик на той же вещи: «Продолжить» ос�
 
 test('?product с неизвестным slug — обычный старт, параметр уходит из адреса', async ({ page }) => {
   await openWithQuery(page, '?product=no-such-product');
-  await expect(page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio', { checked: true })).toContainText('REGULAR');
+  await expect(chosenModel(page)).toContainText('REGULAR');
   await expect(page.getByRole('radiogroup', { name: 'Тип изделия' })).toBeVisible();
   expect(new URL(page.url()).searchParams.get('product')).toBeNull();
 });
@@ -82,6 +84,6 @@ test('товар с ценой 0 в конструктор не попадает
   const free = { ...product('hoodie-free', 'hoodie', 'Худи OVERSIZE розовое', 'розовое', '#f4c2c9'), price: 0 };
   await page.route('**/api/products', (route) => route.fulfill({ json: { data: [...FAKE_CATALOG.slice(0, 3), free] } }));
   await page.goto('/constructor?product=hoodie-free');
-  await expect(page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio', { checked: true })).toContainText('REGULAR', { timeout: 60_000 });
+  await expect(chosenModel(page)).toContainText('REGULAR', { timeout: 60_000 });
   await expect(page.getByRole('radio', { name: /розовое/i })).toHaveCount(0);
 });

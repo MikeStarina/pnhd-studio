@@ -10,7 +10,7 @@ test('товар добавляется в корзину без ухода со
   await expect(pickSize).toBeDisabled();
 
   await page.getByRole('button', { name: 'Добавить M' }).click();
-  await expect(page.getByText('1 шт. · 1 200 ₽')).toBeVisible();
+  await expect(page.getByText(/^1\sшт\.\sна\s1\s200\s₽$/)).toBeVisible();
   await page.getByRole('button', { name: 'В корзину' }).click();
 
   await expect(page.getByText('Добавлено в корзину')).toBeVisible();

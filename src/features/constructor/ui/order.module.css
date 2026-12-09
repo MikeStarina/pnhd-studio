@@ -56,7 +56,21 @@
   font: inherit; font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; -moz-appearance: textfield;
 }
 .step input::-webkit-outer-spin-button, .step input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.total { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+/* Размеры в левой колонке (компьютер, контейнер sizes): плитка — одна строка, название слева, степпер 28 px справа.
+   Узкая колонка (901–1200 px) — по одной плитке в ряд, иначе число между кнопками не помещается. */
+@container sizes (min-width: 1px) {
+  .sizes { gap: 6px; }
+  .size, .sizeActive { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; padding: 4px 4px 4px 8px; }
+  .sizeName { padding-left: 0; font-size: var(--fs-xs); }
+  .step { grid-template-columns: 28px 24px 28px; gap: 0; }
+  .step button { height: 28px; }
+  .step input { font-size: var(--fs-sm); }
+}
+@container sizes (min-width: 1px) { .sizes[data-long] { grid-template-columns: minmax(0, 1fr); } }
+@container sizes (max-width: 230px) {
+  .sizes { grid-template-columns: minmax(0, 1fr); }
+}
+.total { margin: 0; padding-top: 6px; overflow: hidden; font-size: var(--fs-sm); color: var(--muted); }
 .total b { color: var(--ink); font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) {
   /* Плитка размера — одна строка: название слева, степпер справа; семь размеров видны без прокрутки */
@@ -131,18 +145,30 @@
 .copyBtn:hover { background: var(--lime-soft); }
 .copyBtn small { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .copyBtn i, .lineMain i { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
-.cart { display: flex; flex-direction: column; gap: 6px; }
+/* Обёртки для Motion: по высоте уезжают вместе с отступом (он внутри), иначе в конце ухода колонка дёргается на зазор. */
+.cartWrap { overflow: hidden; margin-top: -10px; }
+.cart { display: flex; flex-direction: column; padding-top: 10px; }
+.lineWrap { overflow: hidden; }
+.lineWrap > * { margin-top: 6px; }
+/* Подпись раздела в карточке вещи — как у строк «Изделие» и «Модель» */
+.cardLabel { margin: 0; font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
 .cartHead { margin: 4px 0 0; font-size: var(--fs-sm); font-weight: 700; }
 .line, .lineActive { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; overflow: hidden; }
 .lineActive { border-color: var(--ink); background: var(--lime-soft); }
+/* Строка «Ещё в заявке»: стрелка — переход к модели */
+.lineMain > svg { flex: none; color: var(--muted); }
 .lineMain {
   flex: 1; min-width: 0; min-height: var(--tap); display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer;
   border: 0; background: none; text-align: left; font: inherit; color: inherit;
 }
 .lineName { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: var(--fs-sm); font-weight: 700; line-height: 1.25; }
 .lineName small, .lineSum small { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* В узкой колонке размеры цвета не обрезаем многоточием — переносим */
+.lineName small { white-space: normal; }
 .lineSum { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-size: var(--fs-sm); font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .lineDel { flex: none; width: var(--tap); display: grid; place-items: center; border: 0; border-left: 1px solid var(--line); background: none; cursor: pointer; color: var(--muted); }
 .lineDel:hover { background: var(--danger); color: #fff; }
-.elsewhere { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
-.inlineLink { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-weight: 700; color: var(--ink); text-decoration: underline; }
+/* В карточке вещи: подпись «Размеры» вплотную к разделу; узко — «Подобрать размер» уходит на свою строку, а не за край */
+@container sizes (min-width: 1px) {
+  .subRow { flex-wrap: wrap; row-gap: 0; margin-top: 0; }
+}

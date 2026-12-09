@@ -83,7 +83,7 @@ export default function MethodsList({ methods, heading }: { methods: MethodItem[
                 <span className={styles.price}>
                   <strong className={styles.priceValue}>{method.priceFrom ?? method.minRun}</strong>
                   <span className={styles.priceNote}>
-                    {method.priceFrom ? `за принт · тираж ${method.minRun}` : 'цену назовёт менеджер'}
+                    {method.priceFrom ? `за принт, тираж ${method.minRun}` : 'цену назовёт менеджер'}
                   </span>
                 </span>
               </div>

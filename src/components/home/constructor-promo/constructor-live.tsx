@@ -353,7 +353,7 @@ const ConstructorLive: React.FC<Props> = ({ href }) => {
             </div>
 
             <div className={styles.right}>
-              <span className={styles.paneCaption}>Принт · перед</span>
+              <span className={styles.paneCaption}>Принт: перед</span>
               <span className={styles.upload}>
                 <Icon name="upload" size={20} />
                 Загрузить картинку

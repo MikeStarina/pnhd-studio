@@ -89,6 +89,16 @@ export async function uploadImage(page: Page, name: string, png: Buffer) {
 export const layerCount = (page: Page) =>
   page.evaluate(() => (window as unknown as { Konva?: { stages: Array<{ find(s: string): unknown[] }> } }).Konva?.stages[0]?.find('.design').length ?? 0);
 
+/**
+ * Выбранная модель: в раскрытом списке — отмеченный пункт, в свёрнутом (компьютер, после выбора или по ссылке
+ * на товар) — строка «Изменить модель: OVERSIZE».
+ */
+export const chosenModel = (page: Page) =>
+  page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio', { checked: true })
+    .or(page.getByRole('button', { name: /^Изменить модель:/, expanded: false }))
+    // Пока список сворачивается, в DOM ещё и пункт, и строка: строка — раньше по порядку.
+    .first();
+
 /** Главная кнопка внизу: её подпись ведёт по шагам. */
 export const mainButton = (page: Page, name: RegExp) => page.getByRole('button', { name }).last();
 

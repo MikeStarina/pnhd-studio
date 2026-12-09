@@ -39,7 +39,7 @@
   background: var(--surface); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap;
 }
 .chipIcon { width: 28px; height: 28px; display: grid; place-items: center; flex: none; border-radius: var(--r-sm); background: var(--lime); }
-.chipSide { font-weight: 400; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.chipSide { margin-left: -4px; font-weight: 400; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 /* Главная кнопка панели: лайм, заголовочный шрифт */
 .doneBtn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-height: 40px; padding: 0 16px; cursor: pointer;
@@ -275,6 +275,12 @@
   .segBtn, .segBtn.compact { height: var(--tap); }
   .placeBtn { min-height: var(--tap); }
   .textarea { min-height: 56px; }
+  /* Набор текста (клавиатура открыта — data-kb у конструктора): видны только шапка с «Готово» и поле.
+     Вкладки, начертание и остальные настройки вернутся, когда клавиатура закроется. */
+  [data-kb] .tabs { display: none; }
+  [data-kb] .body > :not(.editHead):not(:has(.textarea)) { display: none; }
+  [data-kb] .block:has(.textarea) > :not(.textarea) { display: none; }
+  [data-kb] .textarea { min-height: 44px; }
 
   /* Шрифты: две строки карточек, лента прокручивается вбок */
   .desktopFont { display: none; }

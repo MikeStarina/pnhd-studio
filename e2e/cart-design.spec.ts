@@ -87,7 +87,7 @@ test('«Нанести принт» у товара в корзине: та же
   await expect(page).toHaveURL(/\/constructor/);
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
   // Размер из корзины перенёсся (итог — за 1 шт. с выбранным размером): можно загружать принт.
-  await expect(page.getByText(/^1\sшт\s·\s/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/^1\sшт\sпо\s/)).toBeVisible({ timeout: 60_000 });
   await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
   await addButton(page).click();
   await page.getByRole('dialog', { name: 'Добавлено в корзину' }).getByRole('button', { name: 'Перейти в корзину' }).click({ timeout: 90_000 });
@@ -118,7 +118,7 @@ test('«Сделать ещё вариант» оставляет макет: в
 
   const dialog = page.getByRole('dialog', { name: 'Добавлено в корзину' });
   await addButton(page).click();
-  await expect(dialog.getByText('свой принт · 1 шт')).toBeVisible({ timeout: 90_000 });
+  await expect(dialog.getByText(/свой принт,\s1\sшт/)).toBeVisible({ timeout: 90_000 });
   await dialog.getByRole('button', { name: 'Сделать ещё вариант' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/constructor/);
@@ -135,7 +135,7 @@ test('«Нанести принт» из корзины: перезагрузк�
   await page.getByRole('button', { name: 'В корзину' }).click();
   await page.goto('/cart');
   await page.getByRole('main').getByRole('link', { name: 'Нанести принт', exact: true }).click();
-  await expect(page.getByText(/^1\sшт\s·\s/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/^1\sшт\sпо\s/)).toBeVisible({ timeout: 60_000 });
   await uploadImage(page, 'logo.png', solidPng(700, 700, [250, 120, 0]));
   await page.waitForTimeout(1200); // черновик сохраняется через 800 мс после правки
 
