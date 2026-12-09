@@ -1,11 +1,14 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { Icon } from '@/features/constructor/ui/icons';
 import { PROMO_ENDS_AT, PROMO_TEXT, promoActive } from '@/features/constructor/config/promo';
 import { constructorHref } from '../links';
 import { CATALOG_CATEGORIES } from '@/components/catalog/data';
+import { collabHref, findCollab, type Collab } from '@/components/collab/collabs';
+import type { PromoBarSetting } from '@/app/utils/promo-bar';
 import styles from './promo-bar.module.css';
 
 /** Скрытая заглушка той же ширины, что отсчёт, — пока браузер не посчитал время */
@@ -31,13 +34,91 @@ const left = (now: number) => {
   return days ? `${days} ${daysWord(days)} ${clock}` : clock;
 };
 
+type BarFrameProps = {
+  href: string;
+  preview: boolean;
+  source: string;
+  label: string;
+  theme?: string;
+  children: React.ReactNode;
+};
+
+/**
+ * Оболочка полосы из настройки. Вся полоса — ссылка: внутренняя через Link, внешняя https — обычная `<a>`.
+ * В предпросмотре админки (preview) — не ссылка и без data-promo-bar: он двигает шапку сайта.
+ */
+const BarFrame: React.FC<BarFrameProps> = ({ href, preview, source, label, theme, children }) => {
+  const inner = (
+    <span className={styles.inner} aria-hidden="true">
+      {children}
+      <span className={styles.arrow}>
+        <Icon name="arrowRight" size={18} stroke={2} />
+      </span>
+    </span>
+  );
+  if (preview) {
+    return (
+      <div className={styles.bar} data-source={source} data-collab={theme}>
+        {inner}
+      </div>
+    );
+  }
+  const common = { className: styles.bar, 'data-promo-bar': true, 'data-source': source, 'data-collab': theme, 'aria-label': label };
+  return href.startsWith('/') ? (
+    <Link href={href} {...common}>
+      {inner}
+    </Link>
+  ) : (
+    <a href={href} rel="noopener" {...common}>
+      {inner}
+    </a>
+  );
+};
+
+/** Полоса коллаборации: метка, название и стрелка, вся полоса — ссылка на страницу коллаба */
+const CollabBar: React.FC<{ collab: Collab; preview: boolean }> = ({ collab, preview }) => (
+  <BarFrame
+    href={collabHref(collab)}
+    preview={preview}
+    source="collab-bar"
+    theme={collab.theme}
+    label={`${collab.bar.long}. Открыть страницу коллаборации`}
+  >
+    <Image src={collab.art.badge.src} width={collab.art.badge.width} height={collab.art.badge.height} alt="" className={styles.mark} sizes="24px" />
+    <span className={styles.badge}>{collab.bar.badge}</span>
+    <span className={styles.textLong}>{collab.bar.long}</span>
+    <span className={styles.textShort}>{collab.bar.short}</span>
+  </BarFrame>
+);
+
+/** Своя полоса: метка, длинный текст для компьютера и короткий для телефона */
+const TextBar: React.FC<{ setting: PromoBarSetting; preview: boolean }> = ({ setting, preview }) => (
+  <BarFrame href={setting.link} preview={preview} source="announce-bar" label={setting.textLong}>
+    <span className={styles.badge}>{setting.badge}</span>
+    <span className={styles.textLong}>{setting.textLong}</span>
+    <span className={styles.textShort}>{setting.textShort}</span>
+  </BarFrame>
+);
+
+/** Полоса из настройки админки. Неизвестный коллаб — ничего. С preview рисуется внутри страницы админки, как её увидит посетитель */
+export const SettingBar: React.FC<{ setting: PromoBarSetting; preview?: boolean }> = ({ setting, preview = false }) => {
+  if (setting.kind === 'text') return <TextBar setting={setting} preview={preview} />;
+  const collab = findCollab(setting.collabSlug);
+  return collab ? <CollabBar collab={collab} preview={preview} /> : null;
+};
+
+/** Сейчас вне заданных дат (часы посетителя): серверный кэш живёт до 5 минут, дата конца может пройти раньше */
+const outOfDates = (setting: PromoBarSetting, now: number) =>
+  (setting.startsAt !== null && now < Date.parse(setting.startsAt)) || (setting.endsAt !== null && now >= Date.parse(setting.endsAt));
+
 /**
  * Полоса акции над шапкой (главная, каталог, товары): скидка в конструкторе и обратный отсчёт до конца. Вся полоса — ссылка в конструктор.
+ * Без акции на её месте полоса из настройки админки (коллаб или свой текст), если она включена.
  * Отсчёт считается только в браузере: до этого место под ним занято, чтобы полоса не прыгала. После конца акции полосы нет.
  * Первая отрисовка в браузере повторяет решение сервера (`initiallyActive`), иначе при расхождении часов полоса
  * не совпала бы с HTML сервера; дальше решают часы посетителя.
  */
-const PromoBar: React.FC<{ initiallyActive: boolean }> = ({ initiallyActive }) => {
+const PromoBar: React.FC<{ initiallyActive: boolean; setting: PromoBarSetting | null }> = ({ initiallyActive, setting }) => {
   const pathname = usePathname();
   const [now, setNow] = useState<number | null>(null);
 
@@ -47,7 +128,10 @@ const PromoBar: React.FC<{ initiallyActive: boolean }> = ({ initiallyActive }) =
     return () => window.clearInterval(timer);
   }, []);
 
-  if (!shownOn(pathname) || !(now === null ? initiallyActive : promoActive(now))) return null;
+  if (!shownOn(pathname)) return null;
+  if (!(now === null ? initiallyActive : promoActive(now))) {
+    return setting && !(now !== null && outOfDates(setting, now)) ? <SettingBar setting={setting} /> : null;
+  }
 
   return (
     <Link

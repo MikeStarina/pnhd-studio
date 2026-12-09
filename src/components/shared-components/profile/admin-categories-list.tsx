@@ -17,6 +17,8 @@ import {
   AdminTable,
 } from "@/components/shared-components/admin-ui/admin-ui";
 import { ICategory } from "@/app/utils/types";
+import { revalidateCategoryData } from "@/app/utils/server-actions";
+import { deleteCategoryQuestion } from "@/components/collab/collabs";
 
 const AdminCategoriesList: React.FC = () => {
   const { data, isLoading, error, refetch } = useGetCategoriesQuery();
@@ -26,9 +28,11 @@ const AdminCategoriesList: React.FC = () => {
   const items = data?.data ?? [];
 
   const deleteHandler = async (item: ICategory) => {
-    if (!window.confirm(`Удалить категорию «${item.label}»? Она будет убрана из\u00A0всех товаров.`)) return;
+    if (!window.confirm(deleteCategoryQuestion(item))) return;
     try {
       await deleteCategory(item._id).unwrap();
+      // Сбой сброса кэша не отменяет сохранение: кэш категорий сам истекает за час
+      await revalidateCategoryData().catch(() => undefined);
     } catch {
       /* error from mutation state */
     }

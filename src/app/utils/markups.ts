@@ -18,7 +18,7 @@ export const organizationNode = {
   "description": "Печать на одежде на заказ от 1 штуки в Санкт-Петербурге по выгодной цене в Пинхэд Студии. Сколько стоит печать на одежде смотрите онлайн на нашем сайте.",
   "url": `${SITE_INFO.domain}/`,
   "logo": `${SITE_INFO.domain}/brand/logo-ru.svg`,
-  "image": `${SITE_INFO.domain}/opengraph-image.jpg`,
+  "image": `${SITE_INFO.domain}/og/home-v3.jpg`,
   "telephone": siteContacts.listedPhone,
   "foundingDate": "2021",
   // Студия (розница) открыта в 2021; производство Пинхэд работает с 2015
