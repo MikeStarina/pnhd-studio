@@ -29,8 +29,7 @@ import type { CartDesign } from '../cart/types';
 import { captureDesign } from '../export/captureDesign';
 import { MAX_USER_ZOOM, ZOOM_STEP } from '../canvas/zoom';
 import { GarmentPicker } from './GarmentPicker';
-import { useSheet } from './useSheet';
-import { Icon } from './icons';
+import { Icon, type IconName } from './icons';
 import { CropEditor } from './CropEditor';
 import { DesignPanel } from './DesignPanel';
 import { DraftPrompt } from './DraftPrompt';
@@ -79,9 +78,14 @@ const SumRow = ({ title, meta, onClick }: { title: string; meta: string; onClick
   </button>
 );
 
-/** Шаги на телефоне: изделие → принт → размеры; четвёртый шаг — корзина — открывает кнопка в итоге. */
-type Tab = 'garment' | 'design' | 'order';
-const STEPS: Array<[Tab, string]> = [['garment', 'Вещь'], ['design', 'Принт'], ['order', 'Размеры']];
+/**
+ * Телефон: открытая панель инструмента под изделием (вариант А, 09.12). Без выбора на макете — инструменты изделия и принта;
+ * выбран слой — его настройки по частям: шрифт, цвет, стиль, место, форма, слово; выбран готовый принт целиком — group.
+ */
+type Tool = 'garment' | 'color' | 'layers' | 'font' | 'fill' | 'style' | 'place' | 'shape' | 'word' | 'group';
+/** Кнопка строки инструментов на телефоне: открывает свою панель (tool) или сразу выполняет действие (run). */
+type ToolItem = { key: string; label: string; icon?: IconName; swatch?: string; tool?: Tool; run?: () => void; danger?: boolean };
+const NO_PRINT_HINT = 'Сначала добавь принт: картинку, текст или\u00a0готовый принт.';
 /** Подсказка, когда «В корзину» нажали, а холст не загрузился: кнопка — на месте холста. */
 const STAGE_FAILED_HINT = 'Редактор не\u00a0загрузился. Нажми кнопку на\u00a0его месте, чтобы загрузить заново.';
 /** Сколько отложенное «В корзину» ждёт холст (мс): запрос может зависнуть без ошибки, браузер сдаётся только через минуты. */
@@ -143,7 +147,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   const [layersOpen, setLayersOpen] = useState(true);
   const [dragOver, setDragOver] = useState(false);
   const [chartOpen, setChartOpen] = useState(false);
-  const [tab, setTab] = useState<Tab>('garment');
+  // Телефон: при первом входе открыт выбор вещи — с него начинают.
+  const [tool, setTool] = useState<Tool | null>('garment');
+  // Телефон: размеры, нанесение и итог — в окне снизу, по кнопке «В корзину».
+  const [orderOpen, setOrderOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [photosOpen, setPhotosOpen] = useState(false);
   const photosBtn = useRef<HTMLButtonElement>(null);
@@ -183,16 +190,23 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // На телефоне выбор принта на холсте открывает его настройки (шаг «Принт») — с любого шага.
+  // Телефон: выбор на макете открывает его настройки — у текста шрифт, у картинки место, у готового принта всё сразу;
+  // выбор сняли — панель закрывается.
+  const selKey = st.selectedLayerId ?? st.selectedGroup;
+  const prevSel = useRef(selKey);
   useEffect(() => {
-    if (st.selectedLayerId || st.selectedGroup) setTab('design');
-  }, [st.selectedLayerId, st.selectedGroup]);
+    if (prevSel.current === selKey) return;
+    prevSel.current = selKey;
+    const cur = useConstructor.getState();
+    const kind = cur.layers.find((l) => l.id === cur.selectedLayerId)?.kind;
+    setTool(kind === 'text' ? 'font' : kind === 'image' ? 'place' : cur.selectedGroup ? 'group' : null);
+  }, [selKey]);
 
-  // Телефон: каждая вкладка прокручивается сама — при смене вкладки или слоя показываем её с начала.
+  // Панели прокручиваются сами — при смене инструмента или слоя показываем панель с начала.
   const appRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     appRef.current?.querySelectorAll<HTMLElement>('[data-section]').forEach((el) => { el.scrollTop = 0; });
-  }, [tab, st.selectedLayerId, st.selectedGroup]);
+  }, [tool, st.selectedLayerId, st.selectedGroup]);
 
   // Телефонная раскладка: при редактировании слоя холст приближается к зоне печати.
   const [narrow, setNarrow] = useState(false);
@@ -252,6 +266,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   useEffect(() => {
     if (templatesOpen || cropId) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && orderOpen && !chartOpen) { setOrderOpen(false); return; }
       // Esc — «Готово»: закрыть настройки слоя, даже из поля ввода (пока не открыта таблица размеров).
       if (e.key === 'Escape' && !chartOpen && (useConstructor.getState().selectedLayerId || useConstructor.getState().selectedGroup)) {
         (document.activeElement as HTMLElement | null)?.blur?.();
@@ -277,7 +292,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [chartOpen, templatesOpen, cropId]);
+  }, [chartOpen, templatesOpen, cropId, orderOpen]);
 
   /** Макет и размеры, только что положенные в корзину (сравниваются по ссылке). */
   const sent = useRef<{ layers: unknown; quantities: unknown } | null>(null);
@@ -295,6 +310,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     st.selectVariant(found.variant.productId);
     applyLinkSizes(found.variant);
     setLinked(true);
+    // Вещь уже выбрана на странице товара — панель выбора не нужна.
+    setTool(null);
     // Выбор по ссылке — тот же шаг воронки, что и выбор руками: иначе пришедшие со страницы товара выпадают из воронки
     track('garment_select', { id: found.garment.id, via: 'link' });
     track('color_select', { color: found.variant.colorName, via: 'link' });
@@ -317,6 +334,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   /** Показывает черновик на холсте; его картинки перед этим читаются из IndexedDB (restoreImages). */
   const openDraft = (d: Draft) => {
     st.hydrate(d);
+    setTool(null);
     if (d.imagesDropped) setHint('Картинки из\u00a0прошлого раза не\u00a0сохранились\u00a0— загрузи их\u00a0заново.');
     setDraft(null);
     setDraftGate('open');
@@ -497,20 +515,6 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   const addText = () => { st.addText(isLight(hex) ? '#111111' : '#ffffff'); track('text_add'); };
   const selected = st.layers.find((l) => l.id === st.selectedLayerId);
   const editing = !!selected || !!st.selectedGroup;
-  // Лист настроек на телефоне (см. useSheet); ручка — точка отсчёта, где лист виден.
-  const gripRef = useRef<HTMLButtonElement>(null);
-  const { sheet, go: goSheet, handle: sheetHandle, head: sheetHead } = useSheet(appRef, gripRef, editing);
-  // Развёрнутый лист — только пока нужен: при смене шага возвращаем обычную высоту;
-  // свёрнутый — только для редактирования: принт отпустили — лист возвращается.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (sheet !== 'normal') goSheet('normal'); }, [tab]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!editing && (sheet === 'min' || sheet === 'hidden')) goSheet('normal'); }, [editing]);
-  /** Шапку редактора тоже можно тянуть, как ручку, — кроме кнопок и полей в ней. */
-  const fromHead = (e: React.PointerEvent) => {
-    const t = e.target as HTMLElement;
-    return !!t.closest('[data-keep]') && !t.closest('button, input, textarea, select, a, [role="tab"]');
-  };
   const cropTarget = st.layers.find((l) => l.id === cropId);
   const cropLayer = cropTarget?.kind === 'image' ? cropTarget : undefined;
   const cropShape = cropLayer?.mask?.kind === 'shape' ? PHOTO_SHAPE[cropLayer.mask.shape] : undefined;
@@ -528,9 +532,9 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     if (to === 'layers') setLayersOpen(true);
     requestAnimationFrame(() => scrollInPanel((to === 'layers' ? layersRef : orderRef).current));
   };
-  /** К размерам: на телефоне — шаг «Размеры», на компьютере — блок под изделием в левой колонке. */
+  /** К размерам: на телефоне — окно заказа, на компьютере — блок под изделием в левой колонке. */
   const toSizes = () => {
-    if (narrow) { setTab('order'); finishTo('order'); return; }
+    if (narrow) { setOrderOpen(true); requestAnimationFrame(() => flash(sizesRef.current)); return; }
     st.selectLayer(null);
     requestAnimationFrame(() => { scrollInPanel(sizesRef.current); flash(sizesRef.current); });
   };
@@ -577,12 +581,11 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     if (n === 3 && !narrow && !price?.qty) return toSizes();
     st.selectLayer(null);
     const el = n === 2 ? designRef : orderRef;
-    if (n === 3) setTab('order');
     requestAnimationFrame(() => { scrollInPanel(el.current); flash(el.current); });
   };
-  /** Можно ли отдавать макет дальше; если нет — ведёт к тому, что мешает. */
-  const ready = (): boolean => {
-    if (!hasDesign) { setTab('design'); return false; }
+  /** Можно ли отдавать макет дальше; если нет — ведёт к тому, что мешает. Без needSizes размеры не проверяются. */
+  const ready = (needSizes = true): boolean => {
+    if (!hasDesign) { if (narrow) setHint(NO_PRINT_HINT); return false; }
     // В готовом принте осталось пустое место под фото — в печать оно уйти не должно.
     const empty = shown.find((l) => l.kind === 'image' && l.placeholder && sides.includes(l.side));
     if (empty) {
@@ -607,14 +610,14 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       setHint(`Принт должен помещаться в\u00a0${MAX_PRINT_CM.short}\u00a0×\u00a0${MAX_PRINT_CM.long}\u00a0см\u00a0— сдвинь элементы ближе или\u00a0уменьши.`);
       return false;
     }
-    if (!price?.qty) { toSizes(); return false; }
+    if (needSizes && !price?.qty) { toSizes(); return false; }
     return true;
   };
+  /** Телефон: «В корзину» в строке итога открывает окно с размерами; в корзину кладёт кнопка этого окна. */
+  const openOrder = () => { if (ready(false)) setOrderOpen(true); };
   const [adding, setAdding] = useState(false);
   // «В корзину» нажали раньше, чем появился холст: нажатие ждёт его и выполняется один раз.
   const [queued, setQueued] = useState(false);
-  // Телефон: с «Изделия» идём в «Принт», даже если принт уже есть, — там выбирают метод печати.
-  const toPrint = narrow && tab === 'garment' && hasDesign;
   const addToCart = async (resumed = false) => {
     if (adding || (queued && !resumed) || !ready() || !garment || !price) return;
     if (!stageRef.current) {
@@ -630,6 +633,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       const design = await captureDesign(stageRef, garment, price);
       track('cart_add', { product: garment.name, method: st.method, qty: price.qty, order_price: price.total, colors: price.lines.length });
       onAddToCart(design);
+      setOrderOpen(false);
       // Работа режима ушла в корзину — её черновик больше не нужен.
       sent.current = { layers: st.layers, quantities: st.quantities };
       if (initial && draftScope) clearDraft(draftScope);
@@ -650,7 +654,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queued, DesignStage, stageFailed]);
   // Ушли на другой шаг или открыли окно — отложенное нажатие больше не к месту: за спиной у окна в корзину не кладём.
-  useEffect(() => { setQueued(false); }, [tab, templatesOpen, photosOpen, cropId, chartOpen]);
+  useEffect(() => { setQueued(false); }, [tool, orderOpen, templatesOpen, photosOpen, cropId, chartOpen]);
   useEffect(() => {
     if (!queued) return;
     const t = setTimeout(() => {
@@ -660,58 +664,113 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     return () => clearTimeout(t);
   }, [queued]);
 
-  // Телефон: видимой ручки у листа нет — его тянут за верхнюю строку («‹ Принт», «1 Вещь»), как за шапку редактора.
-  // Протянутая строка «назад» не срабатывает как нажатие.
-  const pull = useRef({ y: 0, moved: false });
-  const sheetPull = narrow ? {
-    'data-pull': '',
-    onPointerDown: (e: React.PointerEvent<HTMLElement>) => { pull.current = { y: e.clientY, moved: false }; sheetHead.onPointerDown(e); },
-    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
-      if (Math.abs(e.clientY - pull.current.y) > 8) pull.current.moved = true;
-      sheetHead.onPointerMove(e);
-    },
-    onPointerUp: sheetHead.onPointerUp,
-    onPointerCancel: sheetHead.onPointerCancel,
-  } : {};
+  // Телефон: строка инструментов под изделием. Без выбора — вещь, цвет и добавление принта; выбран слой — его настройки.
+  const group = !selected && st.selectedGroup ? st.selectedGroup : null;
+  const shapeable = selected?.kind === 'image' && selected.slot === undefined && !selected.placeholder && !selected.isVector
+    && (!selected.mask || selected.mask.kind === 'shape');
+  const layerTools: ToolItem[] = selected?.kind === 'text' ? [
+    { key: 'edit', label: 'Править', icon: 'text', run: () => st.startTyping(selected.id) },
+    { key: 'font', label: 'Шрифт', icon: 'textFont', tool: 'font' },
+    { key: 'fill', label: 'Цвет', swatch: selected.fill, tool: 'fill' },
+    { key: 'style', label: 'Стиль', icon: 'bold', tool: 'style' },
+  ] : selected?.kind === 'image' ? [
+    ...(selected.slot !== undefined ? [{ key: 'photo', label: selected.placeholder ? 'Фото' : 'Заменить', icon: 'upload' as const, run: () => pickPhotoFor(selected.id) }] : []),
+    ...(!selected.placeholder ? [{ key: 'crop', label: 'Кадр', icon: 'crop' as const, run: () => setCropId(selected.id) }] : []),
+    ...(shapeable ? [{ key: 'shape', label: 'Форма', icon: 'star' as const, tool: 'shape' as const }] : []),
+    ...(selected.mask?.kind === 'text' ? [{ key: 'word', label: 'Слово', icon: 'text' as const, tool: 'word' as const }] : []),
+    { key: 'place', label: 'Место', icon: 'fit', tool: 'place' },
+  ] : [{ key: 'group', label: 'Принт', icon: 'brush', tool: 'group' }];
+  const tools: ToolItem[] = editing ? [
+    { key: 'back', label: 'Назад', icon: 'chevronLeft', run: () => st.selectLayer(null) },
+    ...layerTools,
+    { key: 'delete', label: 'Удалить', icon: 'trash', danger: true, run: () => (selected ? st.removeLayer(selected.id) : group && st.removeGroup(group)) },
+  ] : [
+    { key: 'garment', label: 'Вещь', icon: 'tshirt', tool: 'garment' },
+    { key: 'color', label: 'Цвет', swatch: hex, tool: 'color' },
+    { key: 'image', label: 'Картинка', icon: 'image', run: pickFile },
+    { key: 'text', label: 'Текст', icon: 'text', run: addText },
+    { key: 'templates', label: 'Принты', icon: 'brush', run: () => setTemplatesOpen(true) },
+    ...(sideLayerCount ? [{ key: 'layers', label: 'Слои', icon: 'layers' as const, tool: 'layers' as const }] : []),
+  ];
+  const layerTool = tool && !['garment', 'color', 'layers'].includes(tool);
+  // Панель открыта, только если её инструмент есть в строке: у другого слоя набор свой.
+  const openTool = tools.some((t) => t.tool === tool) ? tool : null;
 
-  // Телефон: шаги — строка в начале листа, она же ручка листа. Вперёд ведёт и кнопка итога внизу.
-  const stepDone: Record<Tab, boolean> = { garment: picked || hasDesign, design: hasDesign, order: !!price?.qty };
-  const stepsNav = narrow && !selected && !st.selectedGroup && (
-    <nav className={s.steps} aria-label="Шаги">
-      {/* Жест листа — на каждой кнопке: захват указателя у родителя увёл бы на него и нажатие */}
-      {STEPS.map(([t, label], i) => (
+  const colorOptions = garment && garment.variants.length > 0 && (
+    <div className={narrow ? s.colorGrid : s.colors} role="radiogroup" aria-label="Цвет изделия">
+      {garment.variants.map((v) => {
+        const n = variantQty(st.quantities, v);
+        const on = v.productId === st.variantId;
+        const count = n > 0 && <span className={s.swatchCount} aria-hidden>{n > 99 ? '99+' : n}</span>;
+        return (
+          <button
+            key={v.productId}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            className={narrow ? s.colorOpt : on ? s.swatchActive : s.swatch}
+            style={narrow ? undefined : { background: v.hex }}
+            title={n ? `${v.colorName} — ${n} шт в заявке` : v.colorName}
+            aria-label={n ? `${v.colorName}, ${n} шт` : v.colorName}
+            onClick={() => { st.selectVariant(v.productId); track('color_select', { color: v.colorName }); }}
+          >
+            {narrow ? <><i style={{ background: v.hex }}>{count}</i><span>{v.colorName}</span></> : count}
+          </button>
+        );
+      })}
+    </div>
+  );
+  const sideTabs = (
+    <div className={narrow ? s.sidesFloat : s.sides}>
+      {sides.map((side) => (
         <button
-          key={t} type="button" className={t === tab ? s.stepOn : s.step} aria-current={t === tab ? 'step' : undefined} {...sheetPull}
-          onClick={() => { if (!pull.current.moved) setTab(t); }}
+          key={side}
+          type="button"
+          className={side === st.side ? s.tabActive : s.tab}
+          title={SIDE_LABEL[side]}
+          onClick={() => { st.setSide(side); track('side_switch', { side }); }}
         >
-          {t !== tab && stepDone[t] ? <Icon name="check" size={16} /> : <span aria-hidden>{i + 1}</span>}
-          {label}
+          {SIDE_TAB[side]}
+          {sideHasLayers(st.layers, side) && <i className={s.dot} />}
         </button>
       ))}
-    </nav>
+    </div>
+  );
+  const historyBtns = (
+    <div className={s.history} role="group" aria-label="История">
+      <button type="button" onClick={st.undo} disabled={!undoable} aria-label="Отменить" title="Отменить (Ctrl+Z)"><HistoryIcon /></button>
+      <button type="button" onClick={st.redo} disabled={!redoable} aria-label="Повторить" title="Повторить (Ctrl+Shift+Z)"><HistoryIcon redo /></button>
+    </div>
+  );
+  const weakWarn = weak && garment && weakQuality !== 'ok' && (
+    <p className={weakQuality === 'low' ? s.warnLow : s.warn} role="status" data-testid="quality-warn">
+      {/* Картинка может лежать не на той стороне, что открыта: называем сторону, если их несколько. */}
+      {sidesFor(garment).length > 1 && <b>{SIDE_LABEL[weak.side]}. </b>}
+      {qualityMessage(weakQuality, weak.dpi)}
+    </p>
   );
 
   return (
     <div
-      ref={appRef} className={s.app} data-tab={tab} data-editing={selected || st.selectedGroup ? '' : undefined} data-kb={kb ? '' : undefined}
-      data-sheet={sheet === 'normal' ? undefined : sheet}
+      ref={appRef} className={s.app} data-editing={selected || st.selectedGroup ? '' : undefined} data-kb={kb ? '' : undefined}
     >
       <StepGuide active={guideActive} done={(n) => (n === 1 ? picked || hasDesign : n === 2 && hasDesign)} onStep={showStep} />
 
-      {/* Изделие */}
-      <section ref={leftRef} className={`${s.panel} ${s.left}`} data-section="garment">
-        {narrow ? stepsNav : <h2 className={s.h}><span className={s.hNum} aria-hidden>1</span>Вещь</h2>}
-        {error && <p className={s.err}>{error}</p>}
-        {!st.garments.length && !error && <p className={s.muted}>Загружаем каталог…</p>}
-        <GarmentPicker garments={st.garments} garmentId={st.garmentId} onSelect={st.selectGarment} linked={linked}>
-          {/* Компьютер: размеры — раздел той же карточки; на телефоне это отдельный шаг в листе */}
-          {!narrow && variant && (
-            <div ref={sizesRef} className={s.sizesBlock} data-section="sizes">
-              <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} card />
-            </div>
-          )}
-        </GarmentPicker>
-      </section>
+      {/* Изделие (компьютер; на телефоне — панель «Вещь») */}
+      {!narrow && (
+        <section ref={leftRef} className={`${s.panel} ${s.left}`} data-section="garment">
+          <h2 className={s.h}><span className={s.hNum} aria-hidden>1</span>Вещь</h2>
+          {error && <p className={s.err}>{error}</p>}
+          {!st.garments.length && !error && <p className={s.muted}>Загружаем каталог…</p>}
+          <GarmentPicker garments={st.garments} garmentId={st.garmentId} onSelect={st.selectGarment} linked={linked}>
+            {variant && (
+              <div ref={sizesRef} className={s.sizesBlock} data-section="sizes">
+                <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} card />
+              </div>
+            )}
+          </GarmentPicker>
+        </section>
+      )}
 
       {/* Холст */}
       <main className={s.center} data-canvas-zoom="">
@@ -731,19 +790,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
             </Link>
           </div>
         )}
-        <div className={s.sides}>
-          {sides.map((side) => (
-            <button
-              key={side}
-              className={side === st.side ? s.tabActive : s.tab}
-              title={SIDE_LABEL[side]}
-              onClick={() => { st.setSide(side); track('side_switch', { side }); }}
-            >
-              {SIDE_TAB[side]}
-              {sideHasLayers(st.layers, side) && <i className={s.dot} />}
-            </button>
-          ))}
-        </div>
+        {!narrow && sideTabs}
         <div
           className={dragOver ? s.stageDrop : s.stage}
           onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragOver(true); } }}
@@ -784,119 +831,135 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
               <span>Фото вживую</span>
             </button>
           )}
+          {/* Телефон: отмена — в левом верхнем углу поля, стороны — внизу поверх изделия */}
+          {narrow && historyBtns}
+          {narrow && !editing && !openTool && sides.length > 1 && sideTabs}
         </div>
-        {/* Панель под холстом: история слева, цвет по центру, масштаб справа — ничего не лежит поверх графики. */}
-        <div className={s.toolbar}>
-          <div className={s.history} role="group" aria-label="История">
-            <button type="button" onClick={st.undo} disabled={!undoable} aria-label="Отменить" title="Отменить (Ctrl+Z)"><HistoryIcon /></button>
-            <button type="button" onClick={st.redo} disabled={!redoable} aria-label="Повторить" title="Повторить (Ctrl+Shift+Z)"><HistoryIcon redo /></button>
-          </div>
-          {garment && garment.variants.length > 0 && (
-            <div className={s.colorBar} role="radiogroup" aria-label="Цвет изделия">
-              <div className={s.colors}>
-                {garment.variants.map((v) => {
-                  const n = variantQty(st.quantities, v);
-                  return (
-                  <button
-                    key={v.productId}
-                    role="radio"
-                    aria-checked={v.productId === st.variantId}
-                    className={v.productId === st.variantId ? s.swatchActive : s.swatch}
-                    style={{ background: v.hex }}
-                    title={n ? `${v.colorName}\u00a0— ${n}\u00a0шт\u00a0в\u00a0заявке` : v.colorName}
-                    aria-label={n ? `${v.colorName}, ${n}\u00a0шт` : v.colorName}
-                    onClick={() => { st.selectVariant(v.productId); track('color_select', { color: v.colorName }); }}
-                  >
-                    {n > 0 && <span className={s.swatchCount} aria-hidden>{n > 99 ? '99+' : n}</span>}
-                  </button>
-                  );
-                })}
-              </div>
+        {/* Компьютер: панель под холстом — история слева, цвет по центру, масштаб справа. */}
+        {!narrow && (
+          <div className={s.toolbar}>
+            {historyBtns}
+            {colorOptions && <div className={s.colorBar}>{colorOptions}</div>}
+            <div className={s.zoom} role="group" aria-label="Масштаб">
+              <button type="button" onClick={() => setZoom((z) => Math.max(1, z / ZOOM_STEP))} disabled={zoom <= 1} aria-label="Уменьшить" title="Уменьшить">−</button>
+              <button type="button" className={s.zoomValue} onClick={() => setZoom(1)} disabled={zoom === 1} aria-label="Сбросить масштаб" title="Сбросить масштаб">{Math.round(zoom * 100)}%</button>
+              <button type="button" onClick={() => setZoom((z) => Math.min(MAX_USER_ZOOM, z * ZOOM_STEP))} disabled={zoom >= MAX_USER_ZOOM} aria-label="Увеличить" title="Увеличить">+</button>
             </div>
-          )}
-          <div className={s.zoom} role="group" aria-label="Масштаб">
-            <button type="button" onClick={() => setZoom((z) => Math.max(1, z / ZOOM_STEP))} disabled={zoom <= 1} aria-label="Уменьшить" title="Уменьшить">−</button>
-            <button type="button" className={s.zoomValue} onClick={() => setZoom(1)} disabled={zoom === 1} aria-label="Сбросить масштаб" title="Сбросить масштаб">{Math.round(zoom * 100)}%</button>
-            <button type="button" onClick={() => setZoom((z) => Math.min(MAX_USER_ZOOM, z * ZOOM_STEP))} disabled={zoom >= MAX_USER_ZOOM} aria-label="Увеличить" title="Увеличить">+</button>
           </div>
-        </div>
+        )}
       </main>
 
-      {/* Ручка листа — только на телефоне: нажатие или свайп меняет высоту панели */}
-      <button
-        ref={gripRef} type="button" className={s.grip} data-still="" aria-label={sheet === 'hidden' ? 'Настройки принта: развернуть' : sheet === 'full' ? 'Свернуть панель' : 'Развернуть панель'}
-        aria-expanded={sheet === 'normal' || sheet === 'full'}
-        {...sheetHandle}
-        // Клавиатура и программный click: без жеста — просто переключить.
-        onClick={(e) => { if (e.detail === 0) goSheet(sheet === 'normal' ? 'full' : 'normal'); }}
-      >
-        <span className={s.gripLabel}><Icon name="chevronUp" size={18} />Настройки принта</span>
-      </button>
+      {narrow ? (
+        /* Телефон: панель открытого инструмента, строка инструментов, итог */
+        <div className={s.dock}>
+          {openTool && (
+            <div className={s.toolPanel} data-tool={openTool} data-section="tool">
+              {openTool === 'garment' && (
+                <>
+                  {error && <p className={s.err}>{error}</p>}
+                  {!st.garments.length && !error && <p className={s.muted}>Загружаем каталог…</p>}
+                  <GarmentPicker garments={st.garments} garmentId={st.garmentId} onSelect={st.selectGarment} linked={linked} />
+                </>
+              )}
+              {openTool === 'color' && colorOptions}
+              {openTool === 'layers' && <LayersPanel embedded hex={hex} open onToggle={() => {}} />}
+              {layerTool && (
+                <DesignPanel
+                  stage={stageRef} fileError={fileError} onUpload={pickFile} onAddText={addText}
+                  onTemplates={() => setTemplatesOpen(true)} onReplacePhoto={pickPhotoFor} onMaskText={setMaskText}
+                  onCrop={setCropId} onShape={setShape} onGroupWord={setGroupWord}
+                />
+              )}
+            </div>
+          )}
+          {fileError && !layerTool && <p className={s.dockErr} role="alert">{fileError}</p>}
+          <nav className={s.tools} aria-label={editing ? 'Настройки принта' : 'Инструменты'}>
+            {tools.map((t) => (
+              <button
+                key={t.key} type="button" className={t.danger ? s.toolDanger : s.toolBtn}
+                aria-pressed={t.tool ? openTool === t.tool : undefined}
+                onClick={() => (t.run ? t.run() : setTool((cur) => (cur === t.tool ? null : t.tool ?? null)))}
+              >
+                {t.swatch ? <i className={s.toolSwatch} style={{ background: t.swatch }} /> : t.icon && <Icon name={t.icon} size={22} />}
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </nav>
+          {/* Итог — когда панель изделия закрыта: иначе изделию над ней почти не остаётся места */}
+          {!editing && !openTool && (
+            <OrderFooter
+              price={price} hasDesign={hasDesign} blocked={blocked} onAddToCart={openOrder} adding={adding || queued}
+              stepLabel={hasDesign && !blocked ? addLabel ?? 'В корзину' : undefined}
+            />
+          )}
+        </div>
+      ) : (
+        <aside className={`${s.panel} ${s.right}`} data-editing={selected || st.selectedGroup ? '' : undefined}>
+          {/* Дизайн: содержимое зависит от выбранного слоя */}
+          <section ref={designRef} className={s.section} data-section="design">
+            <DesignPanel
+              stage={stageRef} fileError={fileError} onUpload={pickFile} onAddText={addText}
+              onTemplates={() => setTemplatesOpen(true)} onReplacePhoto={pickPhotoFor} onMaskText={setMaskText}
+              onCrop={setCropId} onShape={setShape} onGroupWord={setGroupWord}
+            />
+          </section>
 
-      <aside className={`${s.panel} ${s.right}`} data-editing={selected || st.selectedGroup ? '' : undefined}>
-        {/* Дизайн: содержимое зависит от выбранного слоя */}
-        <section
-          ref={designRef} className={s.section} data-section="design"
-          // Свёрнутый лист: нажатие на группу настроек текста разворачивает его обратно.
-          onClickCapture={(e) => { if (sheet === 'min' && (e.target as HTMLElement).closest('[role="tab"]')) goSheet('normal'); }}
-          onPointerDown={(e) => { if (fromHead(e)) sheetHead.onPointerDown(e); }}
-          onPointerMove={sheetHead.onPointerMove}
-          onPointerUp={sheetHead.onPointerUp}
-          onPointerCancel={sheetHead.onPointerCancel}
-        >
-          {stepsNav}
-          <DesignPanel
-            stage={stageRef} fileError={fileError} onUpload={pickFile} onAddText={addText}
-            onTemplates={() => setTemplatesOpen(true)} onReplacePhoto={pickPhotoFor} onMaskText={setMaskText}
-            onCrop={setCropId} onShape={setShape} onGroupWord={setGroupWord}
-          />
-          {/* Телефон: слои — не отдельная вкладка, а короткий список под кнопками добавления */}
-          {narrow && !selected && !st.selectedGroup && <LayersPanel embedded hex={hex} open onToggle={() => {}} />}
-          {/* Телефон: метод печати — здесь, в шаге «Принт»; на компьютере он над размерами */}
-          {narrow && !selected && !st.selectedGroup && <MethodPicker />}
-          <input
-            ref={fileRef} type="file" hidden accept={ACCEPT_ATTR}
-            onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }}
-          />
-        </section>
+          {/* Слои */}
+          <section ref={layersRef} className={s.section} data-section="layers" data-collapsed={layersOpen ? undefined : ''}>
+            <div className={s.summary}>
+              <SumRow title="Слои" meta={sideLayerCount ? `${sideLayerCount} на стороне` : 'пусто'} onClick={() => finishTo('layers')} />
+            </div>
+            <div className={s.full}>
+              <LayersPanel hex={hex} open={layersOpen} onToggle={() => setLayersOpen((v) => !v)} />
+            </div>
+          </section>
 
-        {/* Слои */}
-        <section ref={layersRef} className={s.section} data-section="layers" data-collapsed={layersOpen ? undefined : ''}>
-          <div className={s.summary}>
-            <SumRow title="Слои" meta={sideLayerCount ? `${sideLayerCount} на\u00a0стороне` : 'пусто'} onClick={() => finishTo('layers')} />
-          </div>
-          <div className={s.full}>
-            <LayersPanel hex={hex} open={layersOpen} onToggle={() => setLayersOpen((v) => !v)} />
-          </div>
-        </section>
+          {/* Заказ: нанесение и цена (размеры — в левой колонке) */}
+          <section ref={orderRef} className={s.section} data-section="order">
+            <div className={s.summary}>
+              <SumRow title="Нанесение" meta={methodName} onClick={() => finishTo('order')} />
+            </div>
+            <div className={s.full}>
+              <MethodPicker />
+              {weakWarn}
+              <PriceCard price={price} />
+            </div>
+          </section>
 
-        {/* Заказ: на компьютере — нанесение и цена (размеры слева), на телефоне — шаг «Размеры» */}
-        <section ref={orderRef} className={s.section} data-section="order">
-          {stepsNav}
-          <div className={s.summary}>
-            <SumRow title="Нанесение" meta={methodName} onClick={() => finishTo('order')} />
-          </div>
-          <div className={s.full}>
-            {!narrow && <MethodPicker />}
-            {weak && garment && weakQuality !== 'ok' && (
-              <p className={weakQuality === 'low' ? s.warnLow : s.warn} role="status" data-testid="quality-warn">
-                {/* Картинка может лежать не на той стороне, что открыта: называем сторону, если их несколько. */}
-                {sidesFor(garment).length > 1 && <b>{SIDE_LABEL[weak.side]}. </b>}
-                {qualityMessage(weakQuality, weak.dpi)}
+          <OrderFooter price={price} hasDesign={hasDesign} blocked={blocked} onAddToCart={() => addToCart()} adding={adding || queued} addLabel={addLabel} />
+        </aside>
+      )}
+
+      <input
+        ref={fileRef} type="file" hidden accept={ACCEPT_ATTR}
+        onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }}
+      />
+
+      {/* Телефон: окно заказа — размеры, нанесение, итог и кнопка «В корзину» */}
+      {narrow && orderOpen && (
+        <div className={s.orderBg} onClick={(e) => { if (e.target === e.currentTarget) setOrderOpen(false); }}>
+          <div className={s.orderSheet} role="dialog" aria-modal="true" aria-labelledby="order-title">
+            <div className={s.orderHead}>
+              <p className={s.orderTitle} id="order-title">
+                <b>{garment?.name}</b>
+                {variant && <span>{[variant.colorName, methodName].filter(Boolean).join(', ')}</span>}
               </p>
-            )}
-            {narrow && <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} step={3} />}
-            <PriceCard price={price} />
+              <button type="button" className={s.topBtn} aria-label="Закрыть" onClick={() => setOrderOpen(false)}>
+                <Icon name="close" size={22} />
+              </button>
+            </div>
+            <div className={s.orderBody} data-section="order">
+              <div ref={sizesRef}>
+                <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} />
+              </div>
+              <MethodPicker />
+              {weakWarn}
+              <PriceCard price={price} />
+            </div>
+            <OrderFooter price={price} hasDesign={hasDesign} blocked={blocked} onAddToCart={() => addToCart()} adding={adding || queued} addLabel={addLabel} />
           </div>
-        </section>
-
-        {/* Итог — на мобильном закреплён внизу */}
-        <OrderFooter
-          price={price} hasDesign={hasDesign} blocked={blocked}
-          onAddToCart={toPrint ? () => setTab('design') : () => addToCart()} adding={adding || queued} addLabel={addLabel}
-          stepLabel={toPrint ? 'К\u00a0принту' : undefined}
-        />
-      </aside>
+        </div>
+      )}
 
       {children}
       {draftGate === 'ask' && draft && (

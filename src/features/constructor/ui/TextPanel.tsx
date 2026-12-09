@@ -77,9 +77,9 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
   );
 
   return (
-    // Телефон: все настройки на одном листе — шрифт, цвет, начертание и выравнивание, форма (порядок задаёт CSS)
-    <div className={d.textBlocks} data-keep>
-      <div className={`${d.block} ${d.blockFirst}`}>
+    // Телефон: блоки — части панели надписи (data-part), открытая часть выбирается в строке инструментов
+    <div className={d.textBlocks}>
+      <div className={`${d.block} ${d.blockFirst}`} data-part="style">
         <div className={d.sub}>Текст</div>
         {/* Сам текст набирают на макете (canvas/TextEditor); здесь — вход в набор с клавиатуры и напоминание. */}
         <button type="button" className={d.textEdit} onClick={() => startTyping(layer.id)}>
@@ -106,7 +106,7 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
         </div>
       </div>
 
-      <div className={d.block}>
+      <div className={d.block} data-part="font">
         <div className={d.sub}>Шрифт</div>
         {/* Телефон: поле поиска и горизонтальная лента карточек */}
         {search(d.fontSearchMobile)}
@@ -155,7 +155,7 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
         )}
       </div>
 
-      <div className={d.block}>
+      <div className={d.block} data-part="fill">
         <div className={d.sub}>Цвет</div>
         <div className={d.palette} role="group" aria-label="Цвет текста">
           {TEXT_COLORS.map((c) => (
@@ -173,7 +173,7 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
         </div>
       </div>
 
-      <div className={d.block}>
+      <div className={d.block} data-part="style">
         <div className={d.sub}>Форма</div>
         <Range label="Межстрочный интервал" value={layer.lineHeight} shown={layer.lineHeight.toFixed(2)}
           min={0.8} max={2} step={0.05} onChange={(v) => set({ lineHeight: v }, 'merge')} />

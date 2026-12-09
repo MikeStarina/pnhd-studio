@@ -1,12 +1,10 @@
 import { expect, test } from './fixtures';
-import { layerCount, openConstructor } from './helpers';
+import { layerCount, openConstructor, openTemplates } from './helpers';
 
 /** Пока у принтов нет фото вживую, карточка — одно превью без карусели, а применение шаблона работает как раньше. */
 test('готовый принт без фото вживую: одно превью, без карусели, применяется к изделию', async ({ page, isMobile }) => {
   await openConstructor(page);
-  // На телефоне каталог принтов — на втором шаге.
-  if (isMobile) await page.getByRole('button', { name: 'Добавить принт' }).click();
-  await page.getByRole('button', { name: /Готовые\sпринты/ }).first().click();
+  await openTemplates(page, isMobile);
   const dialog = page.getByRole('dialog', { name: 'Готовые принты' });
   await expect(dialog).toBeVisible();
 

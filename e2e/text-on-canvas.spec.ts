@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { layerCount, mainButton, openConstructor } from './helpers';
+import { layerCount, openConstructor, tool } from './helpers';
 
 /** Свой каталог: тест не зависит от того, что сейчас в продаже. */
 const FAKE_CATALOG = [{
@@ -27,9 +27,11 @@ const centers = (page: Page) => page.evaluate(() => {
 async function addText(page: Page, isMobile: boolean) {
   await page.route('**/api/products', (route) => route.fulfill({ json: { data: FAKE_CATALOG } }));
   await openConstructor(page);
-  if (isMobile) await mainButton(page, /Добавить\sпринт/i).click();
-  await page.getByRole('button', { name: 'Добавить текст' }).click();
+  await (isMobile ? tool(page, 'Текст') : page.getByRole('button', { name: 'Добавить текст' })).click();
 }
+
+/** Выход из настроек слоя: «Готово» на компьютере, «Назад» строки инструментов на телефоне. */
+const done = (page: Page, isMobile: boolean) => (isMobile ? tool(page, 'Назад') : page.getByRole('button', { name: 'Готово' }));
 
 /** Нажатие по надписи на холсте — пальцем на телефоне, мышью на компьютере. */
 async function tapText(page: Page, isMobile: boolean) {
@@ -61,7 +63,8 @@ test('Esc заканчивает набор, слой остаётся выбр�
 
   await page.keyboard.press('Escape');
   await expect(editor(page)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Готово' })).toBeVisible();
+  // Слой выбран: на компьютере в панели «Готово», на телефоне — строка инструментов слоя с «Назад».
+  await expect(done(page, isMobile)).toBeVisible();
 
   await tapText(page, isMobile);
   await expect(editor(page)).toBeFocused();
@@ -118,8 +121,8 @@ test('двойное нажатие по невыбранной надписи �
   await addText(page, isMobile);
   await page.keyboard.type('Пинхэд');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Готово' }).click();
-  await expect(page.getByRole('button', { name: 'Готово' })).toHaveCount(0);
+  await done(page, isMobile).click();
+  await expect(done(page, isMobile)).toHaveCount(0);
   await page.waitForTimeout(700); // камера отъехала от принта
 
   await doubleTap(page, isMobile, await pointOnText(page, 0.5));
