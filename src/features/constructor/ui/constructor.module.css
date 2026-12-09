@@ -198,14 +198,18 @@
 }
 .livePhotos:hover { border-color: var(--ink); }
 .livePhotos:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-/* Телефон: изделие занимает всё поле — только иконка, подпись остаётся для читалок через aria-label */
+/* Телефон: изделие занимает всё поле — только иконка, подпись остаётся для читалок через aria-label.
+   Круг — как отмена слева, и стоит ровно под корзиной строки конструктора (середина 44-px кнопки), а не у края. */
 @media (max-width: 900px) {
-  .livePhotos { top: 4px; right: 4px; width: 40px; min-height: 40px; padding: 0; justify-content: center; }
+  .livePhotos {
+    top: 4px; right: calc(var(--canvas-edge) + (var(--tap) - 40px) / 2); width: 40px; min-height: 40px; padding: 0;
+    justify-content: center; border: 0; box-shadow: 0 1px 3px rgb(0 0 0 / .12);
+  }
   .livePhotos span { display: none; }
 }
 .dropHint { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 6px 12px; border-radius: var(--r-ctl); background: var(--ink); color: #fff; font-size: 12px; font-weight: 800; text-transform: uppercase; pointer-events: none; z-index: 2; }
 
-.back, .grip { display: none; }
+.topBar, .dock, .sidesFloat { display: none; }
 
 /* Кнопки — как «Сделать заказ» / «Проконсультироваться» на сайте */
 
@@ -286,180 +290,183 @@
 }
 
 /*
- * ─── Мобильная версия (приоритет) ───
- * Экран не прокручивается целиком: холст закреплён сверху, под ним вкладки, ниже панель вкладки
- * со своей прокруткой и итог. Изделие всегда на виду, пока листаешь настройки.
+ * ─── Мобильная версия (вариант А, 09.12) ───
+ * Экран не прокручивается: сверху строка конструктора, под ней изделие на всё свободное место, внизу «док» —
+ * панель открытого инструмента, строка инструментов и итог. Открыт всегда один инструмент, зато крупно;
+ * изделие поднимается над панелью и остаётся на виду.
  */
 @media (max-width: 900px) {
   :global(html):has(.app), :global(html):has(.app) :global(body) { overflow: hidden; overscroll-behavior: none; }
   .app {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: 'center' 'grip' 'panel' 'footer';
-    gap: 0; padding: 0;
+    display: flex; flex-direction: column; gap: 0; padding: 0;
     height: 100vh; height: var(--constructor-height, 100dvh); overflow: hidden;
-    /* Быстрые тапы по цветам и моделям не должны превращаться в зум двойным тапом; щипок остаётся. */
+    /* Быстрые тапы по инструментам и цветам не должны превращаться в зум двойным тапом; щипок остаётся. */
     touch-action: manipulation;
-    /* Холст на телефоне: высота по режиму листа и поле у вкладок сторон и панели под холстом. */
-    --canvas-h: 54dvh;
-    --canvas-h-order: 44dvh;
-    --canvas-h-sheet: 32dvh;
     --canvas-edge: 8px;
+    /* Панель инструмента — не выше этой доли экрана: изделие над ней остаётся крупным. */
+    --tool-panel-h: 42dvh;
   }
+  /* До того как скрипт узнал, что это телефон, разметка ещё компьютерная: колонки не показываем. */
+  .left, .right, .toolbar, .center > .sides { display: none; }
   /* Пока открыта клавиатура — ровно в видимой области над ней, поверх шапки сайта: иначе шапка + конструктор
      не помещаются, iOS сдвигает страницу и холст уходит за верхний край. */
   .app[data-kb] {
     position: fixed; top: var(--vvt, 0px); left: 0; right: 0; z-index: calc(var(--z-header) + 1);
     height: var(--vvh, 100dvh); background: #fff;
   }
-
-  /* Строка «назад» в начале листа: шагов на телефоне нет, вперёд ведёт кнопка итога */
-  .back {
-    display: flex; align-items: center; gap: 6px; width: 100%; min-height: var(--tap); margin: -4px 0 0; padding: 0; border: 0; border-bottom: 1px solid var(--line);
-    background: transparent; color: var(--ink) !important; font-size: var(--fs-sm); font-weight: 700; text-align: left; cursor: pointer;
-  }
-  .backMeta { min-width: 0; margin-left: auto; overflow: hidden; color: var(--muted); font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
+  /* Набор текста: над клавиатурой только изделие. */
+  .app[data-kb] :is(.topBar, .dock, .sidesFloat, .history) { display: none; }
 
   .center {
-    /* Холст ограничен высотой, а не шириной: изделие вписывается по высоте, поэтому высоту отдаём ему,
-       а боковые поля убираем со стадии (они остаются только у вкладок сторон и панели под холстом). */
-    height: var(--canvas-h); gap: 4px; padding: 4px 0 2px;
-    transition: height var(--t-base) var(--ease-out);
-    /* Свои слои холста (плашки, подписи) не поднимаются над листом, который тянут вверх поверх холста. */
-    isolation: isolate;
+    flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: 0;
+    overflow: hidden; isolation: isolate;
   }
-  /* Лист едет пружиной (useSheet): высота холста меняется сразу, иначе новое место листа измерилось бы посреди перехода. */
-  .app[data-sheet-moving] .center { transition: none; }
-  /* Редактирование слоя: высота холста та же (иначе холст меняет размер под пальцем, пока тащишь принт) —
-     вместо этого изделие приближается к принту (DesignStage, focus). */
-  /* Размеры: принт уже готов, изделие — для сверки; степперам нужно место. */
-  .app[data-tab='order'] .center { height: var(--canvas-h-order); }
-  /* Развёрнутый лист: холст ниже, панели больше места. */
-  .app[data-sheet='full'] .center { height: var(--canvas-h-sheet); }
-  /* Свёрнутый лист (редактирование принта): от панели остаются шапка с «Готово» и группы настроек текста,
-     холст занимает всё остальное. */
-  .app[data-sheet='min'] { grid-template-rows: minmax(0, 1fr) auto auto auto; }
-  .app[data-sheet='min'] .center { height: auto; min-height: 0; }
-  /* Верхний отступ равен --pad: шапка редактора уходит вверх на него отрицательным полем и не обрезается. */
-  .app[data-sheet='min'] [data-section='design'] { overflow: hidden; padding-top: var(--pad); padding-bottom: 8px; }
-  .app[data-sheet='min'] [data-section='design'] > :not([data-body]),
-  .app[data-sheet='min'] [data-section='design'] [data-body] > :not([data-keep]) { display: none; }
-  /* Спрятанный лист: остаётся только ручка с подписью «Настройки принта» над итогом. */
-  .app[data-sheet='hidden'] { grid-template-rows: minmax(0, 1fr) auto 0 auto; }
-  .app[data-sheet='hidden'] .center { height: auto; min-height: 0; }
-  .app[data-sheet='hidden'] :is(.left, .section) { display: none; }
-  /* Набор текста: только изделие над клавиатурой, без панели цвета. */
-  .center { overflow: hidden; }
-  /* Набор текста: панель — по своему содержимому (шапка с «Готово» и поле, см. design.module.css), остальное — изделию. */
-  .app[data-kb] { grid-template-rows: minmax(0, 1fr) 0 auto 0; }
-  .app[data-kb] .center { height: auto; min-height: 0; transition: none; }
-  .app[data-kb] .section { --edit-top: -8px; padding-top: 8px; padding-bottom: 8px; }
-  .app[data-kb] :is(.sides, .toolbar, .grip, .footer) { display: none; }
+  /* Шапка конструктора вместо шапки сайта: круглые белые кнопки по краям, модель, цвет и ткань по центру */
+  .topBar { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px var(--canvas-edge); }
+  .topBtn {
+    position: relative; flex: none; width: var(--tap); height: var(--tap); display: grid; place-items: center;
+    border: 0; border-radius: 50%; background: #fff; color: var(--ink) !important; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .topCount {
+    position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px;
+    background: var(--lime); color: var(--ink); font-size: var(--fs-xs); font-weight: 700; line-height: 20px; text-align: center;
+  }
+  .topTitle { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.15; text-align: center; }
+  .topTitle b {
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-family: var(--font-head); font-size: var(--fs-lg); font-weight: 900; text-transform: uppercase;
+  }
+  .topTitle span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--muted); }
+  .stage, .stageDrop { flex: 1; min-height: 0; border-radius: 0; }
 
-  .sides { align-self: stretch; margin-inline: var(--canvas-edge); }
-  .toolbar { margin-inline: var(--canvas-edge); }
-  .stage, .stageDrop { border-radius: 0; }
-  .tab, .tabActive { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 3px 2px; font-size: var(--fs-xs); }
-  /* Область нажатия стороны — 44 px при плашке 32 px */
-  .tab::after, .tabActive::after { content: ''; position: absolute; inset: -6px 0; }
+  /* Отмена — белые круги в левом верхнем углу поля: не теряются на тёмной ткани, когда изделие приближено к принту */
+  .history {
+    position: absolute; top: 4px; left: var(--canvas-edge); z-index: 2; height: auto;
+    padding: 0; gap: 8px; background: none; overflow: visible;
+  }
+  .history button { width: 40px; min-width: 40px; height: 40px; padding: 0; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+  /* Недоступная кнопка — белый круг с бледной стрелкой: полупрозрачный круг на тёмной ткани выглядел бы серым пятном */
+  .history button:disabled { opacity: 1; color: var(--line); }
 
-  /* Лист как в iOS-шторке: скруглённый верх, содержимое доходит до края, ручка-таблетка лежит поверх него — отдельной
-     полосы нет (решение владельца 08.12). Ручка — элемент нулевой высоты: по нему useSheet меряет положение листа;
-     зона касания 16 px — поле панели под таблеткой. Тянуть можно и за верхнюю строку ([data-pull]) и шапку редактора.
-     Лист и ручка сдвигаются вместе — --sheet-dy. */
-  .grip {
-    grid-area: grip; display: block; position: relative; height: 0; padding: 0; border: 0; background: none; cursor: grab;
-    touch-action: none; user-select: none; -webkit-user-select: none; z-index: 3;
+  /* Стороны — белая «таблетка» внизу поля, поверх изделия: под полем места нет, оно отдано панели */
+  .sidesFloat {
+    position: absolute; left: 50%; bottom: calc(10px + var(--r-sheet)); translate: -50% 0; z-index: 2; display: flex; gap: 2px; max-width: calc(100% - 16px);
+    padding: 4px; border-radius: var(--r-pill); background: #fff; box-shadow: 0 2px 8px rgb(0 0 0 / .08);
   }
-  .grip::before {
-    content: ''; position: absolute; left: 50%; top: 6px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px;
-    background: color-mix(in srgb, var(--ink) 18%, transparent); pointer-events: none;
+  .sidesFloat .tab, .sidesFloat .tabActive { min-height: 34px; padding: 0 12px; box-shadow: none; }
+  .sidesFloat .tabActive { background: var(--ink); color: #fff; }
+  /* Область нажатия стороны — 44 px при плашке 34 px */
+  .sidesFloat .tab::after, .sidesFloat .tabActive::after { content: ''; position: absolute; inset: -5px 0; }
+  .sidesFloat .dot { top: 3px; right: 3px; }
+
+  /* Док: панель инструмента, строка инструментов, итог. Лист с круглым верхом, как шторка iOS. */
+  .dock {
+    flex: none; position: relative; z-index: 3; display: flex; flex-direction: column;
+    background: #fff; border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow-sheet);
+    /* Док заходит на поле изделия на высоту скругления: в углах видно изделие, а не серый фон страницы */
+    margin-top: calc(-1 * var(--r-sheet));
+    /* Прокрученная панель не вылезает за скруглённые углы: док обрезает содержимое по ним (тень снаружи остаётся).
+       Safari рисует прокрутку отдельным слоем и обрезку родителя к нему не применяет — поэтому углы скруглены
+       ещё и у самой панели (.toolPanel): свои углы прокрутка обрезает везде. */
+    overflow: clip;
   }
-  .grip::after { content: ''; position: absolute; inset: 0 0 auto; height: 16px; }
-  .gripLabel { display: none; }
-  .app[data-sheet='hidden'] .grip {
-    height: auto; padding: 20px 12px 8px; background: #fff; border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow-sheet);
+  .toolPanel {
+    --pad: 12px;
+    max-height: var(--tool-panel-h); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    display: flex; flex-direction: column; gap: 10px; padding: 16px var(--pad) 12px; border-bottom: 1px solid var(--ink-10);
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    animation: rise var(--t-base) var(--ease-out) backwards;
   }
-  .app[data-sheet='hidden'] .grip::after { display: none; }
-  .app[data-sheet='hidden'] .gripLabel {
-    display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--ink); font-size: var(--fs-sm); font-weight: 700;
+  .toolPanel > * { flex-shrink: 0; }
+  /* Части настроек слоя: видна только та, что выбрана в строке инструментов (data-part в DesignPanel и TextPanel). */
+  .toolPanel[data-tool='font'] [data-part]:not([data-part~='font']),
+  .toolPanel[data-tool='fill'] [data-part]:not([data-part~='fill']),
+  .toolPanel[data-tool='style'] [data-part]:not([data-part~='style']),
+  .toolPanel[data-tool='place'] [data-part]:not([data-part~='place']),
+  .toolPanel[data-tool='shape'] [data-part]:not([data-part~='shape']),
+  .toolPanel[data-tool='word'] [data-part]:not([data-part~='word']) { display: none; }
+  /* Кадрирование и замена фото — кнопками строки инструментов */
+  .toolPanel [data-part~='crop'], .toolPanel [data-part~='photo'] { display: none; }
+  .dockErr { margin: 0; padding: 10px 16px 0; color: var(--danger); font-size: var(--fs-xs); }
+
+  .tools { display: flex; padding: 6px 6px 2px; }
+  .toolBtn, .toolDanger {
+    --press: .96;
+    flex: 1 1 0; min-width: 0; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    padding: 0 2px; border: 0; border-radius: var(--r-lg); background: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    font-size: var(--fs-xs) !important; line-height: 1.1;
   }
-  .grip, .left, .section { translate: 0 var(--sheet-dy, 0px); }
-  /* Лист, поднятый пальцем выше своего места, ложится поверх холста; опущенный — уходит под итог. */
-  .left, .section { position: relative; z-index: 2; }
-  /* Шапку редактора тянут как ручку: вертикальный свайп по ней — жест листа, а не прокрутка панели
-     (иначе браузер забирает его под прокрутку и обрывает жест). */
-  .section[data-section='design'] [data-keep] { touch-action: none; }
-  /* Верхняя строка листа («‹ Принт», «1 Вещь») — его ручка: вертикальный свайп по ней тянет лист, а не прокручивает. */
-  :is(.left, .section) [data-pull] { touch-action: none; user-select: none; -webkit-user-select: none; }
+  .toolBtn span, .toolDanger span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toolBtn[aria-pressed='true'] { background: var(--ink); color: #fff !important; font-weight: 700 !important; }
+  .toolDanger { color: var(--danger) !important; }
+  /* Цвет изделия или надписи — кружок в строке, как в панели цвета */
+  .toolSwatch { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18); }
+  .toolBtn[aria-pressed='true'] .toolSwatch { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18), 0 0 0 2px #fff; }
+
+  /* Итог под строкой инструментов: одна лаймовая кнопка, цена — в ней справа (order.module.css) */
+  .footer {
+    position: relative; margin: 0; padding: 4px 12px calc(10px + env(safe-area-inset-bottom));
+    gap: 0; flex-wrap: nowrap; background: #fff; color: var(--ink);
+  }
+  .footer .muted { color: var(--muted); }
+
+  /* Панель «Цвет»: крупные кружки 44 px с подписью */
+  .colorGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 12px 4px; }
+  .colorOpt {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 4px 0; border: 0; background: none; cursor: pointer;
+    font-size: var(--fs-xs) !important; -webkit-tap-highlight-color: transparent;
+  }
+  .colorOpt i { position: relative; width: var(--tap); height: var(--tap); border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18); }
+  .colorOpt[aria-checked='true'] i { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18), 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+  .colorOpt[aria-checked='true'] { font-weight: 700 !important; }
+  .colorOpt span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .colorOpt .swatchCount { top: -4px; right: -6px; }
+
+  /* Окно заказа снизу: размеры, нанесение, итог и кнопка */
+  /* Слой окна сам прозрачный (ловит нажатие мимо), затемнение — тенью листа. Safari красит нижнюю панель по тому,
+     что лежит у нижнего края под закреплённым слоем: там должен быть только белый лист, а не страница с салатовой
+     кнопкой под полупрозрачной подложкой. */
+  .orderBg {
+    position: fixed; inset: 0; z-index: var(--z-modal, 100); display: flex; flex-direction: column; justify-content: flex-end;
+  }
+  .orderSheet {
+    display: flex; flex-direction: column; max-height: 90dvh; background: #fff; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    box-shadow: 0 0 0 100vmax rgb(0 0 0 / .4);
+    animation: sheetIn var(--t-enter) var(--ease-out) backwards, dimIn var(--t-base) var(--ease-out) backwards;
+  }
+  .orderHead { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 12px 4px 16px; }
+  .orderHead .topBtn { background: var(--surface); }
+  .orderTitle { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; line-height: 1.15; }
+  .orderTitle b { font-family: var(--font-head); font-size: var(--fs-lg); font-weight: 900; text-transform: uppercase; }
+  .orderTitle span { font-size: var(--fs-xs); color: var(--muted); }
+  .orderBody {
+    --pad: 12px;
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    display: flex; flex-direction: column; gap: 10px; padding: 8px 12px 12px;
+  }
+  .orderBody > * { flex-shrink: 0; }
 
   .panel { border: 0; border-radius: 0; }
-  .right { display: contents; }
-  /* Каждая вкладка прокручивается в своей строке сетки; прокрутка не утекает на страницу. */
-  .left, .section {
-    grid-area: panel; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-    border: 0; padding: 16px 12px 16px; gap: 8px; background: #fff;
-    border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow-sheet);
-  }
-  .section + .section { border: 0; }
-  /* Слои на телефоне — список внутри шага «Принт», отдельной панели нет. */
-  .app [data-section='layers'] { display: none; }
-  /* Панель — колонка фиксированной высоты: блоки внутри не сжимаются, а прокручиваются. */
-  .left > *, .section > *, .section .full > * { flex-shrink: 0; }
-  /* Шапка редактора слоя прилипает к самому верху своей панели: липкий отступ считается от края
-     внутри padding прокручиваемой панели, поэтому — минус отступ. */
-  .section { --pad: 12px; --edit-top: -16px; }
   .h { margin: 2px 0 0; font-size: var(--fs-sm); }
+  .hNum { display: none; }
   .muted, .err, .warn { font-size: var(--fs-xs); }
-  /* Поле в фокусе не прячется под закреплённую шапку редактора. */
-  .section :is(input, textarea) { scroll-margin-top: 60px; scroll-margin-bottom: 12px; }
-  /* На мобильном разделы — вкладки: сводки не нужны, каждая вкладка показывает своё целиком. */
-  .right[data-editing] .full { display: contents; }
-  .right[data-editing] .summary { display: none; }
-  .right[data-editing] .section:not([data-section='design']) { padding: 16px 12px 16px; }
-  .app[data-tab='garment'] :is([data-section='design'], [data-section='order']),
-  .app[data-tab='design'] :is([data-section='garment'], [data-section='order']),
-  .app[data-tab='order'] :is([data-section='garment'], [data-section='design']) { display: none; }
   /* Сворачивание слоёв — только на десктопе */
   .layers[hidden] { display: flex; }
-
-  .footer { grid-area: footer; position: relative; z-index: 3; margin: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); gap: 10px; flex-wrap: nowrap; }
-  .footer .cta { flex: none; min-height: 44px; padding: 0 14px; font-size: 13px; }
-  /* Под холстом: отмена слева, цвет по центру. Масштаб — жестом двумя пальцами. */
-  .toolbar { --seg-h: 40px; gap: 6px; }
-  .zoom { display: none; }
-  /* Отмена — просто иконки; цвета — на белой «таблетке», как на витрине главной */
-  .history { padding: 0; background: none; }
-  .history button { min-width: 40px; padding: 0; background: none; }
-  .colorBar { padding: 0 6px; overflow: visible; }
-  .colors { gap: 2px; padding: 0; margin: 0; }
-  /* Кружок 22 px, как на витрине, в области нажатия 32 px: цвет рисуется внутренним кругом, сам button прозрачный */
-  .swatch, .swatchActive {
-    width: 32px; height: 32px; background-clip: content-box !important; padding: 5px; box-shadow: none;
-    border: 0; outline: 1px solid rgb(0 0 0 / .18); outline-offset: -6px;
-  }
-  .swatch:hover { transform: none; }
-  .swatchActive { outline: 1.5px solid var(--ink); outline-offset: -2.5px; }
   .swatchCount { top: -2px; right: -2px; }
   .thumb { width: 30px; height: 30px; font-size: 12px; }
-  .sumRow { min-height: 36px; padding: 5px 10px 5px 12px; }
   .btn { padding: 10px 10px; }
+  /* Подсказка — под шапкой конструктора: внизу её закрыли бы панель и итог */
+  .notice { top: calc(var(--tap) + 16px); bottom: auto; }
 }
+@keyframes sheetIn { from { translate: 0 100%; } }
+@keyframes dimIn { from { box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0); } }
 
-/* Узкий телефон (до 360 px): полоса шагов компактнее, чтобы три шага с линиями поместились в ширину */
-@media (max-width: 360px) {
-}
-
-/* Телефон боком: холст слева, панель справа — иначе на холст остаётся полоска в треть экрана. */
+/* Телефон боком: изделие слева, док справа — иначе на изделие остаётся полоска в треть экрана. */
 @media (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
-  .app {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-areas: 'center panel' 'center footer';
-  }
-  .center, .app[data-editing] .center { height: auto; padding-left: max(8px, env(safe-area-inset-left)); }
-  .app[data-kb] .center { height: auto; }
-  .grip { display: none; }
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .dock { min-height: 0; margin-top: 0; border-radius: 0; overflow-y: auto; }
+  .sidesFloat { bottom: 10px; }
+  .toolPanel { max-height: none; }
 }
 
 .layers[hidden] { display: none; }
@@ -496,7 +503,7 @@
 }
 .app button:not(:disabled):not([data-still]):active { scale: var(--press, .975); transition-duration: var(--t-press); }
 .app :is(input, textarea, select) { transition: box-shadow var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out); }
-.cta, .btn, .btnDanger, .back { --press: .985; }
+.cta, .btn, .btnDanger { --press: .985; }
 
 /* Появление колонок при загрузке — лёгкой волной слева направо */
 .left, .center, .right { animation: rise var(--t-enter) var(--ease-out) backwards; }
@@ -522,12 +529,6 @@
 .modalBg[data-leaving] { pointer-events: none; animation: fadeOut var(--t-exit) var(--ease-in) forwards; }
 .modalBg[data-leaving] .modal { animation: modalOut var(--t-exit) var(--ease-in) forwards; }
 
-/* Телефон: при смене вкладки панель появляется заново (display: none → block перезапускает анимацию) */
-@media (max-width: 900px) {
-  .left, .section { animation: rise var(--t-base) var(--ease-out) backwards; }
-  .right { animation: none; }
-  .modal { animation-name: modalIn; }
-}
 
 /* Полосы прокрутки не показываем: прокрутка и свайп работают как обычно, без всплывающего ползунка */
 :global(html):has(.app), :global(html):has(.app) :global(body), .app, .app * { scrollbar-width: none; -ms-overflow-style: none; }

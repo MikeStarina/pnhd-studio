@@ -12,7 +12,7 @@ test('шаг сверху прокручивает только панель: ш
   const guide = page.getByRole('navigation', { name: 'Как заказать' });
   await guide.getByRole('button', { name: /Положи в корзину/ }).click();
   // Размеры не выбраны — шаг ведёт к ним в левую колонку. Ждём, пока панель докрутится до раздела и остановится.
-  const panel = page.locator('[data-section="sizes"]').locator('..');
+  const panel = page.locator('[data-section="garment"]');
   const scrollTop = () => panel.evaluate((el) => el.scrollTop);
   await expect.poll(async () => {
     const before = await scrollTop();

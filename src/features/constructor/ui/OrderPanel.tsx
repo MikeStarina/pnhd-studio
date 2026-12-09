@@ -128,16 +128,16 @@ export function MethodPicker() {
 
 /**
  * Размеры с количеством и набранное по цветам. На компьютере — в левой колонке под изделием (всё про вещь — в одном месте),
- * на телефоне — отдельный шаг «Размеры» с номером.
+ * на телефоне — в окне заказа.
  */
-export function SizesPanel({ variant, price, onSizeChart, step, card }: {
+export function SizesPanel({ variant, price, onSizeChart, card, need = 0 }: {
   variant: GarmentVariant | null;
   price: Price | null;
   onSizeChart: () => void;
-  /** Номер шага в заголовке — только на телефоне, где размеры — свой шаг. */
-  step?: number;
   /** Компьютер: размеры — раздел карточки вещи. Подпись — как у строк карточки, набранное по цветам — сразу под сеткой. */
   card?: boolean;
+  /** Звали к размерам, а их нет: подсказка и подсвеченные «+». Новое значение заново проигрывает подсказку. */
+  need?: number;
 }) {
   const sizes = useConstructor(selectSizes);
   const quantities = useConstructor((st) => st.quantities);
@@ -158,7 +158,7 @@ export function SizesPanel({ variant, price, onSizeChart, step, card }: {
   return (
     <>
       <div className={o.subRow}>
-        <h2 className={card ? o.cardLabel : s.h} style={{ margin: 0 }}>{step && <span className={s.hNum} aria-hidden>{step}</span>}Размеры</h2>
+        <h2 className={card ? o.cardLabel : s.h} style={{ margin: 0 }}>Размеры</h2>
         {garment && variant?.sizes.some((size) => LETTER_SIZE.test(size)) && (
           sizeChartFor(garment) ? (
             <button type="button" className={o.chartLink} aria-haspopup="dialog" onClick={onSizeChart}>
@@ -176,6 +176,7 @@ export function SizesPanel({ variant, price, onSizeChart, step, card }: {
       {variant && garment && garment.variants.length > 1 && (
         <p className={o.forColor}><i style={{ background: variant.hex }} />Для&nbsp;цвета «{variant.colorName}»</p>
       )}
+      {need > 0 && !curQty && <p key={need} className={o.need} role="status">Выбери размер: нажми&nbsp;«+»</p>}
       {copyFrom.length > 0 && (
         <div className={o.copy}>
           <span className={o.note}>Те&nbsp;же размеры, что&nbsp;у:</span>
@@ -188,7 +189,10 @@ export function SizesPanel({ variant, price, onSizeChart, step, card }: {
         </div>
       )}
       {/* Детские размеры с ростом («10-12 лет 128-134 см») длинные: в узкой колонке — по одному в ряд */}
-      <div className={o.sizes} data-long={variant?.sizes.some((z) => splitSize(z)[1]) ? '' : undefined}>
+      <div
+        className={o.sizes} data-long={variant?.sizes.some((z) => splitSize(z)[1]) ? '' : undefined}
+        data-need={need > 0 && !curQty ? '' : undefined}
+      >
         {variant?.sizes.map((size) => {
           const q = sizes[size] ?? 0;
           const [main, sub] = splitSize(size);

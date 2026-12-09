@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { layerCount, openConstructor } from './helpers';
+import { layerCount, openConstructor, openPanel, openTemplates, showColors } from './helpers';
 
 /** Свой каталог: у худи две модели по два цвета — тест не зависит от того, что сейчас в продаже. */
 const product = (slug: string, type: string, name: string, color: string, stageColor: string) => ({
@@ -34,12 +34,12 @@ async function composeDesign(page: Page, isMobile: boolean) {
   const target = models(page).nth(1);
   const chosenModel = (await target.getAttribute('title')) ?? '';
   await target.click();
+  await showColors(page);
   await expect(colors(page)).toHaveCount(2);
   await colors(page).nth(1).click();
   const chosenColor = (await colors(page).and(page.locator('[aria-checked=true]')).getAttribute('aria-label')) ?? '';
 
-  if (isMobile) await page.getByRole('button', { name: 'Добавить принт' }).click();
-  await page.getByRole('button', { name: /Готовые\sпринты/ }).first().click();
+  await openTemplates(page, isMobile);
   const dialog = page.getByRole('dialog', { name: 'Готовые принты' });
   await dialog.getByRole('button', { name: /Снимок\sс\sподписью/ }).click();
   await expect.poll(() => layerCount(page)).toBeGreaterThan(0);
@@ -48,9 +48,11 @@ async function composeDesign(page: Page, isMobile: boolean) {
 }
 
 async function expectRestored(page: Page, want: { chosenModel: string; chosenColor: string }) {
+  await openPanel(page, 'Вещь');
   await expect(models(page).and(page.locator('[aria-checked=true]'))).toHaveAttribute('title', want.chosenModel);
-  await expect(colors(page).and(page.locator('[aria-checked=true]'))).toHaveAttribute('aria-label', want.chosenColor);
   await expect(page.getByRole('radiogroup', { name: 'Тип изделия' }).getByRole('radio', { name: /Худи/ })).toHaveAttribute('aria-checked', 'true');
+  await showColors(page);
+  await expect(colors(page).and(page.locator('[aria-checked=true]'))).toHaveAttribute('aria-label', want.chosenColor);
 }
 
 test('«Продолжить» возвращает выбранные модель и цвет, а не первые в каталоге', async ({ page, isMobile }) => {
