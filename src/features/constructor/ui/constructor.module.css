@@ -198,9 +198,13 @@
 }
 .livePhotos:hover { border-color: var(--ink); }
 .livePhotos:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-/* Телефон: изделие занимает всё поле — только иконка, подпись остаётся для читалок через aria-label */
+/* Телефон: изделие занимает всё поле — только иконка, подпись остаётся для читалок через aria-label.
+   Круг — как отмена слева, и стоит ровно под корзиной строки конструктора (середина 44-px кнопки), а не у края. */
 @media (max-width: 900px) {
-  .livePhotos { top: 4px; right: 4px; width: 40px; min-height: 40px; padding: 0; justify-content: center; }
+  .livePhotos {
+    top: 4px; right: calc(var(--canvas-edge) + (var(--tap) - 40px) / 2); width: 40px; min-height: 40px; padding: 0;
+    justify-content: center; border: 0; box-shadow: 0 1px 3px rgb(0 0 0 / .12);
+  }
   .livePhotos span { display: none; }
 }
 .dropHint { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 6px 12px; border-radius: var(--r-ctl); background: var(--ink); color: #fff; font-size: 12px; font-weight: 800; text-transform: uppercase; pointer-events: none; z-index: 2; }
