@@ -34,6 +34,7 @@ export function ConstructorWithCart() {
   params.current ??= { edit: search.get('edit'), replace: search.get('replace'), product: search.get('product') };
   const { edit, replace, product } = params.current;
   // Позиции из ссылки ?edit= может уже не быть (удалена, «Назад» после сохранения) — тогда это обычное добавление.
+  const cartCount = useAppSelector((s) => (s.cart.order?.length ?? 0) + s.cartDesigns.items.length);
   const editFound = useAppSelector((s) => !!edit && (!s.cartDesigns.hydrated || s.cartDesigns.items.some((d) => d.id === edit)));
 
   const initial = async (garments: Garment[]): Promise<{ start?: DraftState; notice?: string }> => {
@@ -83,6 +84,7 @@ export function ConstructorWithCart() {
       initial={edit || replace ? initial : undefined}
       draftScope={edit ? `edit:${edit}` : replace ? `replace:${replace}` : undefined}
       addLabel={editFound ? 'Сохранить в корзине' : undefined}
+      cartCount={cartCount}
     >
       {added && (
         <AddedPrompt

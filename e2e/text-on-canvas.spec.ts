@@ -45,7 +45,8 @@ test('новый текст набирают прямо на макете: по�
   // Текст по умолчанию выделен: набор его заменяет.
   await page.keyboard.type('Пинхэд');
   await expect(editor(page)).toHaveValue('Пинхэд');
-  await expect(page.getByRole('button', { name: /Править\sна\sмакете/ })).toContainText('Пинхэд');
+  // На телефоне кнопки «Править на макете» нет: набор начинают нажатием по надписи.
+  if (!isMobile) await expect(page.getByRole('button', { name: /Править\sна\sмакете/ })).toContainText('Пинхэд');
 
   // Поле лежит на самой надписи: середины совпадают с точностью до пары пикселей.
   await page.waitForTimeout(700); // приближение камеры к принту на телефоне
@@ -68,6 +69,7 @@ test('Esc заканчивает набор, слой остаётся выбр�
 });
 
 test('кнопка «Править на макете» в панели начинает набор', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'на телефоне кнопки нет: набор начинают нажатием по надписи');
   await addText(page, isMobile);
   await page.keyboard.press('Escape');
   await expect(editor(page)).toHaveCount(0);

@@ -149,11 +149,11 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
           <div className={d.editHead} data-keep>
             <span className={d.chip}>
               <span className={d.chipIcon}><Icon name="brush" size={18} /></span>
-              Готовый принт,
-              <span className={d.chipSide}>{SIDE_TAB[side].toLowerCase()}</span>
+              Готовый принт
+              <span className={d.chipSide}>, {SIDE_TAB[side].toLowerCase()}</span>
             </span>
-            <button type="button" className={d.doneBtn} onClick={() => selectLayer(null)} title="Готово (Esc)">
-              <Icon name="checkMark" size={18} />Готово
+            <button type="button" className={d.doneBtn} onClick={() => selectLayer(null)} title="Готово (Esc)" aria-label="Готово">
+              <Icon name="checkMark" size={18} /><Icon name="check" size={20} />Готово
             </button>
           </div>
           {/* Пустое место под фото — главное действие с готовым принтом, без лишнего шага. */}
@@ -211,11 +211,11 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
           <div className={d.editHead} data-keep>
             <span className={d.chip}>
               <span className={d.chipIcon}><Icon name={selected.kind === 'text' ? 'text' : 'image'} size={18} /></span>
-              {`${kindLabel},`}
-              <span className={d.chipSide}>{SIDE_TAB[side].toLowerCase()}</span>
+              {kindLabel}
+              <span className={d.chipSide}>, {SIDE_TAB[side].toLowerCase()}</span>
             </span>
-            <button type="button" className={d.doneBtn} onClick={() => selectLayer(null)} title="Готово (Esc)">
-              <Icon name="checkMark" size={18} />Готово
+            <button type="button" className={d.doneBtn} onClick={() => selectLayer(null)} title="Готово (Esc)" aria-label="Готово">
+              <Icon name="checkMark" size={18} /><Icon name="check" size={20} />Готово
             </button>
           </div>
 

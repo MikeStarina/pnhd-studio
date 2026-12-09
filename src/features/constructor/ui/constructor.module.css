@@ -205,7 +205,7 @@
 }
 .dropHint { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 6px 12px; border-radius: var(--r-ctl); background: var(--ink); color: #fff; font-size: 12px; font-weight: 800; text-transform: uppercase; pointer-events: none; z-index: 2; }
 
-.back, .grip { display: none; }
+.steps, .grip, .topBar { display: none; }
 
 /* Кнопки — как «Сделать заказ» / «Проконсультироваться» на сайте */
 
@@ -301,9 +301,11 @@
     /* Быстрые тапы по цветам и моделям не должны превращаться в зум двойным тапом; щипок остаётся. */
     touch-action: manipulation;
     /* Холст на телефоне: высота по режиму листа и поле у вкладок сторон и панели под холстом. */
-    --canvas-h: 54dvh;
-    --canvas-h-order: 44dvh;
-    --canvas-h-sheet: 32dvh;
+    /* Строка конструктора (назад, модель, корзина) лежит в поле холста: к его высоте прибавлена её высота --top-h. */
+    --top-h: 48px;
+    --canvas-h: calc(54dvh + var(--top-h));
+    --canvas-h-order: calc(44dvh + var(--top-h));
+    --canvas-h-sheet: calc(32dvh + var(--top-h));
     --canvas-edge: 8px;
   }
   /* Пока открыта клавиатура — ровно в видимой области над ней, поверх шапки сайта: иначе шапка + конструктор
@@ -313,12 +315,25 @@
     height: var(--vvh, 100dvh); background: #fff;
   }
 
-  /* Строка «назад» в начале листа: шагов на телефоне нет, вперёд ведёт кнопка итога */
-  .back {
-    display: flex; align-items: center; gap: 6px; width: 100%; min-height: var(--tap); margin: -4px 0 0; padding: 0; border: 0; border-bottom: 1px solid var(--line);
-    background: transparent; color: var(--ink) !important; font-size: var(--fs-sm); font-weight: 700; text-align: left; cursor: pointer;
+  /* Шаги в начале листа (вариант Б, 08.12): «1 Вещь», «2 Принт», «3 Размеры». Строка липнет к верху своей панели
+     и служит ручкой листа ([data-pull]). Пройденный шаг — с галочкой, открытый — графитовый. */
+  .steps {
+    display: flex; gap: 6px; position: sticky; top: -16px; z-index: 3; margin: -16px -12px 0; padding: 16px 12px 8px;
+    background: #fff; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   }
-  .backMeta { min-width: 0; margin-left: auto; overflow: hidden; color: var(--muted); font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
+  .step, .stepOn {
+    --press: .985;
+    flex: 1 1 0; min-width: 0; min-height: 36px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px;
+    border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--muted) !important; cursor: pointer;
+    font-size: var(--fs-xs) !important; font-weight: 700 !important; text-transform: uppercase; letter-spacing: var(--tracking-caps, .06em);
+    white-space: nowrap; -webkit-tap-highlight-color: transparent;
+  }
+  .step:has(svg) { color: var(--ink) !important; }
+  .stepOn { background: var(--ink); color: #fff !important; }
+  /* Строка шагов заменяет заголовок «1 Вещь» колонки компьютера */
+  .left > .h { display: none; }
+  /* Номер шага уже на кнопке шага — в заголовках разделов («Принт: перед», «Размеры») он не повторяется */
+  .hNum { display: none; }
 
   .center {
     /* Холст ограничен высотой, а не шириной: изделие вписывается по высоте, поэтому высоту отдаём ему,
@@ -354,14 +369,40 @@
   .app[data-kb] { grid-template-rows: minmax(0, 1fr) 0 auto 0; }
   .app[data-kb] .center { height: auto; min-height: 0; transition: none; }
   .app[data-kb] .section { --edit-top: -8px; padding-top: 8px; padding-bottom: 8px; }
-  .app[data-kb] :is(.sides, .toolbar, .grip, .footer) { display: none; }
+  .app[data-kb] :is(.sides, .toolbar, .grip, .footer, .topBar) { display: none; }
   /* Набор на макете: «Готово» дублирует галочку над клавиатурой iOS — лист прячется целиком, экран отдан изделию. */
   .app[data-kb]:has([data-canvas-text]:focus) .section { display: none; }
 
-  .sides { align-self: stretch; margin-inline: var(--canvas-edge); }
-  .toolbar { margin-inline: var(--canvas-edge); }
+  /* Под изделием одна строка: стороны и цвет (вариант Б, 08.12). Отмена — иконками в левом верхнем углу поля,
+     там у изделия пусто. */
+  .center {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'top top' 'stage stage' 'sides colors'; column-gap: 6px;
+  }
+  /* Шапка конструктора вместо шапки сайта (вариант Б, 08.12): круглые белые кнопки по краям, модель и цвет по центру */
+  .topBar { grid-area: top; display: flex; align-items: center; gap: 8px; padding: 4px var(--canvas-edge) 4px; }
+  .topBtn {
+    position: relative; flex: none; width: var(--tap); height: var(--tap); display: grid; place-items: center;
+    border: 0; border-radius: 50%; background: #fff; color: var(--ink) !important; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .topCount {
+    position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px;
+    background: var(--lime); color: var(--ink); font-size: var(--fs-xs); font-weight: 700; line-height: 20px; text-align: center;
+  }
+  .topTitle { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.15; text-align: center; }
+  .topTitle b {
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-family: var(--font-head); font-size: var(--fs-lg); font-weight: 900; text-transform: uppercase;
+  }
+  .topTitle span { font-size: var(--fs-xs); color: var(--muted); }
+  .stage, .stageDrop { grid-area: stage; }
+  .toolbar { display: contents; }
+  .sides { grid-area: sides; align-self: center; margin-left: var(--canvas-edge); min-width: 0; }
+  .colorBar { grid-area: colors; align-self: center; margin-right: var(--canvas-edge); max-width: 132px; }
+  .history { position: absolute; top: calc(var(--tap) + 12px); left: 4px; z-index: 2; height: auto; }
   .stage, .stageDrop { border-radius: 0; }
-  .tab, .tabActive { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 3px 2px; font-size: var(--fs-xs); }
+  .tab, .tabActive { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 3px 2px; font-size: var(--fs-xs); letter-spacing: .02em; }
   /* Область нажатия стороны — 44 px при плашке 32 px */
   .tab::after, .tabActive::after { content: ''; position: absolute; inset: -6px 0; }
 
@@ -425,14 +466,21 @@
   /* Сворачивание слоёв — только на десктопе */
   .layers[hidden] { display: flex; }
 
-  .footer { grid-area: footer; position: relative; z-index: 3; margin: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); gap: 10px; flex-wrap: nowrap; }
-  .footer .cta { flex: none; min-height: 44px; padding: 0 14px; font-size: 13px; }
+  /* Итог — не отдельная тёмная полоса, а низ листа: одна кнопка на всю ширину, цена — в ней справа (order.module.css). */
+  .footer {
+    grid-area: footer; position: relative; z-index: 3; margin: 0; padding: 4px 12px calc(10px + env(safe-area-inset-bottom));
+    gap: 0; flex-wrap: nowrap; background: #fff; color: var(--ink);
+  }
+  .footer .muted { color: var(--muted); }
   /* Под холстом: отмена слева, цвет по центру. Масштаб — жестом двумя пальцами. */
   .toolbar { --seg-h: 40px; gap: 6px; }
   .zoom { display: none; }
   /* Отмена — просто иконки; цвета — на белой «таблетке», как на витрине главной */
-  .history { padding: 0; background: none; }
-  .history button { min-width: 40px; padding: 0; background: none; }
+  /* Отмена лежит поверх поля: белые круги, чтобы не терялись на тёмной ткани, когда изделие приближено к принту */
+  .history { padding: 0; gap: 8px; background: none; overflow: visible; }
+  .history button { width: 40px; min-width: 40px; height: 40px; padding: 0; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+  /* Недоступная кнопка — белый круг с бледной стрелкой: полупрозрачный круг на тёмной ткани выглядел бы серым пятном */
+  .history button:disabled { opacity: 1; color: var(--line); }
   .colorBar { padding: 0 6px; overflow: visible; }
   /* Лента цветов прокручивается вбок и потому режет и по вертикали: запас сверху и снизу — под значок количества. */
   .colors { gap: 2px; padding: 8px 4px; margin: -8px -4px; }
@@ -499,7 +547,7 @@
 }
 .app button:not(:disabled):not([data-still]):active { scale: var(--press, .975); transition-duration: var(--t-press); }
 .app :is(input, textarea, select) { transition: box-shadow var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out); }
-.cta, .btn, .btnDanger, .back { --press: .985; }
+.cta, .btn, .btnDanger { --press: .985; }
 
 /* Появление колонок при загрузке — лёгкой волной слева направо */
 .left, .center, .right { animation: rise var(--t-enter) var(--ease-out) backwards; }

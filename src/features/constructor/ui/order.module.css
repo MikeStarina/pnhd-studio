@@ -117,8 +117,13 @@
 .footer { padding-left: 16px; padding-right: 16px; flex-wrap: nowrap; }
 .button:hover { background: var(--lime-hover); }
 .button[aria-busy] { cursor: progress; }
+/* Телефон: цена лежит поверх правого края кнопки и в её подпись не входит — кнопку называет только действие. */
 @media (max-width: 900px) {
   .footer { padding-left: 12px; padding-right: 12px; }
+  .button { flex: 1; min-height: var(--submit-height, 56px); padding: 0 120px 0 20px; text-align: left; font-size: var(--fs-sm); }
+  .footerPrice { position: absolute; top: 4px; bottom: calc(10px + env(safe-area-inset-bottom)); right: 32px; z-index: 1; justify-content: center; pointer-events: none; }
+  .sum { color: var(--ink); font-size: var(--fs-lg); }
+  .footerPrice .sub2 { display: none; }
 }
 
 /* Средние экраны: колонка уже — сумма и кнопка помельче, чтобы не наезжали друг на друга */
