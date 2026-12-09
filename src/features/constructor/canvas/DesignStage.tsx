@@ -89,7 +89,7 @@ const LIME = '#b4fb53';
 const INK = '#000000';
 
 /** apiRef — обычный проп, а не ref: next/dynamic не пробрасывает ref в ленивый компонент. */
-export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = false, onCrop }: {
+export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = false, insetBottom = 0, onCrop }: {
   apiRef: RefObject<DesignStageHandle>;
   /** Масштаб, которым управляет родитель (кнопки вне холста). Без него — внутреннее состояние. */
   zoom?: number;
@@ -98,6 +98,8 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   empty?: { onUpload: () => void; dragging?: boolean };
   /** Приблизить холст к зоне печати (пока редактируют слой); переход — плавный. */
   focus?: boolean;
+  /** Низ поля, закрытый панелью поверх него (px): холст рисуется и там, но изделие встаёт выше. */
+  insetBottom?: number;
   /** Открыть кадрирование картинки (id слоя) — кнопка в рамке выделения. */
   onCrop?: (id: string) => void;
 }) {
@@ -333,13 +335,13 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
       const { width, height } = e.contentRect;
       const ratio = FRAME.h / FRAME.w;
       // Нижний предел небольшой: над экранной клавиатурой холст ужимается сильно.
-      const w = Math.max(120, Math.min(width, height / ratio));
+      const w = Math.max(120, Math.min(width, (height - insetBottom) / ratio));
       setSize({ w, h: w * ratio });
       setBox({ w: Math.max(w, width), h: Math.max(w * ratio, height) });
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [insetBottom]);
 
   const pa = garment ? printAreaFor(garment, side) : null;
   // Контур зоны в пикселях холста относительно её левого верхнего угла (прямоугольник, если контура нет).
@@ -508,7 +510,9 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   // Вид холста в координатах сцены (box): масштаб k и положение начала кадра. Кадр по центру холста;
   // в приближении — как можно шире, но без пустоты сбоку там, где изделие могло бы её закрыть.
   const ox = (box.w - size.w) / 2;
-  const oy = (box.h - size.h) / 2;
+  /** Видимая высота холста: без низа, закрытого панелью. */
+  const viewH = box.h - insetBottom;
+  const oy = (viewH - size.h) / 2;
   const clampR = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
   /** Где может стоять край кадра длиной full на холсте длиной vis: закрывает холст целиком или целиком на нём. */
   const span = (vis: number, full: number): [number, number] => [Math.min(0, vis - full), Math.max(0, vis - full)];
@@ -522,7 +526,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
     const focusFit = Math.min(
       FOCUS_MAX,
       (FOCUS_FILL * box.w) / area.w,
-      fa && fa.h > 0 ? (box.h - FOCUS_TOP - FOCUS_BOTTOM - 40) / (fa.h * area.h) : Infinity,
+      fa && fa.h > 0 ? (viewH - FOCUS_TOP - FOCUS_BOTTOM - 40) / (fa.h * area.h) : Infinity,
       fa && fa.w > 0 ? (FOCUS_FILL * box.w) / (fa.w * area.w) : Infinity,
     );
     const base = Math.max(1, isSleeve(side) ? fit : 1, withFocus ? focusFit : 1);
@@ -531,14 +535,14 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
     const [minX, maxX] = span(box.w, size.w * k);
     const bx = clampR(box.w / 2 - (area.x + area.w / 2) * k, minX, maxX);
     let [minY, maxY] = span(box.h, size.h * k);
-    let by = clampR(box.h / 2 - (area.y + area.h / 2) * k, minY, maxY);
+    let by = clampR(viewH / 2 - (area.y + area.h / 2) * k, minY, maxY);
     if (withFocus) {
       // Камера по высоте — на принт (середина между полями), но зона печати не уходит от полей внутрь:
       // сверху hi — верх зоны у верхнего поля, снизу lo — низ зоны у нижнего. Пальцем по фону — в этих же пределах.
       const anchor = fa?.v ?? 0.5;
-      const mid = FOCUS_TOP + (box.h - FOCUS_TOP - FOCUS_BOTTOM) / 2;
+      const mid = FOCUS_TOP + (viewH - FOCUS_TOP - FOCUS_BOTTOM) / 2;
       const hi = FOCUS_TOP - area.y * k;
-      const lo = box.h - FOCUS_BOTTOM - (area.y + area.h) * k;
+      const lo = viewH - FOCUS_BOTTOM - (area.y + area.h) * k;
       by = lo > hi ? (lo + hi) / 2 : clampR(mid - (area.y + anchor * area.h) * k, lo, hi);
       minY = Math.min(by, lo);
       maxY = Math.max(by, hi);

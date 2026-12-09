@@ -99,19 +99,45 @@ export const chosenModel = (page: Page) =>
     // Пока список сворачивается, в DOM ещё и пункт, и строка: строка — раньше по порядку.
     .first();
 
+/** Кнопка строки инструментов внизу экрана телефона: главная строка или строка выбранного слоя. */
+export const tool = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: /^(Инструменты|Настройки принта)$/ }).getByRole('button', { name, exact: true });
+
+/** Телефон: открывает панель инструмента, если она закрыта. На компьютере строки инструментов нет — ничего не делает. */
+export async function openPanel(page: Page, name: string) {
+  const button = tool(page, name);
+  if ((await button.isVisible()) && (await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+}
+
+/** Цвета изделия. На телефоне они в панели «Цвет». */
+export async function showColors(page: Page) {
+  const group = page.getByRole('radiogroup', { name: 'Цвет изделия' });
+  await openPanel(page, 'Цвет');
+  await expect(group).toBeVisible();
+  return group;
+}
+
+/** Каталог готовых принтов: на телефоне — «Принты» в строке инструментов. */
+export const openTemplates = (page: Page, isMobile: boolean) =>
+  (isMobile ? tool(page, 'Принты') : page.getByRole('button', { name: /Готовые\sпринты/ }).first()).click();
+
 /** Главная кнопка внизу: её подпись ведёт по шагам. */
 export const mainButton = (page: Page, name: RegExp) => page.getByRole('button', { name }).last();
 
-/** Размеры → «В корзину». Пока размеры не выбраны, главная кнопка ведёт к размерам. */
+/**
+ * Размеры → «В корзину». Пока размеры не выбраны, главная кнопка ведёт к размерам; на телефоне «В корзину»
+ * сначала открывает окно заказа с размерами.
+ */
 export async function addToCart(page: Page, sizes: Record<string, number>) {
-  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
+  await mainButton(page, /Выбрать\sразмеры|^В\sкорзину/i).click({ force: true });
   for (const [size, qty] of Object.entries(sizes)) {
     const plus = page.getByRole('button', { name: `Больше ${size}`, exact: true });
     await plus.scrollIntoViewIfNeeded();
     for (let i = 0; i < qty; i++) await plus.click();
   }
   // Точное имя: шаг подсказки «Положи в корзину» тоже содержит «в корзину».
-  await page.getByRole('button', { name: 'В корзину', exact: true }).click();
+  // На телефоне под окном заказа остаётся кнопка строки итога: нужна последняя — в окне.
+  await page.getByRole('button', { name: 'В корзину', exact: true }).last().click();
   await expect(page.getByRole('dialog', { name: 'Добавлено в корзину' })).toBeVisible({ timeout: 90_000 });
 }
 

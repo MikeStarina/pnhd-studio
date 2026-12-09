@@ -51,6 +51,11 @@
 }
 .step button:not(:disabled):hover { background: var(--lime-soft); }
 .step button:disabled { opacity: var(--disabled-opacity, .4); cursor: default; }
+/* Позвали к размерам, а они не выбраны: строка-подсказка под заголовком и салатовые «+» — куда нажать, без рамки
+   вокруг блока. Подсказка коротко вздрагивает при каждом новом зове (reduced motion гасит это правилом .app). */
+.need { margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--danger); animation: needNudge var(--t-base) var(--ease-out); }
+.sizes[data-need] .step button:last-child { background: var(--lime); border-color: var(--ink); }
+@keyframes needNudge { 25% { translate: -4px 0; } 50% { translate: 4px 0; } 75% { translate: -2px 0; } }
 .step input {
   width: 100%; min-width: 0; box-sizing: border-box; padding: 0; text-align: center; border: 0; background: transparent;
   font: inherit; font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; -moz-appearance: textfield;

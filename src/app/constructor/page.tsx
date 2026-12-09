@@ -1,10 +1,15 @@
 import { SITE_INFO } from '@/app/constants';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
 import { ConstructorWithCart } from './ConstructorWithCart';
 import styles from './page.module.css';
 import { ogImageHref } from '@/components/site/links';
 import MarkupScript from '@/components/shared-components/markup-script/markup-script';
+
+/* Телефон: строка состояния сверху — в цвет поля изделия (--color-surface), а не белая, как на остальном сайте */
+export const viewport: Viewport = {
+  themeColor: [{ media: '(max-width: 900px)', color: '#f4f4f4' }, { color: '#ffffff' }],
+};
 
 export const metadata: Metadata = {
   title: 'Конструктор одежды с принтом онлайн в СПб | Пинхэд Студия',

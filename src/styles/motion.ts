@@ -38,9 +38,3 @@ export const SPRING_VISUAL_PART = 0.5;
 export const BREATH_DIM = 0.35;
 /** Откуда «выпрыгивает» знак успеха: меньше и с наклоном */
 export const POP_FROM = { scale: 0.85, rotate: -12 } as const;
-
-/**
- * Лист настроек на телефоне (как в iOS): доезжает до положения пружиной почти без отскока; бросок пальцем
- * передаётся пружине как начальная скорость.
- */
-export const SHEET_SPRING = { type: 'spring', visualDuration: 0.35, bounce: 0.12 } as const;

@@ -23,5 +23,9 @@
 /* Телефон: вместо шапки сайта — своя строка конструктора (назад, модель, корзина), экран отдан изделию */
 @media (max-width: 900px) {
   .page { --constructor-height: 100dvh; }
+  /* Полосы браузера в цвет краёв конструктора: сверху поле изделия (серое, html), снизу — белый док (body виден только
+     под конструктором, за нижней панелью Safari). */
+  :global(html):has(.page) { background-color: var(--color-surface); }
+  :global(body):has(.page) { --color-page: var(--color-white); background-color: var(--color-page); }
   :global(body):has(.page) :is([data-source='header'], [data-promo-bar]) { display: none; }
 }

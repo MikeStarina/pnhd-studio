@@ -259,26 +259,9 @@
 
 /* ─── Мобильный вид: всё под палец (область нажатия не меньше 44 px) ─── */
 @media (max-width: 900px) {
-  /* Редактор на телефоне (08.12): отдельной шапки нет — от неё остаётся «Готово», чёрный круг 44 px с галочкой
-     в конце первой строки настроек (у текста — ленты шрифтов). Шапка — нулевой высоты и липнет к верху листа, кнопка
-     лежит поверх ленты; белый край слева прячет уходящие под неё карточки. */
-  .editHead {
-    top: var(--edit-top, 0px); height: 0; margin: 0; padding: 0; border: 0; background: none; z-index: 3;
-  }
-  .editHead .chip { display: none; }
-  .doneBtn {
-    position: absolute; top: 14px; right: -2px; width: var(--tap); min-height: var(--tap); height: var(--tap); padding: 0;
-    border: 0; border-radius: 50%; background: var(--ink); color: #fff !important; font-size: 0;
-    box-shadow: 0 0 0 14px #fff;
-  }
-  .body:has(.fontStrip) .doneBtn { box-shadow: 0 0 0 14px #fff, -20px 0 12px 8px #fff; }
-  /* У картинки и готового принта первая строка (подсказка, «Кадрировать») уступает место кнопке */
-  .body:not(:has(.textBlocks)) > .editHead + * { margin-right: calc(var(--tap) + 16px); }
-  .doneBtn:hover { background: var(--ink); }
-  .doneBtn svg:nth-of-type(1) { display: none; }
-  .doneBtn svg:nth-of-type(2) { display: block; width: 24px; height: 24px; }
-  /* Свёрнутый лист: от настроек текста остаётся лента шрифтов с «Готово» */
-  :global([data-sheet='min']) .textBlocks > :not(:nth-child(2)) { display: none; }
+  /* Настройки слоя на телефоне (вариант А, 09.12) — в панели инструмента под изделием: шапки с «Готово» нет,
+     назад и удаление — в строке инструментов. */
+  .editHead { display: none; }
   .body { gap: 10px; }
   .badge { padding: 8px 10px; }
 
@@ -287,47 +270,33 @@
   .card { min-height: 84px; padding: 10px 12px; }
   .cardPrimary { min-height: 72px; padding: 10px 12px; }
 
-  /* Настройки текста (вариант А2, 08.12): всё на одном листе без вкладок — лента шрифтов «Аа», ряд цветов,
-     начертание и выравнивание, форма. Сам текст правят на макете — кнопки входа в набор на телефоне нет. */
+  /* Части настроек текста (шрифт, цвет, стиль) — каждая в своей панели; подписи блоков дублировали бы кнопку строки. */
   .textBlocks { display: flex; flex-direction: column; gap: 12px; }
   .block { gap: 8px; padding-top: 0; border-top: 0; }
   .block .sub { display: none; }
-  .textBlocks > :nth-child(2) { order: 1; }
-  .textBlocks > :nth-child(3) { order: 2; }
-  .textBlocks > :nth-child(1) { order: 3; }
-  .textBlocks > :nth-child(4) { order: 4; }
+  /* Сам текст правят на макете: вход в набор — кнопка «Править» в строке инструментов */
   .textEdit { display: none; }
   .segBtn, .segBtn.compact { height: var(--tap); }
   .placeBtn { min-height: var(--tap); }
-  /* Набор текста на макете (клавиатура открыта — data-kb у конструктора): от панели остаётся шапка с «Готово»,
-     всё остальное место — изделию. Вкладки и настройки вернутся, когда клавиатура закроется. */
-  [data-kb] .body > :not(.editHead) { display: none; }
 
-  /* Шрифты: одна строка карточек «Аа» в своём шрифте, лента прокручивается вбок; название — в подписи для читалок */
+  /* Шрифты: плитки в две колонки, на каждой — текст надписи этим шрифтом и название */
   .desktopFont { display: none; }
-  .fontStrip {
-    display: grid; grid-auto-flow: column; grid-template-rows: 52px; grid-auto-columns: 76px; gap: 8px;
-    overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain;
-    /* справа лента заканчивается до кнопки «Готово» */
-    margin: 0 calc(-1 * var(--pad, 16px)); padding: 2px calc(var(--pad, 16px) + var(--tap) + 8px) 2px var(--pad, 16px); scrollbar-width: none; -webkit-overflow-scrolling: touch;
-  }
-  .fontStrip::-webkit-scrollbar { display: none; }
-  .fontCard, .fontCardActive { min-height: 52px; padding: 0; align-items: center; scroll-snap-align: start; }
+  .fontStrip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .fontCard, .fontCardActive { min-height: 64px; padding: 8px 12px; justify-content: center; gap: 2px; }
   .fontCardActive { background: var(--ink); color: #fff; box-shadow: none; }
-  .fontCardPreview, .fontCardName { display: none; }
-  .fontCardAa { display: block; font-size: 22px; line-height: 1; }
+  .fontCardPreview { font-size: 22px; line-height: 1.15; }
+  .fontCardActive .fontCardName { color: rgb(255 255 255 / .64); }
 
-  /* Цвета: кружок 32 px в области нажатия 44 px, один ряд, прокручивается вбок. «Свой» — радужный кружок. */
-  .palette { margin: -4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .palette::-webkit-scrollbar { display: none; }
-  .dot, .dotActive { width: var(--tap); height: var(--tap); }
-  .dot::before, .dotActive::before { width: 32px; height: 32px; }
+  /* Цвета надписи: кружки 44 px сеткой по шесть, «Свой» — радужный кружок */
+  .palette { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); justify-items: center; gap: 10px 0; margin: 0; }
+  .dot, .dotActive { width: 52px; height: 52px; }
+  .dot::before, .dotActive::before { width: var(--tap); height: var(--tap); }
   .customColor {
-    flex: none; width: var(--tap); min-height: var(--tap); margin: 0; padding: 0; border: 0; background: none; font-size: 0;
+    position: relative; flex: none; width: 52px; min-height: 52px; margin: 0; padding: 0; border: 0; background: none; font-size: 0;
     display: grid; place-items: center;
   }
   .customColor::before {
-    content: ''; width: 32px; height: 32px; border-radius: 50%;
+    content: ''; width: var(--tap); height: var(--tap); border-radius: 50%;
     background: conic-gradient(#f33, #fd3, #3f6, #3df, #33f, #f3f, #f33);
   }
   .customColor .colorInput { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
