@@ -68,8 +68,11 @@ test('«В корзину» открывает окно заказа с разм
   const order = page.getByRole('dialog');
   await expect(order.getByRole('button', { name: 'Больше M', exact: true })).toBeVisible();
   await expect(order.getByText('Нанесение')).toBeVisible();
+  // Фокус уходит в окно и возвращается на кнопку, которой его открыли.
+  await expect(order.getByRole('button', { name: 'Закрыть' })).toBeFocused();
   await order.getByRole('button', { name: 'Закрыть' }).click();
   await expect(order).toHaveCount(0);
+  await expect(mainButton(page, /^В\sкорзину/i)).toBeFocused();
 });
 
 /** Щипок двумя пальцами через протокол Chrome: пальцы симметрично от центра (cx, cy), расстояние d0 → d1 по горизонтали. */

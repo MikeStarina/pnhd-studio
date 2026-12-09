@@ -122,14 +122,12 @@ export function MethodPicker() {
 
 /**
  * Размеры с количеством и набранное по цветам. На компьютере — в левой колонке под изделием (всё про вещь — в одном месте),
- * на телефоне — отдельный шаг «Размеры» с номером.
+ * на телефоне — в окне заказа.
  */
-export function SizesPanel({ variant, price, onSizeChart, step, card, need = 0 }: {
+export function SizesPanel({ variant, price, onSizeChart, card, need = 0 }: {
   variant: GarmentVariant | null;
   price: Price | null;
   onSizeChart: () => void;
-  /** Номер шага в заголовке — только на телефоне, где размеры — свой шаг. */
-  step?: number;
   /** Компьютер: размеры — раздел карточки вещи. Подпись — как у строк карточки, набранное по цветам — сразу под сеткой. */
   card?: boolean;
   /** Звали к размерам, а их нет: подсказка и подсвеченные «+». Новое значение заново проигрывает подсказку. */
@@ -154,7 +152,7 @@ export function SizesPanel({ variant, price, onSizeChart, step, card, need = 0 }
   return (
     <>
       <div className={o.subRow}>
-        <h2 className={card ? o.cardLabel : s.h} style={{ margin: 0 }}>{step && <span className={s.hNum} aria-hidden>{step}</span>}Размеры</h2>
+        <h2 className={card ? o.cardLabel : s.h} style={{ margin: 0 }}>Размеры</h2>
         {garment && variant?.sizes.some((size) => LETTER_SIZE.test(size)) && (
           sizeChartFor(garment) ? (
             <button type="button" className={o.chartLink} aria-haspopup="dialog" onClick={onSizeChart}>

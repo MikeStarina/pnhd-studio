@@ -464,7 +464,8 @@
 /* Телефон боком: изделие слева, док справа — иначе на изделие остаётся полоска в треть экрана. */
 @media (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
   .app { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-  .dock { min-height: 0; border-radius: 0; overflow-y: auto; }
+  .dock { min-height: 0; margin-top: 0; border-radius: 0; overflow-y: auto; }
+  .sidesFloat { bottom: 10px; }
   .toolPanel { max-height: none; }
 }
 

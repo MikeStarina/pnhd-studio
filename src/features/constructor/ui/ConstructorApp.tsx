@@ -30,6 +30,7 @@ import { captureDesign } from '../export/captureDesign';
 import { MAX_USER_ZOOM, ZOOM_STEP } from '../canvas/zoom';
 import { GarmentPicker } from './GarmentPicker';
 import { Icon, type IconName } from './icons';
+import { useFocusTrap } from './useFocusTrap';
 import { CropEditor } from './CropEditor';
 import { DesignPanel } from './DesignPanel';
 import { DraftPrompt } from './DraftPrompt';
@@ -85,6 +86,8 @@ const SumRow = ({ title, meta, onClick }: { title: string; meta: string; onClick
 type Tool = 'garment' | 'color' | 'layers' | 'font' | 'fill' | 'style' | 'place' | 'shape' | 'word' | 'group';
 /** Кнопка строки инструментов на телефоне: открывает свою панель (tool) или сразу выполняет действие (run). */
 type ToolItem = { key: string; label: string; icon?: IconName; swatch?: string; tool?: Tool; run?: () => void; danger?: boolean };
+/** Телефон: на столько px док заходит на поле изделия (--r-sheet в constructor.module.css) — низ поля под ним не занимаем. */
+const DOCK_OVERLAP = 32;
 const NO_PRINT_HINT = 'Сначала добавь принт: картинку, текст или\u00a0готовый принт.';
 /** Подсказка, когда «В корзину» нажали, а холст не загрузился: кнопка — на месте холста. */
 const STAGE_FAILED_HINT = 'Редактор не\u00a0загрузился. Нажми кнопку на\u00a0его месте, чтобы загрузить заново.';
@@ -153,6 +156,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   const [orderOpen, setOrderOpen] = useState(false);
   /** Сколько раз звали к размерам, пока они не выбраны: >0 — у размеров подсказка, новое значение повторяет её. */
   const [needSizes, setNeedSizes] = useState(0);
+  const orderDialog = useRef<HTMLDivElement>(null);
+  useFocusTrap(orderDialog, orderOpen);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [photosOpen, setPhotosOpen] = useState(false);
   const photosBtn = useRef<HTMLButtonElement>(null);
@@ -350,7 +355,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       const own = loadDraft(draftScope);
       if (own && hasContent(own)) { restoreImages(own, draftScope).then(openDraft); return; }
       initial(st.garments).catch(() => ({ start: undefined, notice: undefined })).then(({ start, notice }) => {
-        if (start) st.hydrate(start);
+        if (start) { st.hydrate(start); setTool(null); }
         else openLinked();
         if (notice) setHint(notice);
         setDraftGate('open');
@@ -616,10 +621,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     if (needSizes && !price?.qty) { toSizes(); return false; }
     return true;
   };
-  /** Телефон: «В корзину» в строке итога открывает окно с размерами; в корзину кладёт кнопка этого окна. */
   // Размер выбран — подсказка у размеров больше не нужна.
   const curQty = price?.current?.qty ?? 0;
   useEffect(() => { if (curQty) setNeedSizes(0); }, [curQty]);
+  /** Телефон: «В корзину» в строке итога открывает окно с размерами; в корзину кладёт кнопка этого окна. */
   const openOrder = () => { if (ready(false)) { setNeedSizes(0); setOrderOpen(true); } };
   const [adding, setAdding] = useState(false);
   // «В корзину» нажали раньше, чем появился холст: нажатие ждёт его и выполняется один раз.
@@ -698,9 +703,9 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     { key: 'templates', label: 'Принты', icon: 'brush', run: () => setTemplatesOpen(true) },
     ...(sideLayerCount ? [{ key: 'layers', label: 'Слои', icon: 'layers' as const, tool: 'layers' as const }] : []),
   ];
-  const layerTool = tool && !['garment', 'color', 'layers'].includes(tool);
   // Панель открыта, только если её инструмент есть в строке: у другого слоя набор свой.
   const openTool = tools.some((t) => t.tool === tool) ? tool : null;
+  const layerTool = !!openTool && !['garment', 'color', 'layers'].includes(openTool);
 
   const colorOptions = garment && garment.variants.length > 0 && (
     <div className={narrow ? s.colorGrid : s.colors} role="radiogroup" aria-label="Цвет изделия">
@@ -716,8 +721,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
             aria-checked={on}
             className={narrow ? s.colorOpt : on ? s.swatchActive : s.swatch}
             style={narrow ? undefined : { background: v.hex }}
-            title={n ? `${v.colorName} — ${n} шт в заявке` : v.colorName}
-            aria-label={n ? `${v.colorName}, ${n} шт` : v.colorName}
+            title={n ? `${v.colorName}\u00a0— ${n}\u00a0шт\u00a0в\u00a0заявке` : v.colorName}
+            aria-label={n ? `${v.colorName}, ${n}\u00a0шт` : v.colorName}
             onClick={() => { st.selectVariant(v.productId); track('color_select', { color: v.colorName }); }}
           >
             {narrow ? <><i style={{ background: v.hex }}>{count}</i><span>{v.colorName}</span></> : count}
@@ -808,6 +813,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
               apiRef={stageRef}
               empty={{ onUpload: pickFile, dragging: dragOver }}
               zoom={zoom}
+              insetBottom={narrow && !kb ? DOCK_OVERLAP : 0}
               onZoom={setZoom}
               focus={narrow && !!st.selectedLayerId}
               onCrop={setCropId}
@@ -895,7 +901,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
           {!editing && !openTool && (
             <OrderFooter
               price={price} hasDesign={hasDesign} blocked={blocked} onAddToCart={openOrder} adding={adding || queued}
-              stepLabel={hasDesign && !blocked ? addLabel ?? 'В корзину' : undefined}
+              stepLabel={hasDesign && !blocked ? addLabel ?? 'В\u00a0корзину' : undefined}
             />
           )}
         </div>
@@ -913,7 +919,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
           {/* Слои */}
           <section ref={layersRef} className={s.section} data-section="layers" data-collapsed={layersOpen ? undefined : ''}>
             <div className={s.summary}>
-              <SumRow title="Слои" meta={sideLayerCount ? `${sideLayerCount} на стороне` : 'пусто'} onClick={() => finishTo('layers')} />
+              <SumRow title="Слои" meta={sideLayerCount ? `${sideLayerCount} на\u00a0стороне` : 'пусто'} onClick={() => finishTo('layers')} />
             </div>
             <div className={s.full}>
               <LayersPanel hex={hex} open={layersOpen} onToggle={() => setLayersOpen((v) => !v)} />
@@ -944,7 +950,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       {/* Телефон: окно заказа — размеры, нанесение, итог и кнопка «В корзину» */}
       {narrow && orderOpen && (
         <div className={s.orderBg} onClick={(e) => { if (e.target === e.currentTarget) setOrderOpen(false); }}>
-          <div className={s.orderSheet} role="dialog" aria-modal="true" aria-labelledby="order-title">
+          <div ref={orderDialog} className={s.orderSheet} role="dialog" aria-modal="true" aria-labelledby="order-title">
             <div className={s.orderHead}>
               <p className={s.orderTitle} id="order-title">
                 <b>{garment?.name}</b>
