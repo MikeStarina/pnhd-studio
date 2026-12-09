@@ -350,7 +350,7 @@
 
   /* Стороны — белая «таблетка» внизу поля, поверх изделия: под полем места нет, оно отдано панели */
   .sidesFloat {
-    position: absolute; left: 50%; bottom: 10px; translate: -50% 0; z-index: 2; display: flex; gap: 2px; max-width: calc(100% - 16px);
+    position: absolute; left: 50%; bottom: calc(10px + var(--r-sheet)); translate: -50% 0; z-index: 2; display: flex; gap: 2px; max-width: calc(100% - 16px);
     padding: 4px; border-radius: var(--r-pill); background: #fff; box-shadow: 0 2px 8px rgb(0 0 0 / .08);
   }
   .sidesFloat .tab, .sidesFloat .tabActive { min-height: 34px; padding: 0 12px; box-shadow: none; }
@@ -363,6 +363,8 @@
   .dock {
     flex: none; position: relative; z-index: 3; display: flex; flex-direction: column;
     background: #fff; border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow-sheet);
+    /* Док заходит на поле изделия на высоту скругления: в углах видно изделие, а не серый фон страницы */
+    margin-top: calc(-1 * var(--r-sheet));
     /* Прокрученная панель не вылезает за скруглённые углы: док обрезает содержимое по ним (тень снаружи остаётся).
        Safari рисует прокрутку отдельным слоем и обрезку родителя к нему не применяет — поэтому углы скруглены
        ещё и у самой панели (.toolPanel): свои углы прокрутка обрезает везде. */
