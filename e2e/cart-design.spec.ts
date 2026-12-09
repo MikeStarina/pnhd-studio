@@ -108,7 +108,7 @@ test('«Нанести принт» у товара в корзине: та же
   await expect(page.getByRole('listitem').filter({ hasText: 'свой принт' })).toHaveCount(1);
 });
 
-test('«Сделать ещё вариант» оставляет макет: второе нажатие кладёт вторую позицию', async ({ page }) => {
+test('«Сделать ещё вариант» оставляет макет, размеры — заново: второе нажатие кладёт вторую позицию', async ({ page }) => {
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(600, 600, [20, 200, 60]));
   await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
@@ -123,6 +123,9 @@ test('«Сделать ещё вариант» оставляет макет: в
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/constructor/);
 
+  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
+  await plus.scrollIntoViewIfNeeded();
+  await plus.click();
   await addButton(page).click();
   await dialog.getByRole('button', { name: 'Перейти в корзину' }).click({ timeout: 90_000 });
   await expect(page.getByRole('listitem').filter({ hasText: 'свой принт' })).toHaveCount(2);
