@@ -188,7 +188,7 @@ const OrderItem: React.FC<{ item: IAdminOrderItem; files: IAdminOrderFile[] }> =
 };
 
 const deliveryText = (order: IAdminOrder): string => {
-  if (order.imported) return "в\u00a0сделке Битрикса";
+  if (order.imported) return "не\u00a0сохранилось";
   if (!order.isShipping) return "Самовывоз из студии";
   if (order.anonymizedAt) return "Доставка";
   if (order.shipping_address) return `Доставка, ${order.shipping_address}`;
@@ -266,7 +266,8 @@ const AdminOrderCard: React.FC<{ order: IAdminOrder }> = ({ order }) => {
       {order.imported && (
         <AdminNotice tone="info">
           Заявка перенесена из&nbsp;журнала сайта: здесь только номер, дата, изделие, количество и&nbsp;сумма. Контакты
-          клиента, размеры, способ получения и&nbsp;файлы&nbsp;&mdash; в&nbsp;сделке Битрикса с&nbsp;этим номером.
+          клиента, размеры и&nbsp;способ получения не&nbsp;сохранились: сайт хранит их&nbsp;только до&nbsp;передачи в&nbsp;Битрикс,
+          а&nbsp;сделки с&nbsp;этим номером там уже нет.
         </AdminNotice>
       )}
 
