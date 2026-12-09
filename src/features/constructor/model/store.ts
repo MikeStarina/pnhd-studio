@@ -39,6 +39,8 @@ interface ConstructorState {
   selectedLayerId: string | null;
   /** Выбран готовый принт целиком (группа слоёв); тогда selectedLayerId — null. */
   selectedGroup: string | null;
+  /** Текст, который сейчас набирают прямо на макете; действует, только пока этот слой выбран. */
+  typingId: string | null;
   method: PrintMethod;
   /**
    * Количество по размерам для каждого цвета (ключ — productId). Принт один, а размеры у каждого цвета свои:
@@ -82,6 +84,8 @@ interface ConstructorState {
   /** Поднять (+1) или опустить (−1) слой среди слоёв его стороны. */
   moveLayer: (id: string, dir: 1 | -1) => void;
   selectLayer: (id: string | null) => void;
+  /** Начать или закончить набор текста на макете. */
+  startTyping: (id: string | null) => void;
   undo: () => void;
   redo: () => void;
   setMethod: (m: PrintMethod) => void;
@@ -135,6 +139,7 @@ export const useConstructor = create<ConstructorState>((set, get) => {
     side: 'front',
     layers: [],
     selectedLayerId: null,
+    typingId: null,
     selectedGroup: null,
     method: 'dtf',
     quantities: {},
@@ -203,7 +208,7 @@ export const useConstructor = create<ConstructorState>((set, get) => {
         fill, align: 'center', x: 0.5, y: textTop(get()), rotation: 0,
         bold: true, italic: false, lineHeight: 1.1, strokeWidth: 0, strokeColor: fill === '#ffffff' ? '#111111' : '#ffffff', arc: 0,
       };
-      set((s) => ({ ...record(s), layers: [...s.layers, layer], selectedLayerId: id }));
+      set((s) => ({ ...record(s), layers: [...s.layers, layer], selectedLayerId: id, typingId: id }));
     },
     applyTemplate: (layers) =>
       set((s) => {
@@ -331,7 +336,8 @@ export const useConstructor = create<ConstructorState>((set, get) => {
       }),
     // Скрытый слой выбрать нельзя: его нет на холсте.
     selectLayer: (selectedLayerId) =>
-      set((s) => (selectedLayerId && s.layers.find((l) => l.id === selectedLayerId)?.hidden ? {} : { selectedLayerId, selectedGroup: null })),
+      set((s) => (selectedLayerId && s.layers.find((l) => l.id === selectedLayerId)?.hidden ? {} : { selectedLayerId, selectedGroup: null, typingId: selectedLayerId === s.typingId ? s.typingId : null })),
+    startTyping: (typingId) => set({ typingId }),
     undo: () => travel('past'),
     redo: () => travel('future'),
 

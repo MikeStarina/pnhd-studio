@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { mainButton, solidPng, uploadImage } from './helpers';
+import { mainButton, solidPng, uploadImage, chosenModel } from './helpers';
 
 /** Окно «Подобрать размер» в карточке товара: таблица модели цифрами, а не картинкой. */
 test('товар показывает таблицу размеров своей модели', async ({ page }) => {
@@ -62,7 +62,7 @@ async function openConstructorSizes(page: import('@playwright/test').Page, slug:
   await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
   await page.route('**/api/products', (route) => route.fulfill({ json: { data: FAKE_CATALOG } }));
   await page.goto(`/constructor?product=${slug}`);
-  await expect(page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio', { checked: true })).toBeVisible({ timeout: 60_000 });
+  await expect(chosenModel(page)).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('input[type=file]').first()).toBeAttached();
   // К размерам главная кнопка ведёт только с принтом на изделии.
   await uploadImage(page, 'print.png', solidPng(600, 600, [255, 0, 0]));

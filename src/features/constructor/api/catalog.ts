@@ -66,9 +66,28 @@ function toVariant(p: ApiProduct): GarmentVariant {
     sizes: sortSizes(p.sizes.map((s) => normalizeSizeKey(s.name))),
     stock: Object.fromEntries(p.sizes.filter((s) => Number.isFinite(s.qty)).map((s) => [normalizeSizeKey(s.name), Math.max(0, Math.floor(s.qty))])),
     description: tidy(p.description),
+    composition: fabricOf(p.name, tidy(p.description)),
     photos: (p.photos ?? []).filter((u) => u.startsWith('http')),
     mockups: { front: abs(p.editor_front_view), back: abs(p.editor_back_view) },
   };
+}
+
+/**
+ * Состав ткани из описания товара: «хлопок 100%», «хлопок 92%, лайкра 8%». Описание — свободный текст админки,
+ * поэтому берём только явные записи; соотношение в названии («… 92/8») расходится с описанием — состава не показываем:
+ * лучше без него, чем неверный.
+ */
+export function fabricOf(name: string, text: string): string | null {
+  const second = /(лайкр|эластан|спандекс|полиэстер)/i.exec(text);
+  const extra = second ? { лайкр: 'лайкра', эластан: 'эластан', спандекс: 'спандекс', полиэстер: 'полиэстер' }[second[1].toLowerCase() as 'лайкр'] : null;
+  const pair = /(\d{2})\s*%\s*хлоп\S*[^\d]{0,12}(\d{1,2})\s*%/i.exec(text) ?? /(\d{2})\s*\/\s*(\d{1,2})\s*хлоп/i.exec(text)
+    ?? (/хлоп\S* с\sдобавлением/i.test(text) ? /(\d{2})\s*\/\s*(\d{1,2})/.exec(`${text} ${name}`) : null);
+  const solo = /(\d{2,3})\s*%\s*хлоп|из\s(\d{2,3})\s*%\s*хлоп/i.exec(text);
+  const cotton = pair ? Number(pair[1]) : solo ? Number(solo[1] ?? solo[2]) : null;
+  if (cotton === null || cotton > 100) return null;
+  const inName = /(\d{2})\/(\d{1,2})\s*$/.exec(name.trim());
+  if (inName && Number(inName[1]) !== cotton) return null;
+  return pair && extra ? `хлопок ${cotton}%, ${extra} ${pair[2]}%` : cotton === 100 ? 'хлопок 100%' : null;
 }
 
 /** Порядок внутри типа: Regular, Oversize, Super oversize, прочее взрослое, детские. */

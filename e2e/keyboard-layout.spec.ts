@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { mainButton, openConstructor } from './helpers';
+import { openConstructor, tool } from './helpers';
 
 test.skip(({ isMobile }) => !isMobile, 'Раскладка над экранной клавиатурой — только на телефоне');
 
@@ -27,12 +27,14 @@ async function fakeViewport(page: Page) {
 const shrinkViewport = (page: Page, px: number, scale = 1) =>
   page.evaluate(([h, s]) => (window as unknown as { shrinkViewport(px: number, scale: number): void }).shrinkViewport(h, s), [px, scale] as const);
 
-/** Добавляет надпись и возвращает её поле «Текст». */
+/** Добавляет надпись и возвращает поле набора на макете. */
 async function addText(page: Page) {
-  await mainButton(page, /Добавить\sпринт/i).click();
-  await page.getByRole('button', { name: 'Добавить текст' }).click();
-  return page.getByLabel('Текст', { exact: true });
+  await tool(page, 'Текст').click();
+  return page.locator('textarea[data-canvas-text]');
 }
+
+/** Раскладка обычная: строка инструментов на месте. */
+const toolsShown = (page: Page) => expect(page.getByRole('navigation', { name: 'Инструменты' })).toBeVisible();
 
 async function pinchZoom(page: Page) {
   const cdp = await page.context().newCDPSession(page);
@@ -41,13 +43,12 @@ async function pinchZoom(page: Page) {
   await expect.poll(() => page.evaluate(() => window.visualViewport?.scale ?? 1)).toBeGreaterThan(1.5);
 }
 
-test('увеличенная щипком страница не включает раскладку набора: цвета и итог на месте', async ({ page }) => {
+test('увеличенная щипком страница не включает раскладку набора: инструменты на месте', async ({ page }) => {
   await openConstructor(page);
   await pinchZoom(page);
 
   await expect(keyboardLayout(page)).toHaveCount(0);
-  await expect(page.getByRole('radiogroup', { name: 'Цвет изделия' })).toBeVisible();
-  await expect(mainButton(page, /Добавить\sпринт/i)).toBeVisible();
+  await toolsShown(page);
 });
 
 test('поле осталось в фокусе без клавиатуры: зум щипком раскладку набора не включает', async ({ page }) => {
@@ -64,7 +65,7 @@ test('видимая область уменьшилась без фокуса �
   await shrinkViewport(page, 300);
 
   await expect(keyboardLayout(page)).toHaveCount(0);
-  await expect(page.getByRole('radiogroup', { name: 'Цвет изделия' })).toBeVisible();
+  await toolsShown(page);
 });
 
 test('набор текста включает раскладку над клавиатурой; фокус ушёл из поля — выключает, даже если браузер не сообщил о закрытии клавиатуры', async ({ page }) => {
@@ -93,7 +94,8 @@ test('ползунок клавиатуру не открывает: с фоку
   await fakeViewport(page);
   await openConstructor(page);
   await addText(page);
-  await page.getByRole('tab', { name: 'Форма' }).click();
+  await page.keyboard.press('Escape');
+  await tool(page, 'Стиль').click();
   await page.getByRole('slider', { name: 'Изгиб текста дугой' }).focus();
   await shrinkViewport(page, 300);
 

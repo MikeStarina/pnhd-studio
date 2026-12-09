@@ -12,7 +12,7 @@ interface Props {
   area: { w: number; h: number };
   onSelect: () => void;
   /** Нажатие без перетаскивания (клик / тап). */
-  onTap?: () => void;
+  onTap?: (e: Konva.KonvaEventObject<Event>) => void;
   /** Слой в группе готового принта, пока выбран принт целиком, сам не перетаскивается — тащится группа. */
   draggable?: boolean;
   onChange: (patch: Partial<DesignLayer>) => void;

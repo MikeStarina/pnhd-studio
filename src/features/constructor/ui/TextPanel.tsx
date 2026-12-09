@@ -11,12 +11,7 @@ const ALIGNS: Array<[TextLayer['align'], string, IconName]> = [
   ['left', 'По\u00a0левому краю', 'alignLeft'], ['center', 'По\u00a0центру', 'alignCenter'], ['right', 'По\u00a0правому краю', 'alignRight'],
 ];
 
-/** Текст по умолчанию у нового слоя (как в store.addText): пока он не тронут, поле сразу в фокусе. */
-const DEFAULT_TEXT = 'Твой текст';
-
 /** Группы настроек: на телефоне показывается одна, на десктопе — все подряд лентой. */
-type Group = 'text' | 'font' | 'color' | 'shape';
-const GROUPS: Array<[Group, string]> = [['text', 'Текст'], ['font', 'Шрифт'], ['color', 'Цвет'], ['shape', 'Форма']];
 
 const fontStyle = (family: string) => ({ fontFamily: `"${family}", Arial, sans-serif` });
 
@@ -37,35 +32,20 @@ function Range({ label, value, shown, min, max, step, ariaLabel, onChange }: Ran
 
 /** Все настройки выбранного текста: сам текст, шрифт (раскрывающийся список), стиль, форма. */
 export function TextPanel({ layer }: { layer: TextLayer }) {
-  const { updateLayer } = useConstructor.getState();
+  const { updateLayer, startTyping } = useConstructor.getState();
   const [, tick] = useState(0);
   const [fontsOpen, setFontsOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [group, setGroup] = useState<Group>('text');
   const def = fontDef(layer.fontFamily);
-  const areaRef = useRef<HTMLTextAreaElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
 
-  // Только что созданный текст: фокус и выделение, чтобы сразу печатать своё.
-  // Панель пересоздаётся на каждый слой (key), поэтому достаточно монтирования; изменённый текст фокус не получает.
+  // Лента шрифтов на телефоне: выбранный шрифт сразу в поле зрения.
   useEffect(() => {
-    if (layer.text !== DEFAULT_TEXT) return;
-    const el = areaRef.current;
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    el.select();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Лента шрифтов на телефоне: при открытии группы выбранный шрифт показываем в поле зрения
-  // (пока группа скрыта, у ленты нет ширины, поэтому считаем в момент показа).
-  useEffect(() => {
-    if (group !== 'font') return;
     const strip = stripRef.current;
     const active = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (strip && active) strip.scrollLeft = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group]);
+  }, []);
   const set = (patch: Partial<TextLayer>, mode: 'commit' | 'merge' = 'commit') => updateLayer(layer.id, patch, mode);
 
   // Превью строк — текст слоя нужным шрифтом, поэтому грузим все шрифты списка (только нужные буквы).
@@ -96,26 +76,16 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
     </label>
   );
 
-  const on = (g: Group) => (group === g ? 'true' : 'false');
-
   return (
-    <>
-      {/* Телефон: переключатель групп. Чипы всегда в разметке, на десктопе их прячет CSS. */}
-      <div className={d.tabs} role="tablist" aria-label="Настройки текста" data-keep>
-        {GROUPS.map(([g, title]) => (
-          <button
-            key={g} type="button" role="tab" aria-selected={group === g}
-            className={group === g ? d.tabActive : d.tab} onClick={() => setGroup(g)}
-          >{title}</button>
-        ))}
-      </div>
-
-      <div className={`${d.block} ${d.blockFirst}`} data-on={on('text')}>
+    // Телефон: блоки — части панели надписи (data-part), открытая часть выбирается в строке инструментов
+    <div className={d.textBlocks}>
+      <div className={`${d.block} ${d.blockFirst}`} data-part="style">
         <div className={d.sub}>Текст</div>
-        <textarea
-          ref={areaRef} className={d.textarea} rows={2} value={layer.text} aria-label="Текст" placeholder="Введи текст"
-          onChange={(e) => set({ text: e.target.value }, 'merge')}
-        />
+        {/* Сам текст набирают на макете (canvas/TextEditor); здесь — вход в набор с клавиатуры и напоминание. */}
+        <button type="button" className={d.textEdit} onClick={() => startTyping(layer.id)}>
+          <span className={d.textEditValue}>{layer.text.trim() ? layer.text : 'Введи текст'}</span>
+          <span className={d.textEditHint}><Icon name="text" size={18} />Править на&nbsp;макете</span>
+        </button>
         <div className={d.seg} role="group" aria-label="Начертание и&nbsp;выравнивание">
           <button
             type="button" className={`${d.segBtn} ${d.compact}`} aria-pressed={layer.bold} disabled={!def?.bold && !layer.bold}
@@ -136,7 +106,7 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
         </div>
       </div>
 
-      <div className={d.block} data-on={on('font')}>
+      <div className={d.block} data-part="font">
         <div className={d.sub}>Шрифт</div>
         {/* Телефон: поле поиска и горизонтальная лента карточек */}
         {search(d.fontSearchMobile)}
@@ -146,10 +116,11 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
             <button
               key={f.family} type="button" aria-pressed={f.family === layer.fontFamily}
               className={f.family === layer.fontFamily ? d.fontCardActive : d.fontCard}
-              onClick={() => pickFont(f.family)} title={f.family}
+              onClick={() => pickFont(f.family)} title={f.family} aria-label={f.family}
             >
               <span className={d.fontCardPreview} style={fontStyle(f.family)}>{sample}</span>
               <span className={d.fontCardName}>{f.family}</span>
+              <span className={d.fontCardAa} style={fontStyle(f.family)} aria-hidden>Аа</span>
             </button>
           ))}
         </div>
@@ -184,7 +155,7 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
         )}
       </div>
 
-      <div className={d.block} data-on={on('color')}>
+      <div className={d.block} data-part="fill">
         <div className={d.sub}>Цвет</div>
         <div className={d.palette} role="group" aria-label="Цвет текста">
           {TEXT_COLORS.map((c) => (
@@ -202,7 +173,7 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
         </div>
       </div>
 
-      <div className={d.block} data-on={on('shape')}>
+      <div className={d.block} data-part="style">
         <div className={d.sub}>Форма</div>
         <Range label="Межстрочный интервал" value={layer.lineHeight} shown={layer.lineHeight.toFixed(2)}
           min={0.8} max={2} step={0.05} onChange={(v) => set({ lineHeight: v }, 'merge')} />
@@ -222,6 +193,6 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { openConstructor } from './helpers';
+import { openConstructor, showColors } from './helpers';
 
 const models = (page: import('@playwright/test').Page) => page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio');
 
@@ -12,7 +12,7 @@ test('модели идут по крою: Regular, Oversize, прочие вз�
 test('ткань в конце названия («Бежевая 92/8») — часть модели: цвета 92/8 собраны в одну модель, а не по модели на цвет', async ({ page }) => {
   await openConstructor(page);
   await models(page).filter({ hasText: 'REGULAR 92/8' }).click();
-  const colors = page.getByRole('radiogroup', { name: 'Цвет изделия' });
+  const colors = await showColors(page);
   await expect(colors.getByRole('radio', { name: /Бежев/i })).toBeVisible();
   await expect(colors.getByRole('radio', { name: /Графит/i })).toBeVisible();
 });

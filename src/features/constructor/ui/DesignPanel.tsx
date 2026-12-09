@@ -32,7 +32,7 @@ function OverflowWarn({ onFit }: { onFit: () => void }) {
 function PlaceRow({ places, onPlace }: { places: PlaceSpot[]; onPlace: (spot: PlaceSpot) => void }) {
   if (!places.length) return null;
   return (
-    <div className={d.placeRow} role="group" aria-label="Место нанесения">
+    <div className={d.placeRow} role="group" aria-label="Место нанесения" data-part="place style">
       {places.map((spot) => (
         <button key={spot} type="button" className={d.placeBtn} onClick={() => onPlace(spot)}>{PLACE_LABEL[spot]}</button>
       ))}
@@ -114,14 +114,14 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
     <>
       {!selected && !group ? (
         <>
-          <h2 className={s.h}><span className={s.hNum} aria-hidden>2</span>Принт · {SIDE_LABEL[side]}</h2>
+          <h2 className={s.h}><span className={s.hNum} aria-hidden>2</span>Принт: {SIDE_LABEL[side].toLowerCase()}</h2>
           <div className={d.actions}>
             {/* Главная карточка во всю ширину сверху, две остальные — в ряд под ней */}
             <button type="button" className={d.cardPrimary} onClick={onUpload}>
               <Icon name="upload" size={24} />
               <span className={d.cardText}>
                 <span className={d.cardTitlePrimary}>Загрузить картинку</span>
-                <span className={d.cardNote}>PNG, JPG, SVG · до&nbsp;15&nbsp;МБ</span>
+                <span className={d.cardNote}>PNG, JPG, SVG до&nbsp;15&nbsp;МБ</span>
               </span>
             </button>
             {onTemplates && (
@@ -146,14 +146,14 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
 
       {group && (
         <div className={d.body} key={group} data-body>
-          <div className={d.editHead} data-keep>
+          <div className={d.editHead}>
             <span className={d.chip}>
               <span className={d.chipIcon}><Icon name="brush" size={18} /></span>
               Готовый принт
-              <span className={d.chipSide}>· {SIDE_TAB[side]}</span>
+              <span className={d.chipSide}>, {SIDE_TAB[side].toLowerCase()}</span>
             </span>
-            <button type="button" className={d.doneBtn} onClick={() => selectLayer(null)} title="Готово (Esc)">
-              <Icon name="checkMark" size={18} />Готово
+            <button type="button" className={d.doneBtn} onClick={() => selectLayer(null)} title="Готово (Esc)" aria-label="Готово">
+              <Icon name="checkMark" size={18} /><Icon name="check" size={20} />Готово
             </button>
           </div>
           {/* Пустое место под фото — главное действие с готовым принтом, без лишнего шага. */}
@@ -207,27 +207,27 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
 
       {selected && (
         <div className={d.body} key={selected.id} data-body>
-          {/* Режим редактирования: шапка закреплена, «Готово» всегда под рукой и возвращает обычный вид панели. */}
-          <div className={d.editHead} data-keep>
+          {/* Режим редактирования (компьютер): шапка закреплена, «Готово» всегда под рукой. На телефоне её заменяет строка инструментов. */}
+          <div className={d.editHead}>
             <span className={d.chip}>
               <span className={d.chipIcon}><Icon name={selected.kind === 'text' ? 'text' : 'image'} size={18} /></span>
               {kindLabel}
-              <span className={d.chipSide}>· {SIDE_TAB[side]}</span>
+              <span className={d.chipSide}>, {SIDE_TAB[side].toLowerCase()}</span>
             </span>
-            <button type="button" className={d.doneBtn} onClick={() => selectLayer(null)} title="Готово (Esc)">
-              <Icon name="checkMark" size={18} />Готово
+            <button type="button" className={d.doneBtn} onClick={() => selectLayer(null)} title="Готово (Esc)" aria-label="Готово">
+              <Icon name="checkMark" size={18} /><Icon name="check" size={20} />Готово
             </button>
           </div>
 
           {inGroup && (
-            <button type="button" className={d.slotBtn} onClick={() => selectGroup(inGroup)}>
+            <button type="button" className={d.slotBtn} onClick={() => selectGroup(inGroup)} data-part="place style">
               <Icon name="brush" size={18} />Весь принт: двигать целиком
             </button>
           )}
           {selected.kind === 'text' && <TextPanel layer={selected} />}
 
           {selected.kind === 'image' && selected.mask?.kind === 'text' && onMaskText && (
-            <label className={d.maskField}>
+            <label className={d.maskField} data-part="word">
               <span>Слово</span>
               <input
                 className={d.maskInput} value={selected.mask.text} maxLength={14} autoCapitalize="characters" enterKeyHint="done"
@@ -236,12 +236,12 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
             </label>
           )}
           {selected.kind === 'image' && selected.slot !== undefined && onReplacePhoto && (
-            <button type="button" className={selected.placeholder ? d.slotBtnMain : d.slotBtn} onClick={() => onReplacePhoto(selected.id)}>
+            <button type="button" className={selected.placeholder ? d.slotBtnMain : d.slotBtn} onClick={() => onReplacePhoto(selected.id)} data-part="photo">
               <Icon name="upload" size={20} />{selected.placeholder ? 'Вставить своё фото' : 'Заменить фото'}
             </button>
           )}
           {selected.kind === 'image' && !selected.placeholder && dpi !== null && (
-            <p className={`${d.badge} ${quality === 'low' ? d.badgeLow : quality === 'soft' ? d.badgeWarn : ''}`} data-quality={quality} role={quality === 'ok' ? undefined : 'status'}>
+            <p className={`${d.badge} ${quality === 'low' ? d.badgeLow : quality === 'soft' ? d.badgeWarn : ''}`} data-quality={quality} role={quality === 'ok' ? undefined : 'status'} data-part="place shape">
               <Icon name={quality === 'ok' ? 'check' : 'alert'} size={18} />
               <span>
                 {dpi === Infinity
@@ -254,23 +254,23 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
           )}
           {selectedOut && <OverflowWarn onFit={() => stage.current?.align(selected.id, 'fit')} />}
           {selected.kind === 'image' && !selected.placeholder && onCrop && (
-            <button type="button" className={d.slotBtn} onClick={() => onCrop(selected.id)}>
+            <button type="button" className={d.slotBtn} onClick={() => onCrop(selected.id)} data-part="crop">
               <Icon name="crop" size={20} />{selected.slot !== undefined ? 'Подвинуть фото в\u00a0рамке' : 'Кадрировать'}
             </button>
           )}
           {selected.kind === 'image' && onShape && selected.slot === undefined && !selected.placeholder && !selected.isVector
             && (!selected.mask || selected.mask.kind === 'shape') && (
-            <ShapePicker
+            <div data-part="shape"><ShapePicker
               value={selected.mask?.kind === 'shape' ? selected.mask.shape : null}
               onChange={(sh) => onShape(selected.id, sh)}
-            />
+            /></div>
           )}
           {selected.kind === 'image' && selected.crop && selected.slot === undefined && !selected.cropped && !selected.mask && (
-            <p className={d.note}>Пустые поля по&nbsp;краям убрали&nbsp;— размер и&nbsp;цена считаются по&nbsp;самому рисунку.</p>
+            <p className={d.note} data-part="place">Пустые поля по&nbsp;краям убрали&nbsp;— размер и&nbsp;цена считаются по&nbsp;самому рисунку.</p>
           )}
 
           <PlaceRow places={places} onPlace={(spot) => stage.current?.place(selected.id, spot)} />
-          <div className={d.seg} role="group" aria-label="Положение и&nbsp;размер">
+          <div className={d.seg} role="group" aria-label="Положение и&nbsp;размер" data-part="place style">
             {actions.map((a) => (
               <button
                 key={a.icon} type="button" className={d.segBtn} title={a.label} aria-label={a.label}

@@ -107,7 +107,7 @@ const CartDesignItem: React.FC<{ design: CartDesign; index: number }> = ({ desig
       <h2 className={styles.name}>{design.garment.name}</h2>
       <p className={styles.meta}>
         свой принт
-        {samePrice && first && <> · <span className={styles.nowrap}>{rub(first.perItem)}&nbsp;за&nbsp;шт.</span></>}
+        {samePrice && first && <>, <span className={styles.nowrap}>{rub(first.perItem)}&nbsp;за&nbsp;шт.</span></>}
       </p>
 
       <ul className={styles.colors} aria-label={`Цвета: ${design.garment.name}`}>
