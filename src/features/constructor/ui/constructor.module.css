@@ -35,6 +35,10 @@
   --fs-md: var(--text-m, 16px);
   --fs-lg: var(--text-l, 18px);
   --tap: 44px;
+  /* Отступ снизу под системную панель телефона: полоса «домой» iOS (safe-area, нужен viewport-fit=cover — он задан
+     у страницы /constructor) и плавающая панель встроенного браузера Telegram, которая лежит поверх страницы и своей
+     высоты не сообщает (data-in-app-bar ставит ConstructorApp). */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   /* Движение сайта: при reduced motion длительности сайта обнуляются, конструктор следует за ними */
   --ease-out: var(--ease, cubic-bezier(.2, 0, 0, 1));
   --ease-in: cubic-bezier(.4, 0, 1, 1);
@@ -305,7 +309,11 @@
     --canvas-edge: 8px;
     /* Панель инструмента — не выше этой доли экрана: изделие над ней остаётся крупным. */
     --tool-panel-h: 42dvh;
+    /* viewport-fit=cover: телефон боком — содержимое не уходит под вырез экрана */
+    padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
   }
+  /* Встроенный браузер Telegram: плавающая панель (назад, поделиться) ~64 px над нижним краем, поверх страницы */
+  .app[data-in-app-bar] { --safe-bottom: max(env(safe-area-inset-bottom, 0px), 64px); }
   /* До того как скрипт узнал, что это телефон, разметка ещё компьютерная: колонки не показываем. */
   .left, .right, .toolbar, .center > .sides { display: none; }
   /* Пока открыта клавиатура — ровно в видимой области над ней, поверх шапки сайта: иначе шапка + конструктор
@@ -365,6 +373,7 @@
     background: #fff; border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow-sheet);
     /* Док заходит на поле изделия на высоту скругления: в углах видно изделие, а не серый фон страницы */
     margin-top: calc(-1 * var(--r-sheet));
+    padding-bottom: var(--safe-bottom);
     /* Прокрученная панель не вылезает за скруглённые углы: док обрезает содержимое по ним (тень снаружи остаётся).
        Safari рисует прокрутку отдельным слоем и обрезку родителя к нему не применяет — поэтому углы скруглены
        ещё и у самой панели (.toolPanel): свои углы прокрутка обрезает везде. */
@@ -405,7 +414,7 @@
 
   /* Итог под строкой инструментов: одна лаймовая кнопка, цена — в ней справа (order.module.css) */
   .footer {
-    position: relative; margin: 0; padding: 4px 12px calc(10px + env(safe-area-inset-bottom));
+    position: relative; margin: 0; padding: 4px 12px 10px;
     gap: 0; flex-wrap: nowrap; background: #fff; color: var(--ink);
   }
   .footer .muted { color: var(--muted); }
@@ -431,7 +440,7 @@
   }
   .orderSheet {
     display: flex; flex-direction: column; max-height: 90dvh; background: #fff; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
-    box-shadow: 0 0 0 100vmax rgb(0 0 0 / .4);
+    box-shadow: 0 0 0 100vmax rgb(0 0 0 / .4); padding-bottom: var(--safe-bottom);
     animation: sheetIn var(--t-enter) var(--ease-out) backwards, dimIn var(--t-base) var(--ease-out) backwards;
   }
   .orderHead { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 12px 4px 16px; }

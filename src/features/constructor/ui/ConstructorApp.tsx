@@ -225,6 +225,12 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     return () => mq.removeEventListener('change', on);
   }, []);
 
+  // Встроенный браузер Telegram (iOS) кладёт свою панель поверх низа страницы и не сообщает её высоту в safe-area:
+  // узнаём его по мосту, который Telegram добавляет в страницу, и оставляем снизу место (--safe-bottom в CSS).
+  useEffect(() => {
+    if ('TelegramWebviewProxy' in window || 'TelegramWebview' in window) appRef.current?.setAttribute('data-in-app-bar', '');
+  }, []);
+
   // Экранная клавиатура: видимая область — в --vvh (высота) и --vvt (сдвиг сверху), пока клавиатура открыта — data-kb.
   // Раскладка закрепляется в видимой области над клавиатурой, чтобы изделие с текстом оставалось на виду во время набора.
   const [kb, setKb] = useState(false);
