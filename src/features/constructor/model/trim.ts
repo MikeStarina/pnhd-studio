@@ -93,6 +93,11 @@ export interface TextBox {
   centered: boolean;
   /** Толщина обводки наружу, px. */
   stroke: number;
+  /**
+   * Строки прямого текста в осях габарита: левый край самой длинной строки, базовая линия первой строки,
+   * ширина и метрики шрифта. По ним поле ввода на макете встаёт точно на буквы.
+   */
+  frame: { x: number; baseline: number; width: number; ascent: number; descent: number };
 }
 
 let measureCtx: CanvasRenderingContext2D | null | undefined;
@@ -113,7 +118,7 @@ const MAX_SWEEP = Math.PI;
  * Вне браузера — нулевой.
  */
 export function measureText(text: string, st: TextStyle, fontPx: number): TextBox {
-  const empty: TextBox = { width: 0, height: 0, items: [], centered: false, stroke: 0 };
+  const empty: TextBox = { width: 0, height: 0, items: [], centered: false, stroke: 0, frame: { x: 0, baseline: 0, width: 0, ascent: 0, descent: 0 } };
   const key = `${st.fontFamily}|${st.bold}|${st.italic}|${st.align}|${st.lineHeight}|${st.strokeWidth}|${st.arc}|${st.repeat ?? 1}|${fontPx}|${text}`;
   const hit = textCache.get(key);
   if (hit) return hit;
@@ -130,6 +135,9 @@ export function measureText(text: string, st: TextStyle, fontPx: number): TextBo
   const rows = Array.from({ length: times }, () => once).flat();
   const maxAdv = Math.max(0, ...rows.map((r) => r.m.width));
   const arc = Math.max(-100, Math.min(100, st.arc));
+  const font = ctx.measureText('Ag');
+  const ascent = font.fontBoundingBoxAscent ?? font.actualBoundingBoxAscent;
+  const descent = font.fontBoundingBoxDescent ?? font.actualBoundingBoxDescent;
 
   const items: TextItem[] = [];
   let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -180,8 +188,9 @@ export function measureText(text: string, st: TextStyle, fontPx: number): TextBo
 
   let box: TextBox;
   if (minX === Infinity) {
-    // Пустая надпись: оставляем рамку, за которую её можно взять.
-    box = { width: fontPx * 0.5, height: fontPx, items: [], centered: false, stroke };
+    // Пустая надпись: оставляем рамку, за которую её можно взять; строка ввода — посередине рамки.
+    const baseline = (fontPx - step) / 2 + (step - ascent - descent) / 2 + ascent;
+    box = { width: fontPx * 0.5, height: fontPx, items: [], centered: false, stroke, frame: { x: fontPx * 0.25, baseline, width: 0, ascent, descent } };
   } else {
     // Обводка выходит за буквы на свою толщину.
     minX -= stroke; minY -= stroke; maxX += stroke; maxY += stroke;
@@ -191,6 +200,7 @@ export function measureText(text: string, st: TextStyle, fontPx: number): TextBo
       items: items.map((l) => ({ ...l, x: l.x - minX, y: l.y - minY })),
       centered: Math.abs(arc) >= 1,
       stroke,
+      frame: { x: -minX, baseline: -minY, width: maxAdv, ascent, descent },
     };
   }
   if (textCache.size > 500) textCache.clear();

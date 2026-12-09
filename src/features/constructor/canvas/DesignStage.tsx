@@ -17,6 +17,7 @@ import { placeRect } from '../model/placement';
 import { DESIGN_NODE, LayerNode } from './LayerNode';
 import { commitGroup, DESIGN_GROUP, GROUP_ID, runs } from './group';
 import { SelectionControls } from './SelectionControls';
+import { TextEditor } from './TextEditor';
 import { startPinch, type Pt, type PrintExtent } from './gestures';
 import c from './controls.module.css';
 import { SILHOUETTES, SILHOUETTE_VIEWBOX } from './silhouettes';
@@ -73,6 +74,9 @@ const FOCUS_BOTTOM = 14;
 const FOCUS_MAX = 3;
 /** Длительность наезда/отъезда камеры при входе в фокус и выходе из него, мс. */
 const FOCUS_MS = 520;
+/** Двойное нажатие: второе — не позже и не дальше этого от первого. */
+const DOUBLE_TAP_MS = 400;
+const DOUBLE_TAP_PX = 40;
 
 /** Порог прилипания к центру зоны, в пикселях экрана. */
 const SNAP_PX = 6;
@@ -150,9 +154,40 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   const garmentId = garment?.id;
   const variant = useConstructor(selectVariant);
   const { side, layers, selectedLayerId, selectLayer, updateLayer, removeLayer, duplicateLayer, fontTick } = useConstructor();
-  const { selectedGroup, selectGroup, updateLayers, removeGroup, duplicateGroup } = useConstructor();
+  const { selectedGroup, selectGroup, updateLayers, removeGroup, duplicateGroup, typingId, startTyping } = useConstructor();
   // Было ли принт-группа уже выбрана до этого нажатия: второе нажатие по её слою выбирает сам слой.
   const groupWasSelected = useRef(false);
+  // Какой слой был выбран до нажатия: нажатие по уже выбранной надписи начинает набор на макете.
+  const wasSelected = useRef<string | null>(null);
+  // Последнее нажатие по надписи: второе рядом и вскоре — двойное, даже если камера уже приблизилась к принту
+  // и надпись уехала из-под пальца. local — точка в осях надписи: по ней ставится курсор.
+  const lastTap = useRef<{ id: string; t: number; x: number; y: number; local: Pt } | null>(null);
+  // Где поставить курсор при входе в набор (оси надписи); поле читает при появлении.
+  const typeAt = useRef<Pt | null>(null);
+  // Двойное нажатие начало набор: отпускание по фону не снимает выбор.
+  const keepSelection = useRef(0);
+  const beginTyping = (id: string, at: Pt | null) => {
+    typeAt.current = at;
+    startTyping(id);
+  };
+  const onTextTap = (id: string) => (e: Konva.KonvaEventObject<Event>) => {
+    const node = e.target;
+    const pos = node.getStage()?.getPointerPosition();
+    const local = pos ? node.getAbsoluteTransform().copy().invert().point(pos) : null;
+    const ev = e.evt as MouseEvent & TouchEvent;
+    const pt = ev.changedTouches?.[0] ?? ev;
+    if (wasSelected.current === id) beginTyping(id, local);
+    else if (local) lastTap.current = { id, t: performance.now(), x: pt.clientX, y: pt.clientY, local };
+  };
+  /** Второе нажатие рядом с первым и вскоре после него — набор на этой надписи. */
+  const onDoubleTap = (e: React.PointerEvent) => {
+    const tap = lastTap.current;
+    if (!tap || performance.now() - tap.t > DOUBLE_TAP_MS || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > DOUBLE_TAP_PX) return;
+    lastTap.current = null;
+    if (useConstructor.getState().selectedLayerId !== tap.id) return;
+    keepSelection.current = performance.now() + 300;
+    beginTyping(tap.id, tap.local);
+  };
 
   const shape = garment?.shapeId ? SHAPES[garment.shapeId] : null;
   const hex = variant?.hex ?? '#e4e4e4';
@@ -388,6 +423,9 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   const sideLayers = layers.filter((l) => l.side === side && !l.hidden);
 
   const selectedLayer = sideLayers.find((l) => l.id === selectedLayerId);
+  const typing = selectedLayer?.kind === 'text' && typingId === selectedLayer.id ? selectedLayer : undefined;
+  // Точка курсора — только для набора, начатого нажатием; «Добавить текст» и кнопка панели её не задают.
+  if (!typing) typeAt.current = null;
   // Группы готовых принтов на этой стороне: в группе должно остаться хотя бы два слоя.
   const groupSize = new Map<string, number>();
   for (const l of sideLayers) if (l.group) groupSize.set(l.group, (groupSize.get(l.group) ?? 0) + 1);
@@ -910,7 +948,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
 
   const silScale = Math.min(size.w / SILHOUETTE_VIEWBOX.w, size.h / SILHOUETTE_VIEWBOX.h);
   const deselect = (e: Konva.KonvaEventObject<Event>) => {
-    if (panned.current) return;
+    if (panned.current || performance.now() < keepSelection.current) return;
     if (e.target === e.target.getStage() || e.target.name() === 'bg') selectLayer(null);
   };
   // На сенсорном экране снимаем выделение не по касанию, а по отпусканию одним пальцем:
@@ -929,6 +967,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
         style={{ width: box.w, height: box.h, touchAction: 'none' }}
         onPointerDown={onWrapPointerDown}
         onPointerDownCapture={() => setPressing(true)}
+        onPointerUpCapture={onDoubleTap}
       >
       <Stage
         ref={stageRef} width={box.w} height={box.h}
@@ -983,15 +1022,18 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
                   return (
                     <LayerNode
                       key={l.id}
-                      layer={l}
+                      // Пока надпись набирают, она прямая и не отражена: курсор поля ложится на буквы.
+                      layer={typing?.id === l.id ? { ...typing, arc: 0, repeat: 1, flipX: false, flipY: false } : l}
                       area={{ w: area.w, h: area.h }}
                       draggable={inside}
                       onSelect={() => {
+                        wasSelected.current = useConstructor.getState().selectedLayerId;
                         if (inside) return selectLayer(l.id);
                         groupWasSelected.current = useConstructor.getState().selectedGroup === run.group;
                         selectGroup(run.group!);
                       }}
-                      onTap={inside ? undefined : () => { if (groupWasSelected.current) selectLayer(l.id); }}
+                      onTap={!inside ? () => { if (groupWasSelected.current) selectLayer(l.id); }
+                        : l.kind === 'text' ? onTextTap(l.id) : undefined}
                       onChange={(p) => { if (!pinchBusy.current) updateLayer(l.id, p); }}
                       onDrag={onDrag}
                     />
@@ -1081,7 +1123,10 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
           </p>
         )}
       </div>
-      {area && !turn && !fade?.swap && (
+      {area && typing && !turn && (
+        <TextEditor key={typing.id} layer={typing} area={area} view={view} accent={accent} at={typeAt.current} />
+      )}
+      {area && !turn && !fade?.swap && !typing && (
         <SelectionControls
           stage={stageRef.current}
           layer={selectedLayer}
