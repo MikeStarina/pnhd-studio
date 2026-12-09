@@ -1,0 +1,8 @@
+/* Предпросмотр: полоса сайта закреплена у верха окна (position: fixed), transform делает рамку её опорой — полоса остаётся внутри рамки */
+.preview {
+  position: relative;
+  height: var(--promo-bar-height);
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  transform: translateZ(0);
+}

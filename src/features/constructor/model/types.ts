@@ -29,6 +29,7 @@ export interface ApiProduct {
   color: string;
   stageColor?: string;
   isForPrinting: boolean;
+  category?: string[] | string;
   photos: string[];
   editor_front_view: string;
   editor_back_view: string;
