@@ -47,3 +47,31 @@ test('«В корзину» кладёт все модели, у которых 
   await expect(page.getByRole('heading', { level: 2, name: /REGULAR|OVERSIZE/ })).toHaveCount(2);
   await expect(page.getByText(/^свой принт/)).toHaveCount(2);
 });
+
+test('после «В корзину» размеры ушедших моделей обнуляются: следующий вариант не кладёт их второй раз', async ({ page }) => {
+  await page.route('**/api/products', (route) => route.fulfill({ json: { data: FAKE_CATALOG } }));
+  await openConstructor(page);
+  await page.getByRole('button', { name: 'Добавить текст' }).click();
+  await page.keyboard.type('Пинхэд');
+  await page.keyboard.press('Escape');
+
+  await plusM(page).click();
+  await plusM(page).click();
+  await page.getByRole('button', { name: 'В корзину', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Добавлено в корзину' });
+  await expect(dialog).toBeVisible({ timeout: 90_000 });
+  await dialog.getByRole('button', { name: 'Сделать ещё вариант' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole('button', { name: /^Изменить модель:/ }).click();
+  await models(page).nth(1).click();
+  await expect(page.getByText(/тоже уйдёт в\sкорзину/)).toHaveCount(0);
+  await plusM(page).click();
+  await page.getByRole('button', { name: 'В корзину', exact: true }).click();
+  await expect(dialog).toBeVisible({ timeout: 90_000 });
+  await expect(dialog).toContainText(/свой принт,\s1\sшт/);
+
+  await dialog.getByRole('button', { name: 'Перейти в корзину' }).click();
+  await expect(page).toHaveURL(/\/cart$/);
+  await expect(page.getByText(/^свой принт/)).toHaveCount(2);
+});

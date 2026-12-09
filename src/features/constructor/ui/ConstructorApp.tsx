@@ -678,9 +678,11 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
         track('cart_add', { product: g.name, method: st.method, qty: p.qty, order_price: p.total, colors: p.lines.length });
         onAddToCart(design);
       }
+      // Ушедшие в корзину размеры обнуляются: иначе следующий вариант положил бы эти модели второй раз.
+      if (!initial) for (const g of [garment, ...others]) for (const v of g.variants) useConstructor.getState().clearSizes(v.productId);
       setOrderOpen(false);
       // Работа режима ушла в корзину — её черновик больше не нужен.
-      sent.current = { layers: st.layers, quantities: st.quantities };
+      sent.current = { layers: st.layers, quantities: useConstructor.getState().quantities };
       if (initial && draftScope) clearDraft(draftScope);
     } catch (e) {
       console.error('[constructor] add to cart failed', e);
