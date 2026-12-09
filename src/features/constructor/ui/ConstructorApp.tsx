@@ -151,6 +151,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   const [tool, setTool] = useState<Tool | null>('garment');
   // Телефон: размеры, нанесение и итог — в окне снизу, по кнопке «В корзину».
   const [orderOpen, setOrderOpen] = useState(false);
+  /** Сколько раз звали к размерам, пока они не выбраны: >0 — у размеров подсказка, новое значение повторяет её. */
+  const [needSizes, setNeedSizes] = useState(0);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [photosOpen, setPhotosOpen] = useState(false);
   const photosBtn = useRef<HTMLButtonElement>(null);
@@ -534,9 +536,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   };
   /** К размерам: на телефоне — окно заказа, на компьютере — блок под изделием в левой колонке. */
   const toSizes = () => {
-    if (narrow) { setOrderOpen(true); requestAnimationFrame(() => flash(sizesRef.current)); return; }
+    setNeedSizes((n) => n + 1);
+    if (narrow) { setOrderOpen(true); requestAnimationFrame(() => sizesRef.current?.scrollIntoView({ block: 'nearest' })); return; }
     st.selectLayer(null);
-    requestAnimationFrame(() => { scrollInPanel(sizesRef.current); flash(sizesRef.current); });
+    requestAnimationFrame(() => scrollInPanel(sizesRef.current));
   };
   const sideLayerCount = st.layers.filter((l) => l.side === st.side).length;
 
@@ -614,7 +617,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     return true;
   };
   /** Телефон: «В корзину» в строке итога открывает окно с размерами; в корзину кладёт кнопка этого окна. */
-  const openOrder = () => { if (ready(false)) setOrderOpen(true); };
+  // Размер выбран — подсказка у размеров больше не нужна.
+  const curQty = price?.current?.qty ?? 0;
+  useEffect(() => { if (curQty) setNeedSizes(0); }, [curQty]);
+  const openOrder = () => { if (ready(false)) { setNeedSizes(0); setOrderOpen(true); } };
   const [adding, setAdding] = useState(false);
   // «В корзину» нажали раньше, чем появился холст: нажатие ждёт его и выполняется один раз.
   const [queued, setQueued] = useState(false);
@@ -765,7 +771,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
           <GarmentPicker garments={st.garments} garmentId={st.garmentId} onSelect={st.selectGarment} linked={linked}>
             {variant && (
               <div ref={sizesRef} className={s.sizesBlock} data-section="sizes">
-                <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} card />
+                <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} need={needSizes} card />
               </div>
             )}
           </GarmentPicker>
@@ -950,7 +956,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
             </div>
             <div className={s.orderBody} data-section="order">
               <div ref={sizesRef}>
-                <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} />
+                <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} need={needSizes} />
               </div>
               <MethodPicker />
               {weakWarn}

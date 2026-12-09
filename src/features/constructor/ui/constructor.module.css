@@ -363,6 +363,8 @@
   .dock {
     flex: none; position: relative; z-index: 3; display: flex; flex-direction: column;
     background: #fff; border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow-sheet);
+    /* Прокрученная панель не вылезает за скруглённые углы: док обрезает содержимое по ним (тень снаружи остаётся) */
+    overflow: clip;
   }
   .toolPanel {
     --pad: 12px;
@@ -416,13 +418,16 @@
   .colorOpt .swatchCount { top: -4px; right: -6px; }
 
   /* Окно заказа снизу: размеры, нанесение, итог и кнопка */
+  /* Слой окна сам прозрачный (ловит нажатие мимо), затемнение — тенью листа. Safari красит нижнюю панель по тому,
+     что лежит у нижнего края под закреплённым слоем: там должен быть только белый лист, а не страница с салатовой
+     кнопкой под полупрозрачной подложкой. */
   .orderBg {
     position: fixed; inset: 0; z-index: var(--z-modal, 100); display: flex; flex-direction: column; justify-content: flex-end;
-    background: rgb(0 0 0 / .4); animation: fade var(--t-base) var(--ease-out) backwards;
   }
   .orderSheet {
     display: flex; flex-direction: column; max-height: 90dvh; background: #fff; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
-    animation: sheetIn var(--t-enter) var(--ease-out) backwards;
+    box-shadow: 0 0 0 100vmax rgb(0 0 0 / .4);
+    animation: sheetIn var(--t-enter) var(--ease-out) backwards, dimIn var(--t-base) var(--ease-out) backwards;
   }
   .orderHead { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 12px 4px 16px; }
   .orderHead .topBtn { background: var(--surface); }
@@ -449,6 +454,7 @@
   .notice { top: calc(var(--tap) + 16px); bottom: auto; }
 }
 @keyframes sheetIn { from { translate: 0 100%; } }
+@keyframes dimIn { from { box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0); } }
 
 /* Телефон боком: изделие слева, док справа — иначе на изделие остаётся полоска в треть экрана. */
 @media (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
