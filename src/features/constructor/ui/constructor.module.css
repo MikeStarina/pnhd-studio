@@ -312,8 +312,9 @@
     /* viewport-fit=cover: телефон боком — содержимое не уходит под вырез экрана */
     padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
   }
-  /* Встроенный браузер Telegram: плавающая панель (назад, поделиться) ~64 px над нижним краем, поверх страницы */
-  .app[data-in-app-bar] { --safe-bottom: max(env(safe-area-inset-bottom, 0px), 64px); }
+  /* Встроенный браузер Telegram: страница кончается над его нижней полосой, но капсула кнопок (назад, поделиться)
+     заходит на низ страницы на несколько точек — оставляем под ней 16 px */
+  .app[data-in-app-bar] { --safe-bottom: max(env(safe-area-inset-bottom, 0px), 16px); }
   /* До того как скрипт узнал, что это телефон, разметка ещё компьютерная: колонки не показываем. */
   .left, .right, .toolbar, .center > .sides { display: none; }
   /* Пока открыта клавиатура — ровно в видимой области над ней, поверх шапки сайта: иначе шапка + конструктор
