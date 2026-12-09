@@ -6,8 +6,12 @@ import styles from './page.module.css';
 import { ogImageHref } from '@/components/site/links';
 import MarkupScript from '@/components/shared-components/markup-script/markup-script';
 
-/* Телефон: строка состояния сверху — в цвет поля изделия (--color-surface), а не белая, как на остальном сайте */
+/*
+ * Телефон: строка состояния сверху — в цвет поля изделия (--color-surface), а не белая, как на остальном сайте.
+ * viewport-fit=cover включает safe-area-inset-*: по ним низ конструктора отступает от полосы «домой» и панелей браузера.
+ */
 export const viewport: Viewport = {
+  viewportFit: 'cover',
   themeColor: [{ media: '(max-width: 900px)', color: '#f4f4f4' }, { color: '#ffffff' }],
 };
 
