@@ -5,6 +5,7 @@ import methodsData from "@/app/utils/print-methods-data";
 import { ssOptions } from "@/app/utils/method-options-data";
 import { textileOptions } from "@/app/utils/textile-options-data";
 import { printsOptions } from "@/app/utils/prints-options-data";
+import { COLLABS, collabHref } from "@/components/collab/collabs";
 import type { IProduct } from "@/app/utils/types";
 import { CASES_PUBLISHED } from "@/components/home/cases/data";
 
@@ -121,6 +122,8 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     if (!textile.slug) continue;
     entries.push(entry(`/textile/${textile.slug}`));
   }
+
+  for (const collab of COLLABS) entries.push(entry(collabHref(collab)));
 
   entries.push(entry("/prints"));
   for (const print of printsOptions) {

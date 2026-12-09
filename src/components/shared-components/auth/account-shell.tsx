@@ -15,6 +15,7 @@ const ADMIN_SECTIONS = [
   { href: "/profile/tags", label: "Теги" },
   { href: "/profile/promocodes", label: "Промокоды" },
   { href: "/profile/banners", label: "Баннеры" },
+  { href: "/profile/promo-bar", label: "Полоса сайта" },
   { href: "/profile/blog", label: "Блог" },
 ];
 

@@ -1,9 +1,9 @@
-import { sendLedgerOnce } from './backend';
+import { retryBackendCopies, sendLedgerOnce } from './backend';
 import { sendToBitrix, type BitrixProgress } from './bitrix';
 import { dropOldEvents, logEvent } from './events';
 import { dropStaleDrafts } from './mail/drafts';
 import { orderText, type Order } from './parse';
-import { findOrder, listOrders, loadOrder, markAttempt, markDelivered, saveProgress } from './store';
+import { findOrder, listOrders, loadOrder, markAttempt, markDelivered, saveProgress, type StoredOrder } from './store';
 import { sendToTelegram } from './telegram';
 
 /**
@@ -70,27 +70,35 @@ const MAX_ATTEMPTS = 60;
 /** Идёт ли проход повторной отправки: следующий тик таймера не начинает второй поверх него. */
 let retrying = false;
 
-/** Повторная отправка заявок, которые не дошли до канала. */
+/** Повторная отправка заявок, которые не дошли до канала, и копий, которые не принял бэкенд. */
 async function retryPending(): Promise<void> {
-  if (!hasChannel() || retrying) return;
+  if (retrying) return;
   retrying = true;
   try {
-    for (const listed of await listOrders()) {
-      // Список прочитан в начале прохода: пока шли другие заявки, эту мог отправить приём новой заявки.
-      const m = await findOrder(listed.number);
-      if (!m || m.status !== 'pending' || busy.has(m.number) || m.attempts >= MAX_ATTEMPTS) continue;
-      if (m.lastAttemptAt && Date.now() - Date.parse(m.lastAttemptAt) < backoffMs(m.attempts)) continue;
-      const order = await loadOrder(m);
-      if (!order || busy.has(m.number)) continue;
-      try {
-        const res = await deliverAndMark(order, true);
-        console.log('[order]', m.number, 'delivered on retry via', res.channel);
-      } catch (e) {
-        console.error('[order]', m.number, `retry ${m.attempts + 1} failed:`, e);
-      }
-    }
+    // Параллельно: пока бэкенд лежит, таймауты его копий не задерживают повтор заявок в Битрикс.
+    await Promise.all([
+      retryBackendCopies().catch((e) => console.error('[order] backend copies retry:', e)),
+      hasChannel() ? listOrders().then(retryChannels) : undefined,
+    ]);
   } finally {
     retrying = false;
+  }
+}
+
+async function retryChannels(orders: StoredOrder[]): Promise<void> {
+  for (const listed of orders) {
+    // Список прочитан в начале прохода: пока шли другие заявки, эту мог отправить приём новой заявки.
+    const m = await findOrder(listed.number);
+    if (!m || m.status !== 'pending' || busy.has(m.number) || m.attempts >= MAX_ATTEMPTS) continue;
+    if (m.lastAttemptAt && Date.now() - Date.parse(m.lastAttemptAt) < backoffMs(m.attempts)) continue;
+    const order = await loadOrder(m);
+    if (!order || busy.has(m.number)) continue;
+    try {
+      const res = await deliverAndMark(order, true);
+      console.log('[order]', m.number, 'delivered on retry via', res.channel);
+    } catch (e) {
+      console.error('[order]', m.number, `retry ${m.attempts + 1} failed:`, e);
+    }
   }
 }
 

@@ -41,6 +41,25 @@
   letter-spacing: 0;
 }
 
+/* Полоса коллаба — акцентом партнёра (тема [data-collab] в tokens.css), текст тёмный: белый на оранжевом не проходит по контрасту */
+.bar[data-collab] {
+  background: var(--collab-accent);
+  color: var(--collab-ink);
+}
+
+.bar[data-collab] .badge {
+  background: var(--collab-ink);
+  color: var(--collab-paper);
+}
+
+/* Знак партнёра перед меткой */
+.mark {
+  flex: none;
+  width: auto;
+  height: 26px;
+  transform: rotate(-8deg);
+}
+
 .textShort {
   display: none;
 }
@@ -129,5 +148,9 @@
   .badge,
   .timer {
     flex: none;
+  }
+
+  .mark {
+    height: 22px;
   }
 }

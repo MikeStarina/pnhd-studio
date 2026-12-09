@@ -27,6 +27,7 @@ import {
 } from '../filters';
 import styles from './catalog-page.module.css';
 import { typograph } from '@/components/site/typograph';
+import { withoutCollabs } from '@/components/collab/collabs';
 
 type ActivePill = { label: string; next: Filters };
 
@@ -76,7 +77,7 @@ const CatalogPage: React.FC<{
   searchParams: SearchParams;
 }> = async ({ type, title, breadcrumbs, jsonLd, faq, seo, searchParams }) => {
   const [shopData, tags, categories] = await Promise.all([getShopData(), getTags(), getCategoriesData()]);
-  const all = sortForShop(shopData);
+  const all = sortForShop(withoutCollabs(shopData, categories));
   const path = CATALOG_CATEGORIES.find((category) => category.type === type)?.href ?? '/shop';
   const inSection = type ? all.filter((product) => product.type === type) : all;
   const parsed = parseFilters(searchParams);
