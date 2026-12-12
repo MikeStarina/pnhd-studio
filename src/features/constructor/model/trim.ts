@@ -117,6 +117,8 @@ const MAX_SWEEP = Math.PI;
  * по нему рисует холст, считаются сантиметры, формат и цена, снимается файл печати.
  * Вне браузера — нулевой.
  */
+const METRIC_PX = 1000;
+
 export function measureText(text: string, st: TextStyle, fontPx: number): TextBox {
   const empty: TextBox = { width: 0, height: 0, items: [], centered: false, stroke: 0, frame: { x: 0, baseline: 0, width: 0, ascent: 0, descent: 0 } };
   const key = `${st.fontFamily}|${st.bold}|${st.italic}|${st.align}|${st.lineHeight}|${st.strokeWidth}|${st.arc}|${st.repeat ?? 1}|${fontPx}|${text}`;
@@ -126,6 +128,12 @@ export function measureText(text: string, st: TextStyle, fontPx: number): TextBo
   if (measureCtx === undefined) measureCtx = document.createElement('canvas').getContext('2d');
   if (!measureCtx) return empty;
   const ctx = measureCtx;
+  // Chrome округляет fontBoundingBox до целых пикселей: на мелком кегле холста ошибка, умноженная на приближение
+  // камеры, сдвигала поле набора с букв. Метрики строки меряем на крупном кегле и пересчитываем.
+  ctx.font = textFont(st, METRIC_PX);
+  const font = ctx.measureText('Ag');
+  const ascent = ((font.fontBoundingBoxAscent ?? font.actualBoundingBoxAscent) * fontPx) / METRIC_PX;
+  const descent = ((font.fontBoundingBoxDescent ?? font.actualBoundingBoxDescent) * fontPx) / METRIC_PX;
   ctx.font = textFont(st, fontPx);
 
   const stroke = st.strokeWidth * fontPx;
@@ -135,9 +143,6 @@ export function measureText(text: string, st: TextStyle, fontPx: number): TextBo
   const rows = Array.from({ length: times }, () => once).flat();
   const maxAdv = Math.max(0, ...rows.map((r) => r.m.width));
   const arc = Math.max(-100, Math.min(100, st.arc));
-  const font = ctx.measureText('Ag');
-  const ascent = font.fontBoundingBoxAscent ?? font.actualBoundingBoxAscent;
-  const descent = font.fontBoundingBoxDescent ?? font.actualBoundingBoxDescent;
 
   const items: TextItem[] = [];
   let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
