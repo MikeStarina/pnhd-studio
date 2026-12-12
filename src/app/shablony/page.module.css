@@ -9,7 +9,8 @@
   margin: 0 0 var(--card-inset);
 }
 
-.chip {
+.chip,
+.variant {
   min-height: var(--tap-target);
   padding: 0 16px;
   border: var(--border-control) solid var(--color-line);
@@ -22,13 +23,15 @@
   transition: border-color var(--duration) var(--ease), background-color var(--duration) var(--ease);
 }
 
-.chip[aria-pressed='true'] {
+.chip[aria-pressed='true'],
+.variant[aria-pressed='true'] {
   border-color: var(--color-ink);
   background: var(--color-ink);
   color: var(--color-white);
 }
 
 .chip:focus-visible,
+.variant:focus-visible,
 .card:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
@@ -45,6 +48,28 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preview {
+  display: block;
+}
+
+/* Варианты группы: те же кнопки, что категории, но плотнее — их несколько в узкой карточке */
+.variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.variant {
+  padding: 0 12px;
+  font-size: var(--text-xs);
 }
 
 .card {
@@ -72,7 +97,7 @@
 }
 
 @media (hover: hover) {
-  .card:hover .open {
+  .item:hover .open {
     color: var(--color-ink);
   }
 }
@@ -91,7 +116,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chip {
+  .chip,
+  .variant {
     transition: none;
   }
 }
