@@ -2,6 +2,7 @@
 import { Image as KImage, Shape } from 'react-konva';
 import useImage from 'use-image';
 import type Konva from 'konva';
+import { drawHollowText } from './hollowText';
 import { measureText, textFont } from '../model/trim';
 import { drawMasked } from './masked';
 import type { DesignLayer } from '../model/types';
@@ -117,17 +118,22 @@ export function LayerNode({ layer, area, onSelect, onTap, draggable = true, onCh
         c.textBaseline = 'alphabetic';
         c.lineJoin = 'round';
         mirror(c, box.width, box.height, layer.flipX, layer.flipY);
-        const put = (paint: (it: (typeof box.items)[number]) => void) => {
+        const put = (paint: (it: (typeof box.items)[number]) => void, to = c) => {
           for (const it of box.items) {
-            c.save();
-            c.translate(it.x, it.y);
-            c.rotate(it.rot);
+            to.save();
+            to.translate(it.x, it.y);
+            to.rotate(it.rot);
             paint(it);
-            c.restore();
+            to.restore();
           }
         };
         // Сначала вся обводка, потом заливка: иначе обводка соседней буквы закрыла бы заливку предыдущей.
         // Линия по контуру делится пополам, поэтому толщина вдвое — наружу выходит нужная.
+        if (layer.hollow) {
+          c.strokeStyle = shape.fill() as string;
+          drawHollowText(c, box.stroke, box, (o, mode) => put((it) => (mode === 'stroke' ? o.strokeText(it.text, 0, 0) : o.fillText(it.text, 0, 0)), o));
+          return;
+        }
         if (box.stroke > 0) {
           c.strokeStyle = layer.strokeColor;
           c.lineWidth = box.stroke * 2;

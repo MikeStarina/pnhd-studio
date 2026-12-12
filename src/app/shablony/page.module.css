@@ -1,0 +1,97 @@
+.crumbs :global(.breadcrumbs) {
+  margin: 0 0 var(--header-gap);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 var(--card-inset);
+}
+
+.chip {
+  min-height: var(--tap-target);
+  padding: 0 16px;
+  border: var(--border-control) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-s);
+  cursor: pointer;
+  transition: border-color var(--duration) var(--ease), background-color var(--duration) var(--ease);
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-white);
+}
+
+.chip:focus-visible,
+.card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Превью шаблона (из конструктора) берёт линию, скругление и скорость из переменных конструктора — задаём их токенами сайта */
+.grid {
+  --line: var(--color-line);
+  --r-sm: var(--radius-control);
+  --t-fast: var(--duration);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--grid-row-gap) var(--card-inset);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.name {
+  font-size: var(--text-m);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--color-ink-64);
+  text-wrap: pretty;
+}
+
+@media (hover: hover) {
+  .card:hover .open {
+    color: var(--color-ink);
+  }
+}
+
+@media (max-width: 599px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--card-inset);
+  }
+}
+
+@media (min-width: 600px) and (max-width: 1023px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    transition: none;
+  }
+}

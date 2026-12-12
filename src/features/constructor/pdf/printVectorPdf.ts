@@ -70,6 +70,27 @@ function glyphPath(glyph: Glyph, m: M): string {
 }
 
 /**
+ * Путь из glyphPath (M, L, Q, C, Z в абсолютных координатах) в операторы PDF — для маски контурных букв.
+ * Квадратичные кривые TrueType переводятся в кубические: своих квадратичных в PDF нет.
+ */
+function pathOps(d: string, pdf: typeof import('pdf-lib')) {
+  const ops = [];
+  let [cx, cy, sx, sy] = [0, 0, 0, 0];
+  for (const [, op, args] of d.matchAll(/([MLQCZ])([^MLQCZ]*)/g)) {
+    const n = args.trim() ? args.trim().split(/\s+/).map(Number) : [];
+    if (op === 'M') { [cx, cy, sx, sy] = [n[0], n[1], n[0], n[1]]; ops.push(pdf.moveTo(cx, cy)); }
+    else if (op === 'L') { [cx, cy] = [n[0], n[1]]; ops.push(pdf.lineTo(cx, cy)); }
+    else if (op === 'C') { ops.push(pdf.appendBezierCurve(n[0], n[1], n[2], n[3], n[4], n[5])); [cx, cy] = [n[4], n[5]]; }
+    else if (op === 'Q') {
+      const [qx, qy, x, y] = n;
+      ops.push(pdf.appendBezierCurve(cx + (2 / 3) * (qx - cx), cy + (2 / 3) * (qy - cy), x + (2 / 3) * (qx - x), y + (2 / 3) * (qy - y), x, y));
+      [cx, cy] = [x, y];
+    } else { ops.push(pdf.closePath()); [cx, cy] = [sx, sy]; }
+  }
+  return ops;
+}
+
+/**
  * Файл печати для DTF в PDF: страница в размер принта, снизу картинки клиента (растр, как в PNG),
  * сверху надписи векторными кривыми. Дизайнер открывает его в Illustrator или CorelDRAW, правит текст
  * как контуры и кладёт под него подложку. Геометрия надписей — та же measureText, что рисует холст.
@@ -77,7 +98,8 @@ function glyphPath(glyph: Glyph, m: M): string {
  * @param art   PNG картинок без надписей, в размер файла печати; null — картинок нет
  */
 export async function printVectorPdf(art: Blob | null, size: PrintSize, texts: PrintText[]): Promise<Blob> {
-  const { PDFDocument, rgb } = await import('pdf-lib');
+  const pdf = await import('pdf-lib');
+  const { PDFDocument, rgb, LineCapStyle } = pdf;
   const k = 72 / size.dpi;
   const doc = await PDFDocument.create();
   const page = doc.addPage([size.w * k, size.h * k]);
@@ -115,6 +137,15 @@ export async function printVectorPdf(art: Blob | null, size: PrintSize, texts: P
     if (!d) continue;
     // Обводка — под заливкой, как на холсте; линия по контуру делится пополам, поэтому толщина вдвое.
     const lineScale = Math.sqrt(Math.abs(base[0] * base[3] - base[1] * base[2]));
+    // Контурные буквы: только линия по контуру цветом текста, без заливки (как на холсте).
+    // Линия вдвое толще, а внутренняя половина срезана маской «всё, кроме букв»: наружу выходит box.stroke, как на холсте.
+    if (layer.hollow) {
+      const [W, H] = [size.w * k, size.h * k];
+      page.pushOperators(pdf.pushGraphicsState(), pdf.concatTransformationMatrix(1, 0, 0, -1, 0, H), pdf.rectangle(0, 0, W, H), ...pathOps(d, pdf), pdf.clipEvenOdd(), pdf.endPath());
+      page.drawSvgPath(d, { x: 0, y: H, borderColor: rgb(...hex(layer.fill)), borderWidth: box.stroke * 2 * lineScale, borderLineCap: LineCapStyle.Round });
+      page.pushOperators(pdf.popGraphicsState());
+      continue;
+    }
     if (box.stroke > 0) {
       page.drawSvgPath(d, { x: 0, y: size.h * k, borderColor: rgb(...hex(layer.strokeColor)), borderWidth: box.stroke * 2 * lineScale });
     }

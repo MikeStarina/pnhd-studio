@@ -5,7 +5,7 @@ import { isLight } from '../canvas/tint';
 import { FRAME } from '../config/garment-shapes';
 import { printAreaFor } from '../config/print-areas';
 import { TEMPLATE_PHOTOS, type TemplatePhoto } from '../config/template-photos';
-import { buildTemplate, TEMPLATE_CATEGORIES, TEMPLATES, type PrintTemplate } from '../config/templates';
+import { buildTemplate, TEMPLATE_CATEGORIES, TEMPLATES, type PrintTemplate } from '../config/templates-legacy';
 import { ensureFont, onFontLoaded } from '../model/fonts';
 import { START_MAX_CM, startTop } from '../model/placement';
 import { selectGarment, useConstructor } from '../model/store';

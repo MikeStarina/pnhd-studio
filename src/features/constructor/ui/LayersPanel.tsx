@@ -29,7 +29,12 @@ export function LayersPanel({ hex, open = true, onToggle, embedded = false }: Pr
   const [confirmClear, setConfirmClear] = useState(false);
 
   const sideLayers = layers.filter((l) => l.side === side);
-  const top = [...sideLayers].reverse();
+  // Связанные строки (отчество в несколько рядов) — одной записью: правятся они вместе.
+  const linkCount = new Map<string, number>();
+  for (const l of sideLayers) if (l.kind === 'text' && l.link) linkCount.set(l.link, (linkCount.get(l.link) ?? 0) + 1);
+  const rows = (l: DesignLayer) => (l.kind === 'text' && l.link ? linkCount.get(l.link) ?? 1 : 1);
+  const top = [...sideLayers].reverse().filter((l, i, all) => !(l.kind === 'text' && l.link)
+    || all.findIndex((x) => x.kind === 'text' && x.link === l.link) === i);
 
   // «Очистить всё» — по слоям всех сторон: кнопка нужна, даже если на этой стороне пусто.
   const clearBtn = layers.length > 0 && (
@@ -72,7 +77,9 @@ export function LayersPanel({ hex, open = true, onToggle, embedded = false }: Pr
       {/* s.layers нужен мобильной вёрстке: там список не сворачивается. */}
       <ul className={`${s.layers} ${d.list} ${top.length === 1 ? d.single : ''}`} hidden={embedded ? undefined : !open}>
         {top.map((l, i) => {
-          const active = l.id === selectedId;
+          const lines = rows(l);
+          const active = l.id === selectedId || (lines > 1 && l.kind === 'text'
+            && sideLayers.some((x) => x.id === selectedId && x.kind === 'text' && x.link === l.link));
           return (
             <li key={l.id} className={`${active ? d.layerActive : d.layer} ${l.hidden ? d.layerHidden : ''}`}>
               <button
@@ -89,22 +96,23 @@ export function LayersPanel({ hex, open = true, onToggle, embedded = false }: Pr
                 </span>
                 <span className={d.names}>
                   <span className={d.name}>{label(l)}</span>
-                  <span className={d.kind}>{l.kind === 'image' ? 'Картинка' : 'Текст'}</span>
+                  <span className={d.kind}>{l.kind === 'image' ? 'Картинка' : lines > 1 ? `Текст, ${lines}\u00a0${lines < 5 ? 'строки' : 'строк'}` : 'Текст'}</span>
                 </span>
               </button>
-              {/* Глаз виден всегда (и у скрытого слоя тоже): это единственный способ его вернуть. */}
-              <button
-                type="button" className={l.hidden ? `${d.act} ${d.actEye} ${d.actEyeOff}` : `${d.act} ${d.actEye}`}
-                onClick={() => toggleHidden(l.id)} aria-pressed={!!l.hidden}
-                aria-label={l.hidden ? 'Показать' : 'Скрыть'} title={l.hidden ? 'Показать' : 'Скрыть'}
-              ><Icon name={l.hidden ? 'eyeOff' : 'eye'} size={18} /></button>
               <div className={d.actions2}>
                 {/* При одном слое порядок менять нечего — на телефоне эти кнопки скрыты (.single) */}
-                <button type="button" className={`${d.act} ${d.reorder}`} onClick={() => moveLayer(l.id, 1)} disabled={i === 0} aria-label="Выше" title="Выше"><Icon name="arrowUp" size={18} /></button>
-                <button type="button" className={`${d.act} ${d.reorder}`} onClick={() => moveLayer(l.id, -1)} disabled={i === top.length - 1} aria-label="Ниже" title="Ниже"><Icon name="arrowDown" size={18} /></button>
-                <button type="button" className={d.act} onClick={() => duplicateLayer(l.id)} aria-label="Дублировать" title="Дублировать"><Icon name="copy" size={18} /></button>
-                <button type="button" className={`${d.act} ${d.actDanger}`} onClick={() => removeLayer(l.id)} aria-label="Удалить" title="Удалить"><Icon name="trash" size={18} /></button>
+                <button type="button" className={`${d.act} ${d.reorder}`} onClick={() => moveLayer(l.id, 1, true)} disabled={i === 0} aria-label="Выше" title="Выше"><Icon name="arrowUp" size={18} /></button>
+                <button type="button" className={`${d.act} ${d.reorder}`} onClick={() => moveLayer(l.id, -1, true)} disabled={i === top.length - 1} aria-label="Ниже" title="Ниже"><Icon name="arrowDown" size={18} /></button>
+                <button type="button" className={d.act} onClick={() => duplicateLayer(l.id, true)} aria-label="Дублировать" title="Дублировать"><Icon name="copy" size={18} /></button>
+                <button type="button" className={`${d.act} ${d.actDanger}`} onClick={() => removeLayer(l.id, true)} aria-label="Удалить" title="Удалить"><Icon name="trash" size={18} /></button>
               </div>
+              {/* Глаз виден всегда (и у скрытого слоя тоже): это единственный способ его вернуть. Он последний в строке:
+                  кнопки, что выезжают при наведении, встают левее и не подменяют его под курсором. */}
+              <button
+                type="button" className={l.hidden ? `${d.act} ${d.actEye} ${d.actEyeOff}` : `${d.act} ${d.actEye}`}
+                onClick={() => toggleHidden(l.id, true)} aria-pressed={!!l.hidden}
+                aria-label={l.hidden ? 'Показать' : 'Скрыть'} title={l.hidden ? 'Показать' : 'Скрыть'}
+              ><Icon name={l.hidden ? 'eyeOff' : 'eye'} size={18} /></button>
             </li>
           );
         })}
