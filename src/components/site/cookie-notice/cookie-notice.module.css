@@ -83,6 +83,33 @@
   outline-offset: 2px;
 }
 
+/* Конструктор: снизу итог и инструменты, по центру — цвета и масштаб. На компьютере уведомление уходит в левый
+   нижний угол, над списком моделей; на телефоне — наверх, под шапку конструктора, как его собственные подсказки */
+.notice[data-place='constructor'] {
+  right: auto;
+  left: var(--header-offset);
+  bottom: var(--header-offset);
+  margin-inline: 0;
+}
+
+@media (max-width: 900px) {
+  .notice[data-place='constructor'] {
+    top: calc(var(--tap-target) + 2 * var(--header-offset));
+    right: 0;
+    bottom: auto;
+    left: 0;
+    margin-inline: auto;
+    animation-name: drop;
+  }
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+
 @keyframes rise {
   from {
     opacity: 0;

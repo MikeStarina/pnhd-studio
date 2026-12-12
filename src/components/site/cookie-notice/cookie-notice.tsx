@@ -62,7 +62,11 @@ const CookieNotice: React.FC = () => {
   if (!open || isQuiet(pathname ?? '') || isAdminArea(pathname ?? '', role) || (staff && isRolePending(pathname ?? '', role))) return null;
 
   return (
-    <section className={styles.notice} aria-label="Уведомление о cookie">
+    <section
+      className={styles.notice}
+      aria-label="Уведомление о cookie"
+      data-place={pathname?.startsWith('/constructor') ? 'constructor' : undefined}
+    >
       <p className={styles.text}>
         Мы&nbsp;используем cookie и&nbsp;Яндекс Метрику, чтобы сайт работал и&nbsp;становился удобнее. Подробнее&nbsp;—
         в&nbsp;<Link href="/privacy">политике конфиденциальности</Link>.
