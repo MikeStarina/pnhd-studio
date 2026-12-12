@@ -10,11 +10,12 @@ import { useRegisterMutation } from "@/api/api";
 import ConsentField from "@/components/site/consent-field/consent-field";
 import { formatPhone } from "@/components/site/phone";
 
-const RegisterForm: React.FC = () => {
+/** initialEmail — почта из ссылки «Зарегистрироваться» на форме восстановления */
+const RegisterForm: React.FC<{ initialEmail?: string }> = ({ initialEmail = "" }) => {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const user = useAppSelector((store) => store.auth.user);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");

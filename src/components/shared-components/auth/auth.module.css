@@ -46,3 +46,11 @@
   gap: 0 16px;
   margin-top: -8px;
 }
+
+/* Сообщение над кнопкой и действие под ним: «Зарегистрироваться», «Ввести код» */
+.alert {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}

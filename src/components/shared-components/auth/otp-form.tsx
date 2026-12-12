@@ -1,5 +1,5 @@
 "use client";
-import React, { FormEvent, useEffect, useState } from "react";
+import React, { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import AuthFormFrame from "./auth-form-frame";
 import { AdminTextButton } from "@/components/shared-components/admin-ui/admin-ui";
@@ -19,8 +19,10 @@ const OtpForm: React.FC = () => {
   const [verifyOtp, { isLoading, error }] = useVerifyOtpMutation();
   const [resendOtp, { isLoading: isResending, error: resendError }] = useResendOtpMutation();
 
+  // After success the flow is reset on the way to login: do not bounce back to the first step.
+  const finished = useRef(false);
   useEffect(() => {
-    if (!pendingEmail) router.replace("/auth/register");
+    if (!pendingEmail && !finished.current) router.replace("/auth/register");
   }, [pendingEmail, router]);
 
   useEffect(() => {
@@ -33,6 +35,7 @@ const OtpForm: React.FC = () => {
     e.preventDefault();
     try {
       await verifyOtp({ email: pendingEmail, code }).unwrap();
+      finished.current = true;
       dispatch(authActions.resetAuthFlow());
       router.push("/auth/login?done=verified");
     } catch {

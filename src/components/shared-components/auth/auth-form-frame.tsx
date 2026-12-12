@@ -15,6 +15,8 @@ const AuthFormFrame: React.FC<{
   submitDisabled?: boolean;
   /** Ошибка запроса — показывается над кнопкой, введённое не стирается */
   error?: unknown;
+  /** Своё сообщение с действием вместо текста ошибки — на том же месте */
+  alert?: React.ReactNode;
   /** Сообщение об успехе прошлого шага: «Почта подтверждена», «Пароль сменён» */
   notice?: React.ReactNode;
   footer?: React.ReactNode;
@@ -28,6 +30,7 @@ const AuthFormFrame: React.FC<{
   busyLabel,
   submitDisabled = false,
   error,
+  alert,
   notice,
   footer,
   children,
@@ -39,7 +42,7 @@ const AuthFormFrame: React.FC<{
     </div>
     {notice && <AdminNotice tone="success">{notice}</AdminNotice>}
     <div className={styles.fields}>{children}</div>
-    {Boolean(error) && <AdminNotice tone="error">{getErrorMessage(error)}</AdminNotice>}
+    {alert ?? (Boolean(error) && <AdminNotice tone="error">{getErrorMessage(error)}</AdminNotice>)}
     <AdminButton type="submit" wide disabled={busy || submitDisabled}>
       {busy ? busyLabel : submitLabel}
     </AdminButton>
