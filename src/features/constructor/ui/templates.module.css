@@ -50,6 +50,7 @@
 }
 .card:hover .preview { border-color: var(--ink); }
 .canvas { display: block; width: 100%; height: 100%; }
+.garment { display: block; width: 100%; height: auto; aspect-ratio: 400 / 460; }
 .name { font-size: var(--fs-sm); line-height: 1.25; }
 
 /* Карусель «вживую»: слайды на scroll-snap, первый — превью принта */
