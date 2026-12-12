@@ -81,7 +81,7 @@ const OtpForm: React.FC<{ from?: "forgot"; wait?: number }> = ({ from, wait }) =
           <AdminTextButton onClick={resendHandler} disabled={cooldown > 0 || isResending}>
             {cooldown > 0 ? `Новый код через ${cooldown} с` : "Прислать код ещё раз"}
           </AdminTextButton>
-          <AdminTextButton href="/auth/register">Изменить почту</AdminTextButton>
+          <AdminTextButton href={from === "forgot" ? "/auth/forgot" : "/auth/register"}>Изменить почту</AdminTextButton>
         </>
       }
     >

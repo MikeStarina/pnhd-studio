@@ -67,12 +67,39 @@ test('почта не подтверждена: код подтверждени�
   await page.getByRole('button', { name: 'Подтвердить почту' }).click();
   await expect(page).toHaveURL(/\/auth\/verify\?from=forgot$/);
   expect(sent.find((r) => r.path === 'resend-otp')?.body).toEqual({ email: EMAIL, purpose: 'register' });
+  // «Изменить почту» ведёт обратно к восстановлению, а не на регистрацию
+  await expect(page.getByRole('link', { name: 'Изменить почту' })).toHaveAttribute('href', '/auth/forgot');
 
   await page.getByLabel('Код из письма').fill('123456');
   await page.getByRole('button', { name: 'Подтвердить' }).click();
   await expect(page).toHaveURL(/\/auth\/forgot\?done=verified$/);
-  await expect(page.getByText(/Почта\sподтверждена\.\sТеперь\sзапроси\sкод/)).toBeVisible();
+  const verifiedNotice = page.getByText(/Почта\sподтверждена\.\sТеперь\sзапроси\sкод/);
+  await expect(verifiedNotice).toBeVisible();
   await expect(page.getByLabel('Почта')).toHaveValue(EMAIL);
+
+  // Правка почты убирает подсказку; после перезагрузки почты в памяти нет — и подсказки тоже
+  await page.getByLabel('Почта').fill('e2e-forgot-2@example.com');
+  await expect(verifiedNotice).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByLabel('Почта')).toHaveValue('');
+  await expect(verifiedNotice).toHaveCount(0);
+});
+
+test('почта из брошенного шага не подставляется в форму восстановления', async ({ page, baseURL }) => {
+  await stubAuth(page, baseURL!, {
+    'forgot-password': {
+      status: 429,
+      body: { code: 'cooldown', retryAfter: 40, message: 'Код уже отправлен, новый можно запросить через 40 с' },
+    },
+  });
+  await requestCode(page);
+  await page.getByRole('button', { name: 'Ввести код' }).click();
+  await expect(page).toHaveURL(/\/auth\/reset\?wait=/);
+
+  await page.getByRole('link', { name: 'Назад ко входу' }).click();
+  await page.getByRole('link', { name: 'Забыл пароль?' }).click();
+  await expect(page).toHaveURL(/\/auth\/forgot$/);
+  await expect(page.getByLabel('Почта')).toHaveValue('');
 });
 
 test('почта не подтверждена, код подтверждения уже отправлен: экран ввода с остатком паузы', async ({ page, baseURL }) => {

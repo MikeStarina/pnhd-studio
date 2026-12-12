@@ -23,7 +23,10 @@ const ForgotForm: React.FC<{ done?: string }> = ({ done }) => {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const pendingEmail = useAppSelector((store) => store.auth.pendingEmail);
-  const [email, setEmail] = useState(pendingEmail);
+  // Only the address just confirmed is filled in: one left by an abandoned step stays out of the field.
+  const verifiedEmail = done === "verified" ? pendingEmail : "";
+  const [email, setEmail] = useState(verifiedEmail);
+  const [showVerified, setShowVerified] = useState(Boolean(verifiedEmail));
   // Each submit, confirm and edit bumps it: an answer that arrives after the form moved on is dropped.
   const attempt = useRef(0);
   const [problem, setProblem] = useState<TProblem | null>(null);
@@ -48,6 +51,7 @@ const ForgotForm: React.FC<{ done?: string }> = ({ done }) => {
     e.preventDefault();
     const trimmedEmail = email.trim();
     const id = ++attempt.current;
+    setShowVerified(false);
     setProblem(null);
     setFailure(null);
     resetResend();
@@ -72,6 +76,7 @@ const ForgotForm: React.FC<{ done?: string }> = ({ done }) => {
   const changeEmail = (value: string) => {
     setEmail(value);
     attempt.current += 1;
+    setShowVerified(false);
     setProblem(null);
     setFailure(null);
     resetResend();
@@ -149,7 +154,7 @@ const ForgotForm: React.FC<{ done?: string }> = ({ done }) => {
       error={failure}
       alert={alert}
       notice={
-        done === "verified" ? "Почта подтверждена. Теперь запроси код для\u00a0нового пароля." : undefined
+        showVerified ? "Почта подтверждена. Теперь запроси код для\u00a0нового пароля." : undefined
       }
       footer={<AdminTextButton href="/auth/login">Назад ко&nbsp;входу</AdminTextButton>}
     >
