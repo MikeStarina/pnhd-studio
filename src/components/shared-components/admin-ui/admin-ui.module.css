@@ -611,7 +611,7 @@ th[aria-sort="descending"] .sortButton {
 }
 
 .noticeInfo {
-  background: var(--color-surface);
+  background: var(--color-ink-6);
   color: var(--color-ink-64);
 }
 

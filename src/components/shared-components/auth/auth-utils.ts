@@ -21,3 +21,15 @@ export const getErrorMessage = (
   }
   return fallback;
 };
+
+/** Машинный код ответа API (`not_registered`, `cooldown`…) и пауза в секундах, если сервер их прислал. */
+export const getErrorCode = (error: unknown): { code?: string; retryAfter?: number } => {
+  if (!error || typeof error !== "object" || !("data" in error)) return {};
+  const data = (error as { data?: unknown }).data;
+  if (!data || typeof data !== "object") return {};
+  const { code, retryAfter } = data as { code?: unknown; retryAfter?: unknown };
+  return {
+    code: typeof code === "string" ? code : undefined,
+    retryAfter: typeof retryAfter === "number" ? retryAfter : undefined,
+  };
+};

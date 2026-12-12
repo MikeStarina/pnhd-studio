@@ -1,5 +1,5 @@
 "use client";
-import React, { FormEvent, useEffect, useState } from "react";
+import React, { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import AuthFormFrame from "./auth-form-frame";
 import { AdminTextButton } from "@/components/shared-components/admin-ui/admin-ui";
@@ -10,18 +10,23 @@ import { useResetPasswordMutation, useResendOtpMutation } from "@/api/api";
 
 const RESEND_COOLDOWN = 60;
 
-const ResetForm: React.FC = () => {
+/** wait — сколько секунд осталось до повторной отправки, если код уже приходил раньше */
+const ResetForm: React.FC<{ wait?: number }> = ({ wait }) => {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const pendingEmail = useAppSelector((store) => store.auth.pendingEmail);
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN);
+  // The address shown in the lead stays put while the flow is reset on the way out.
+  const [shownEmail] = useState(pendingEmail);
+  const [cooldown, setCooldown] = useState(wait ?? RESEND_COOLDOWN);
   const [resetPassword, { isLoading, error }] = useResetPasswordMutation();
   const [resendOtp, { isLoading: isResending, error: resendError }] = useResendOtpMutation();
 
+  // After success the flow is reset on the way to login: do not bounce back to the first step.
+  const finished = useRef(false);
   useEffect(() => {
-    if (!pendingEmail) router.replace("/auth/forgot");
+    if (!pendingEmail && !finished.current) router.replace("/auth/forgot");
   }, [pendingEmail, router]);
 
   useEffect(() => {
@@ -34,6 +39,7 @@ const ResetForm: React.FC = () => {
     e.preventDefault();
     try {
       await resetPassword({ email: pendingEmail, code, newPassword }).unwrap();
+      finished.current = true;
       dispatch(authActions.resetAuthFlow());
       router.push("/auth/login?done=reset");
     } catch {
@@ -55,7 +61,7 @@ const ResetForm: React.FC = () => {
       title="Новый пароль"
       lead={
         <>
-          Код отправлен на&nbsp;<b>{pendingEmail}</b>. Введи его и&nbsp;придумай новый пароль.
+          Код отправлен на&nbsp;<b>{shownEmail}</b>. Введи его и&nbsp;придумай новый пароль.
         </>
       }
       onSubmit={submitHandler}
