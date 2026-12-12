@@ -703,7 +703,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  width: min(280px, calc(100% - 32px));
+  max-width: calc(100% - 32px);
+  white-space: nowrap;
   box-sizing: border-box;
   padding: 14px 16px;
   border-radius: var(--radius-card-s);
@@ -730,20 +731,10 @@
   background: var(--color-lime);
 }
 
-.toastText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .toastTitle {
   font-size: var(--text-s);
   font-weight: var(--weight-black);
   text-transform: uppercase;
-}
-
-.toastHint {
-  color: var(--color-ink-64);
 }
 
 /* Курсор: острие стрелки — в точке цели; на компактном окне — касание пальцем */

@@ -433,10 +433,7 @@ const ConstructorLive: React.FC<Props> = ({ href }) => {
             <span className={styles.toastIcon}>
               <Icon name="checkMark" size={18} />
             </span>
-            <span className={styles.toastText}>
-              <span className={styles.toastTitle}>Добавлено в&nbsp;корзину</span>
-              <span className={styles.toastHint}>Цена окончательная&nbsp;— осталось оформить заказ</span>
-            </span>
+            <span className={styles.toastTitle}>Добавлено в&nbsp;корзину</span>
           </div>
 
           {cursor && !reduced && (
