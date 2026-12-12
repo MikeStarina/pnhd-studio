@@ -6,7 +6,8 @@ import type { Page } from '@playwright/test';
  * Запуск: E2E_PORT=3114 npx playwright test e2e/forgot-password.spec.ts (поднимает свой сервер).
  * Все запросы /api/auth/* подставные: тест не ходит в API и не шлёт писем.
  */
-type TReply = { status: number; body: Record<string, unknown> };
+/** delayMs — ответ приходит не сразу: проверка ответа, который опоздал к правке формы */
+type TReply = { status: number; body: Record<string, unknown>; delayMs?: number };
 type TReplies = Partial<Record<string, TReply | ((body: Record<string, unknown>) => TReply)>>;
 
 /** Ответы API по последнему сегменту адреса (forgot-password, resend-otp…); тела запросов записываются. */
@@ -25,8 +26,9 @@ const stubAuth = async (page: Page, origin: string, replies: TReplies) => {
     const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
     sent.push({ path, body });
     const reply = replies[path];
-    const { status, body: answer } =
+    const { status, body: answer, delayMs } =
       typeof reply === 'function' ? reply(body) : reply ?? { status: 401, body: { message: 'Не авторизован' } };
+    if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
     return route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(answer) });
   });
   return sent;
@@ -53,7 +55,7 @@ test('почты нет: сообщение и регистрация с под�
   await expect(page.getByLabel('Почта')).toHaveValue(EMAIL);
 });
 
-test('почта не подтверждена: код подтверждения, его ввод и вход', async ({ page, baseURL }) => {
+test('почта не подтверждена: код подтверждения, его ввод и возврат к восстановлению', async ({ page, baseURL }) => {
   const sent = await stubAuth(page, baseURL!, {
     'forgot-password': { status: 409, body: { code: 'not_verified', message: 'Почта не подтверждена' } },
     'resend-otp': { status: 200, body: { message: 'Код отправлен' } },
@@ -63,23 +65,47 @@ test('почта не подтверждена: код подтверждени�
 
   await expect(page.getByText(/Почта\sне\sподтверждена/)).toBeVisible();
   await page.getByRole('button', { name: 'Подтвердить почту' }).click();
-  await expect(page).toHaveURL(/\/auth\/verify$/);
+  await expect(page).toHaveURL(/\/auth\/verify\?from=forgot$/);
   expect(sent.find((r) => r.path === 'resend-otp')?.body).toEqual({ email: EMAIL, purpose: 'register' });
 
   await page.getByLabel('Код из письма').fill('123456');
   await page.getByRole('button', { name: 'Подтвердить' }).click();
-  await expect(page).toHaveURL(/\/auth\/login\?done=verified$/);
-  await expect(page.getByText(/Почта\sподтверждена/)).toBeVisible();
+  await expect(page).toHaveURL(/\/auth\/forgot\?done=verified$/);
+  await expect(page.getByText(/Почта\sподтверждена\.\sТеперь\sзапроси\sкод/)).toBeVisible();
+  await expect(page.getByLabel('Почта')).toHaveValue(EMAIL);
 });
 
-test('почта не подтверждена, код подтверждения уже отправлен: экран ввода открывается', async ({ page, baseURL }) => {
+test('почта не подтверждена, код подтверждения уже отправлен: экран ввода с остатком паузы', async ({ page, baseURL }) => {
   await stubAuth(page, baseURL!, {
     'forgot-password': { status: 409, body: { code: 'not_verified', message: 'Почта не подтверждена' } },
-    'resend-otp': { status: 400, body: { code: 'cooldown', retryAfter: 30, message: 'Повторная отправка возможна через 30 с' } },
+    'resend-otp': { status: 400, body: { code: 'cooldown', retryAfter: 20, message: 'Повторная отправка возможна через 20 с' } },
   });
   await requestCode(page);
   await page.getByRole('button', { name: 'Подтвердить почту' }).click();
-  await expect(page).toHaveURL(/\/auth\/verify$/);
+  await expect(page).toHaveURL(/\/auth\/verify\?from=forgot&wait=20$/);
+  await expect(page.getByRole('button', { name: /Новый код через (20|19|18|17) с/ })).toBeVisible();
+});
+
+test('ответ, опоздавший к правке почты, не показывается', async ({ page, baseURL }) => {
+  await stubAuth(page, baseURL!, {
+    'forgot-password': { status: 404, body: { code: 'not_registered', message: 'Аккаунта с такой почтой нет' }, delayMs: 1500 },
+  });
+  await requestCode(page);
+  await page.getByLabel('Почта').fill('e2e-forgot-2@example.com');
+  await page.waitForTimeout(2500);
+  await expect(page.getByText(/Аккаунта\sс\sтакой\sпочтой\sнет/)).toHaveCount(0);
+});
+
+test('подтверждение, опоздавшее к правке почты, не уводит на экран кода', async ({ page, baseURL }) => {
+  await stubAuth(page, baseURL!, {
+    'forgot-password': { status: 409, body: { code: 'not_verified', message: 'Почта не подтверждена' } },
+    'resend-otp': { status: 200, body: { message: 'Код отправлен' }, delayMs: 1500 },
+  });
+  await requestCode(page);
+  await page.getByRole('button', { name: 'Подтвердить почту' }).click();
+  await page.getByLabel('Почта').fill('e2e-forgot-2@example.com');
+  await page.waitForTimeout(2500);
+  await expect(page).toHaveURL(/\/auth\/forgot$/);
 });
 
 test('почта не подтверждена, отправка не удалась: ошибка на месте, переход нет', async ({ page, baseURL }) => {

@@ -17,6 +17,8 @@ const ResetForm: React.FC<{ wait?: number }> = ({ wait }) => {
   const pendingEmail = useAppSelector((store) => store.auth.pendingEmail);
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  // The address shown in the lead stays put while the flow is reset on the way out.
+  const [shownEmail] = useState(pendingEmail);
   const [cooldown, setCooldown] = useState(wait ?? RESEND_COOLDOWN);
   const [resetPassword, { isLoading, error }] = useResetPasswordMutation();
   const [resendOtp, { isLoading: isResending, error: resendError }] = useResendOtpMutation();
@@ -59,7 +61,7 @@ const ResetForm: React.FC<{ wait?: number }> = ({ wait }) => {
       title="Новый пароль"
       lead={
         <>
-          Код отправлен на&nbsp;<b>{pendingEmail}</b>. Введи его и&nbsp;придумай новый пароль.
+          Код отправлен на&nbsp;<b>{shownEmail}</b>. Введи его и&nbsp;придумай новый пароль.
         </>
       }
       onSubmit={submitHandler}

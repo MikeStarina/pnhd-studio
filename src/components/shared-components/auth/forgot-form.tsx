@@ -1,10 +1,10 @@
 "use client";
-import React, { FormEvent, useEffect, useState } from "react";
+import React, { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import AuthFormFrame from "./auth-form-frame";
 import { AdminNotice, AdminTextButton } from "@/components/shared-components/admin-ui/admin-ui";
 import { TextField } from "@/components/shared-components/admin-ui/fields";
-import { useAppDispatch } from "@/redux/redux-hooks";
+import { useAppDispatch, useAppSelector } from "@/redux/redux-hooks";
 import { actions as authActions } from "@/redux/auth-slice/auth.slice";
 import { useForgotPasswordMutation, useResendOtpMutation } from "@/api/api";
 import { getErrorCode, getErrorMessage } from "./auth-utils";
@@ -18,13 +18,19 @@ type TProblem =
 
 const secondsLeft = (until: number) => Math.max(0, Math.ceil((until - Date.now()) / 1000));
 
-const ForgotForm: React.FC = () => {
+/** done=verified — вернулись после подтверждения почты: почта уже в поле, осталось запросить код */
+const ForgotForm: React.FC<{ done?: string }> = ({ done }) => {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const [email, setEmail] = useState("");
+  const pendingEmail = useAppSelector((store) => store.auth.pendingEmail);
+  const [email, setEmail] = useState(pendingEmail);
+  // Each submit, confirm and edit bumps it: an answer that arrives after the form moved on is dropped.
+  const attempt = useRef(0);
   const [problem, setProblem] = useState<TProblem | null>(null);
   const [, setTick] = useState(0);
-  const [forgotPassword, { isLoading, error, reset }] = useForgotPasswordMutation();
+  // Kept here, not taken from the mutation: only the answer to the latest attempt may show up.
+  const [failure, setFailure] = useState<unknown>(null);
+  const [forgotPassword, { isLoading }] = useForgotPasswordMutation();
   const [resendOtp, { isLoading: isResending, error: resendError, reset: resetResend }] =
     useResendOtpMutation();
 
@@ -41,29 +47,34 @@ const ForgotForm: React.FC = () => {
   const submitHandler = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmedEmail = email.trim();
+    const id = ++attempt.current;
     setProblem(null);
+    setFailure(null);
     resetResend();
     try {
       await forgotPassword({ email: trimmedEmail }).unwrap();
+      if (id !== attempt.current) return;
       dispatch(authActions.setPendingEmail(trimmedEmail));
       router.push("/auth/reset");
     } catch (err) {
+      if (id !== attempt.current) return;
       const { code, retryAfter } = getErrorCode(err);
       if (code === "not_registered" || code === "not_verified") {
         setProblem({ kind: code, email: trimmedEmail });
       } else if (code === "cooldown" && retryAfter) {
         setProblem({ kind: "cooldown", email: trimmedEmail, until: Date.now() + retryAfter * 1000 });
+      } else {
+        setFailure(err);
       }
     }
   };
 
   const changeEmail = (value: string) => {
     setEmail(value);
-    if (problem || error || resendError) {
-      setProblem(null);
-      reset();
-      resetResend();
-    }
+    attempt.current += 1;
+    setProblem(null);
+    setFailure(null);
+    resetResend();
   };
 
   const openResetWithCode = (cooldown: TProblem & { kind: "cooldown" }) => {
@@ -72,14 +83,20 @@ const ForgotForm: React.FC = () => {
   };
 
   const confirmEmail = async (address: string) => {
-    try {
-      await resendOtp({ email: address, purpose: "register" }).unwrap();
-    } catch (err) {
-      // Inside the resend pause the code sent a minute ago still works.
-      if (getErrorCode(err).code !== "cooldown") return;
-    }
+    const id = ++attempt.current;
+    const wait = await resendOtp({ email: address, purpose: "register" })
+      .unwrap()
+      .then(
+        () => undefined,
+        // Inside the resend pause the code sent a minute ago still works: open its screen with the remaining pause.
+        (err) => {
+          const { code, retryAfter } = getErrorCode(err);
+          return code === "cooldown" ? retryAfter ?? 0 : null;
+        }
+      );
+    if (id !== attempt.current || wait === null) return;
     dispatch(authActions.setPendingEmail(address));
-    router.push("/auth/verify");
+    router.push(`/auth/verify?from=forgot${wait ? `&wait=${wait}` : ""}`);
   };
 
   const alert = (() => {
@@ -129,8 +146,11 @@ const ForgotForm: React.FC = () => {
       busy={isLoading}
       submitLabel="Отправить код"
       busyLabel="Отправляем код…"
-      error={error}
+      error={failure}
       alert={alert}
+      notice={
+        done === "verified" ? "Почта подтверждена. Теперь запроси код для\u00a0нового пароля." : undefined
+      }
       footer={<AdminTextButton href="/auth/login">Назад ко&nbsp;входу</AdminTextButton>}
     >
       <TextField

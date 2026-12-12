@@ -10,12 +10,18 @@ import { useVerifyOtpMutation, useResendOtpMutation } from "@/api/api";
 
 const RESEND_COOLDOWN = 60;
 
-const OtpForm: React.FC = () => {
+/**
+ * from=forgot — пришли с формы восстановления: после подтверждения возвращаемся к ней, а не на вход.
+ * wait — сколько секунд осталось до повторной отправки, если код уже приходил раньше.
+ */
+const OtpForm: React.FC<{ from?: "forgot"; wait?: number }> = ({ from, wait }) => {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const pendingEmail = useAppSelector((store) => store.auth.pendingEmail);
   const [code, setCode] = useState("");
-  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN);
+  // The address shown in the lead stays put while the flow is reset on the way out.
+  const [shownEmail] = useState(pendingEmail);
+  const [cooldown, setCooldown] = useState(wait ?? RESEND_COOLDOWN);
   const [verifyOtp, { isLoading, error }] = useVerifyOtpMutation();
   const [resendOtp, { isLoading: isResending, error: resendError }] = useResendOtpMutation();
 
@@ -36,6 +42,10 @@ const OtpForm: React.FC = () => {
     try {
       await verifyOtp({ email: pendingEmail, code }).unwrap();
       finished.current = true;
+      if (from === "forgot") {
+        router.push("/auth/forgot?done=verified");
+        return;
+      }
       dispatch(authActions.resetAuthFlow());
       router.push("/auth/login?done=verified");
     } catch {
@@ -57,7 +67,7 @@ const OtpForm: React.FC = () => {
       title="Подтверди почту"
       lead={
         <>
-          Мы отправили код из&nbsp;6&nbsp;цифр на&nbsp;<b>{pendingEmail}</b>. Письмо может попасть в&nbsp;«Спам».
+          Мы отправили код из&nbsp;6&nbsp;цифр на&nbsp;<b>{shownEmail}</b>. Письмо может попасть в&nbsp;«Спам».
         </>
       }
       onSubmit={submitHandler}
