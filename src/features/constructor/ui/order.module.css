@@ -27,7 +27,9 @@
 /* ---------- Размеры ---------- */
 .chartLink {
   display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 8px; margin: -12px -8px -12px 0; border: 0;
-  border-radius: var(--r-sm); background: none; cursor: pointer; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; flex: none;
+  border-radius: var(--r-sm); background: none; cursor: pointer; font-family: inherit; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; flex: none;
+  /* Без своей таблицы это ссылка на /size_chart: цвет и подчёркивание — как у кнопки, а не браузерные */
+  color: var(--ink); text-decoration: none;
   transition: background-color var(--t-fast);
 }
 .chartLink:hover { background: var(--lime-soft); }
