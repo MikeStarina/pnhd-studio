@@ -703,7 +703,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  width: min(280px, calc(100% - 32px));
+  max-width: calc(100% - 32px);
+  white-space: nowrap;
   box-sizing: border-box;
   padding: 14px 16px;
   border-radius: var(--radius-card-s);
@@ -730,20 +731,10 @@
   background: var(--color-lime);
 }
 
-.toastText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .toastTitle {
   font-size: var(--text-s);
   font-weight: var(--weight-black);
   text-transform: uppercase;
-}
-
-.toastHint {
-  color: var(--color-ink-64);
 }
 
 /* Курсор: острие стрелки — в точке цели; на компактном окне — касание пальцем */
@@ -821,56 +812,175 @@
     grid-template-rows: minmax(0, 1fr) auto;
   }
 
+  /* Стороны — внизу поля, над листом; цвета — в панели «Цвет», как в конструкторе на телефоне */
   .center {
-    padding: 12px;
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding: 12px 12px calc(12px + var(--radius-card-s));
   }
 
+  .sides {
+    order: 1;
+  }
+
+  .sideOn {
+    background: var(--color-ink);
+    color: var(--color-white);
+  }
+
+  .swatches {
+    display: none;
+  }
+
+  /* Док: лист со скруглённым верхом, заходит на поле изделия на высоту скругления */
   .sheet {
-    display: block;
-    padding: 12px;
-    border-top: 1px solid var(--color-line);
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    margin-top: calc(-1 * var(--radius-card-s));
+    border-radius: var(--radius-card-s) var(--radius-card-s) 0 0;
     background: var(--color-white);
+    box-shadow: var(--shadow-float);
   }
 
-  .sheetSlide {
-    display: grid;
-    align-items: center;
-    min-height: 48px;
+  .sheetPanel {
+    padding: 12px 12px 10px;
+    border-bottom: 1px solid var(--color-line);
     animation: sheet-in var(--duration-enter) var(--ease) both;
   }
 
   .chips {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
     list-style: none;
     margin: 0;
     padding: 0;
   }
 
+  /* Значок над подписью: в три колонки на узком телефоне «Лонгсливы» в строку со значком не помещались */
   .chip {
-    display: grid;
-    flex: 1;
-    place-items: center;
-    height: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    height: var(--promo-chip-height);
+    padding: 0 4px;
+    box-sizing: border-box;
     border: 1px solid var(--color-line);
     border-radius: var(--radius-control);
-    color: var(--color-muted);
+    white-space: nowrap;
+    overflow: hidden;
     transition: background var(--duration-slow) var(--ease), border-color var(--duration-slow) var(--ease),
       transform var(--duration-press) var(--ease);
   }
 
-  .chipOn {
-    border-color: var(--color-ink);
-    background: var(--color-lime);
-    color: var(--color-ink);
+  .chip svg {
+    flex: none;
+    color: var(--color-muted);
   }
 
-  .sheet .total {
-    position: static;
+  .chipOn {
+    border-color: var(--color-ink);
+    background: var(--color-lime-tint);
+  }
+
+  .sheetColors {
+    display: flex;
+    justify-content: space-between;
+    list-style: none;
+    margin: 0;
     padding: 0;
-    border-radius: 0;
-    background: none;
+  }
+
+  .sheetColor {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    transition: transform var(--duration-press) var(--ease);
+  }
+
+  .sheetColor i {
+    width: var(--promo-swatch);
+    height: var(--promo-swatch);
+    border-radius: var(--radius-pill);
+    box-shadow: inset 0 0 0 1px var(--color-line);
+    transition: box-shadow var(--duration) var(--ease);
+  }
+
+  .sheetColor[data-on] {
+    font-weight: var(--weight-bold);
+  }
+
+  .sheetColor[data-on] i {
+    box-shadow: inset 0 0 0 1px var(--color-line), 0 0 0 2px var(--color-white), 0 0 0 3.5px var(--color-ink);
+  }
+
+  .sheetColor[data-press] {
+    transform: scale(0.92);
+  }
+
+  /* Строка инструментов: подпись под значком, открытый инструмент — чёрная плашка */
+  .tools {
+    display: flex;
+    list-style: none;
+    margin: 0;
+    padding: 4px;
+  }
+
+  .tool {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    height: var(--promo-tool-height);
+    border-radius: var(--radius-control);
+    transition: background var(--duration) var(--ease), color var(--duration) var(--ease),
+      transform var(--duration-press) var(--ease);
+  }
+
+  .tool[data-on] {
+    background: var(--color-ink);
+    color: var(--color-white);
+    font-weight: var(--weight-bold);
+  }
+
+  .tool[data-hover] {
+    background: var(--color-surface);
+  }
+
+  .tool[data-press] {
+    transform: scale(0.94);
+  }
+
+  .toolSwatch {
+    width: var(--promo-tool-swatch);
+    height: var(--promo-tool-swatch);
+    border-radius: var(--radius-pill);
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+
+  .tool[data-on] .toolSwatch {
+    box-shadow: inset 0 0 0 1px var(--color-line), 0 0 0 1.5px var(--color-white);
+  }
+
+  /* Итог — когда панель закрыта: одна салатовая кнопка во всю ширину */
+  .sheetTotal {
+    display: flex;
+    padding: 0 10px 10px;
+    animation: sheet-in var(--duration-enter) var(--ease) both;
+  }
+
+  .sheet .orderBtn {
+    flex: 1;
+    padding: 13px;
+    text-align: center;
   }
 
   /* На белом листе нажатая кнопка остаётся салатовой: белая на белом пропала бы */
@@ -878,15 +988,9 @@
     background: var(--color-lime);
   }
 
-  .sheet .orderBtn {
-    flex: 1;
-    padding: 15px;
-    text-align: center;
-  }
-
   .toast {
     left: 50%;
-    bottom: 84px;
+    bottom: var(--promo-toast-offset-compact);
   }
 
   .arrow {

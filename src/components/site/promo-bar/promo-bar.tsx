@@ -9,12 +9,13 @@ import { constructorHref } from '../links';
 import { CATALOG_CATEGORIES } from '@/components/catalog/data';
 import { collabHref, findCollab, type Collab } from '@/components/collab/collabs';
 import type { PromoBarSetting } from '@/app/utils/promo-bar';
+import { SITE_INFO } from '@/app/constants';
 import styles from './promo-bar.module.css';
 
 /** Скрытая заглушка той же ширины, что отсчёт, — пока браузер не посчитал время */
 const PLACEHOLDER = '0\u00a0дней 00:00:00';
 
-/** Где видна полоса: главная, каталог с разделами и страницы товаров. В конструкторе цены со скидкой и так на виду */
+/** Где видна полоса акции: главная, каталог с разделами и страницы товаров. В конструкторе цены со скидкой и так на виду */
 const shownOn = (pathname: string) =>
   pathname === '/' || pathname === '/shop' || pathname.startsWith('/shop/') && !pathname.endsWith('/constructor') ||
   CATALOG_CATEGORIES.some((category) => pathname === category.href);
@@ -107,13 +108,44 @@ export const SettingBar: React.FC<{ setting: PromoBarSetting; preview?: boolean 
   return collab ? <CollabBar collab={collab} preview={preview} /> : null;
 };
 
+/** Куда ведёт полоса из настройки; неизвестный коллаб — пустая строка */
+const settingHref = (setting: PromoBarSetting) => {
+  if (setting.kind === 'text') return setting.link;
+  const collab = findCollab(setting.collabSlug);
+  return collab ? collabHref(collab) : '';
+};
+
+/**
+ * Где видна полоса из настройки: везде, где есть шапка сайта, кроме конструктора, входа и кабинета.
+ * На странице, куда она ведёт, полосы нет: ссылка на ту же страницу.
+ */
+const settingShownOn = (pathname: string, href: string) =>
+  !pathname.startsWith('/auth') &&
+  !pathname.startsWith('/profile') &&
+  pathname !== '/constructor' &&
+  !pathname.startsWith('/constructor/') &&
+  pathname.replace(/\/$/, '') !== hrefPath(href);
+
+/** Путь ссылки на этот же сайт (в админке её могут вписать полным адресом и с параметрами); пустая и чужая — null */
+const hrefPath = (href: string) => {
+  if (!href) return null;
+  const site = new URL(SITE_INFO.domain);
+  try {
+    const url = new URL(href, site);
+    return url.host === site.host ? url.pathname.replace(/\/$/, '') : null;
+  } catch {
+    // Ссылку вписывают в админке руками: у битой нет страницы, на которой полосу прятать
+    return null;
+  }
+};
+
 /** Сейчас вне заданных дат (часы посетителя): серверный кэш живёт до 5 минут, дата конца может пройти раньше */
 const outOfDates = (setting: PromoBarSetting, now: number) =>
   (setting.startsAt !== null && now < Date.parse(setting.startsAt)) || (setting.endsAt !== null && now >= Date.parse(setting.endsAt));
 
 /**
  * Полоса акции над шапкой (главная, каталог, товары): скидка в конструкторе и обратный отсчёт до конца. Вся полоса — ссылка в конструктор.
- * Без акции на её месте полоса из настройки админки (коллаб или свой текст), если она включена.
+ * Без акции на её месте полоса из настройки админки (коллаб или свой текст), если она включена, — на всех страницах сайта (settingShownOn).
  * Отсчёт считается только в браузере: до этого место под ним занято, чтобы полоса не прыгала. После конца акции полосы нет.
  * Первая отрисовка в браузере повторяет решение сервера (`initiallyActive`), иначе при расхождении часов полоса
  * не совпала бы с HTML сервера; дальше решают часы посетителя.
@@ -128,10 +160,11 @@ const PromoBar: React.FC<{ initiallyActive: boolean; setting: PromoBarSetting | 
     return () => window.clearInterval(timer);
   }, []);
 
-  if (!shownOn(pathname)) return null;
   if (!(now === null ? initiallyActive : promoActive(now))) {
-    return setting && !(now !== null && outOfDates(setting, now)) ? <SettingBar setting={setting} /> : null;
+    if (!setting || (now !== null && outOfDates(setting, now))) return null;
+    return settingShownOn(pathname, settingHref(setting)) ? <SettingBar setting={setting} /> : null;
   }
+  if (!shownOn(pathname)) return null;
 
   return (
     <Link

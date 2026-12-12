@@ -112,6 +112,9 @@ export const textFont = (st: Pick<TextStyle, 'fontFamily' | 'bold' | 'italic'>, 
 /** Предел угла дуги для самой длинной строки при изгибе 100: полукруг. */
 const MAX_SWEEP = Math.PI;
 
+/** Кегль, на котором меряются метрики строки: на мелком Chrome округляет их до целых пикселей. */
+const METRIC_PX = 1000;
+
 /**
  * Габарит текста по буквам (вместе с обводкой и изгибом). Единственный источник геометрии текста:
  * по нему рисует холст, считаются сантиметры, формат и цена, снимается файл печати.
@@ -126,6 +129,12 @@ export function measureText(text: string, st: TextStyle, fontPx: number): TextBo
   if (measureCtx === undefined) measureCtx = document.createElement('canvas').getContext('2d');
   if (!measureCtx) return empty;
   const ctx = measureCtx;
+  // Chrome округляет fontBoundingBox до целых пикселей: на мелком кегле холста ошибка, умноженная на приближение
+  // камеры, сдвигала поле набора с букв. Метрики строки меряем на крупном кегле и пересчитываем.
+  ctx.font = textFont(st, METRIC_PX);
+  const font = ctx.measureText('Ag');
+  const ascent = ((font.fontBoundingBoxAscent ?? font.actualBoundingBoxAscent) * fontPx) / METRIC_PX;
+  const descent = ((font.fontBoundingBoxDescent ?? font.actualBoundingBoxDescent) * fontPx) / METRIC_PX;
   ctx.font = textFont(st, fontPx);
 
   const stroke = st.strokeWidth * fontPx;
@@ -135,9 +144,6 @@ export function measureText(text: string, st: TextStyle, fontPx: number): TextBo
   const rows = Array.from({ length: times }, () => once).flat();
   const maxAdv = Math.max(0, ...rows.map((r) => r.m.width));
   const arc = Math.max(-100, Math.min(100, st.arc));
-  const font = ctx.measureText('Ag');
-  const ascent = font.fontBoundingBoxAscent ?? font.actualBoundingBoxAscent;
-  const descent = font.fontBoundingBoxDescent ?? font.actualBoundingBoxDescent;
 
   const items: TextItem[] = [];
   let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];

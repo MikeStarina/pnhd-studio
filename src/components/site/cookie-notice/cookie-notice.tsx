@@ -10,6 +10,9 @@ import styles from './cookie-notice.module.css';
 /** На страницах документов уведомление не мешает их читать. */
 const QUIET_PATHS = ['/privacy', '/oferta'];
 
+/** На экранах входа форма не прокручивается, и уведомление закрывало бы её нижние ссылки. */
+const isQuiet = (path: string) => QUIET_PATHS.includes(path) || path.startsWith('/auth/');
+
 const read = (key: string) => {
   try {
     return localStorage.getItem(key);
@@ -56,10 +59,14 @@ const CookieNotice: React.FC = () => {
     setOpen(false);
   };
 
-  if (!open || QUIET_PATHS.includes(pathname ?? '') || isAdminArea(pathname ?? '', role) || (staff && isRolePending(pathname ?? '', role))) return null;
+  if (!open || isQuiet(pathname ?? '') || isAdminArea(pathname ?? '', role) || (staff && isRolePending(pathname ?? '', role))) return null;
 
   return (
-    <section className={styles.notice} aria-label="Уведомление о cookie">
+    <section
+      className={styles.notice}
+      aria-label="Уведомление о cookie"
+      data-place={pathname?.startsWith('/constructor') ? 'constructor' : undefined}
+    >
       <p className={styles.text}>
         Мы&nbsp;используем cookie и&nbsp;Яндекс Метрику, чтобы сайт работал и&nbsp;становился удобнее. Подробнее&nbsp;—
         в&nbsp;<Link href="/privacy">политике конфиденциальности</Link>.
