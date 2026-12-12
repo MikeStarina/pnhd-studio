@@ -431,7 +431,7 @@ const ConstructorLive: React.FC<Props> = ({ href }) => {
 
           <div className={ordered ? `${styles.toast} ${styles.toastOn}` : styles.toast} aria-hidden="true">
             <span className={styles.toastIcon}>
-              <Icon name="checkMark" size={18} />
+              <Icon name="bag" size={18} />
             </span>
             <span className={styles.toastTitle}>Добавлено в&nbsp;корзину</span>
           </div>
