@@ -12,5 +12,5 @@ import type { Garment, Side } from './types';
 export async function templateLayers(tpl: PrintTemplate, garment: Garment, side: Side, light: boolean): Promise<BuiltLayer[]> {
   await Promise.all(templateFonts(tpl).map((f) => ensureFont(f.family, f.bold, f.italic, f.text).catch(() => {})));
   const pa = printAreaFor(garment, side);
-  return buildTemplate(tpl, (pa.height * FRAME.h) / (pa.width * FRAME.w), light, { maxWidth: START_MAX_CM / pa.widthCm, top: startTop(pa, side) });
+  return buildTemplate(tpl, (pa.height * FRAME.h) / (pa.width * FRAME.w), light, { maxWidth: Math.min(START_MAX_CM, tpl.maxCm ?? Infinity) / pa.widthCm, top: startTop(pa, side) });
 }

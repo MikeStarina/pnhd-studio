@@ -408,7 +408,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     const tpl = TEMPLATES.find((x) => x.id === linkTemplate.current);
     linkTemplate.current = null;
     if (!tpl) return;
-    templateLayers(tpl, garment, st.side, isLight(variant.hex)).then((layers) => {
+    // Шаблон для спины ставим на спину, если у модели она есть.
+    const side = tpl.side && sidesFor(garment).includes(tpl.side) ? tpl.side : st.side;
+    if (side !== st.side) st.setSide(side);
+    templateLayers(tpl, garment, side, isLight(variant.hex)).then((layers) => {
       st.applyTemplate(layers);
       track('template_apply', { id: tpl.id, from: 'page' });
     });
