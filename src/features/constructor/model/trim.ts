@@ -112,13 +112,14 @@ export const textFont = (st: Pick<TextStyle, 'fontFamily' | 'bold' | 'italic'>, 
 /** Предел угла дуги для самой длинной строки при изгибе 100: полукруг. */
 const MAX_SWEEP = Math.PI;
 
+/** Кегль, на котором меряются метрики строки: на мелком Chrome округляет их до целых пикселей. */
+const METRIC_PX = 1000;
+
 /**
  * Габарит текста по буквам (вместе с обводкой и изгибом). Единственный источник геометрии текста:
  * по нему рисует холст, считаются сантиметры, формат и цена, снимается файл печати.
  * Вне браузера — нулевой.
  */
-const METRIC_PX = 1000;
-
 export function measureText(text: string, st: TextStyle, fontPx: number): TextBox {
   const empty: TextBox = { width: 0, height: 0, items: [], centered: false, stroke: 0, frame: { x: 0, baseline: 0, width: 0, ascent: 0, descent: 0 } };
   const key = `${st.fontFamily}|${st.bold}|${st.italic}|${st.align}|${st.lineHeight}|${st.strokeWidth}|${st.arc}|${st.repeat ?? 1}|${fontPx}|${text}`;

@@ -858,13 +858,16 @@
     padding: 0;
   }
 
+  /* Значок над подписью: в три колонки на узком телефоне «Лонгсливы» в строку со значком не помещались */
   .chip {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
+    gap: 2px;
     min-width: 0;
-    height: 40px;
-    padding: 0 8px;
+    height: var(--promo-chip-height);
+    padding: 0 4px;
     box-sizing: border-box;
     border: 1px solid var(--color-line);
     border-radius: var(--radius-control);
@@ -901,8 +904,8 @@
   }
 
   .sheetColor i {
-    width: 32px;
-    height: 32px;
+    width: var(--promo-swatch);
+    height: var(--promo-swatch);
     border-radius: var(--radius-pill);
     box-shadow: inset 0 0 0 1px var(--color-line);
     transition: box-shadow var(--duration) var(--ease);
@@ -936,7 +939,7 @@
     justify-content: center;
     gap: 3px;
     min-width: 0;
-    height: 46px;
+    height: var(--promo-tool-height);
     border-radius: var(--radius-control);
     transition: background var(--duration) var(--ease), color var(--duration) var(--ease),
       transform var(--duration-press) var(--ease);
@@ -957,8 +960,8 @@
   }
 
   .toolSwatch {
-    width: 18px;
-    height: 18px;
+    width: var(--promo-tool-swatch);
+    height: var(--promo-tool-swatch);
     border-radius: var(--radius-pill);
     box-shadow: inset 0 0 0 1px var(--color-line);
   }
@@ -987,7 +990,7 @@
 
   .toast {
     left: 50%;
-    bottom: 120px;
+    bottom: var(--promo-toast-offset-compact);
   }
 
   .arrow {

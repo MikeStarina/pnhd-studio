@@ -9,6 +9,7 @@ import { constructorHref } from '../links';
 import { CATALOG_CATEGORIES } from '@/components/catalog/data';
 import { collabHref, findCollab, type Collab } from '@/components/collab/collabs';
 import type { PromoBarSetting } from '@/app/utils/promo-bar';
+import { SITE_INFO } from '@/app/constants';
 import styles from './promo-bar.module.css';
 
 /** Скрытая заглушка той же ширины, что отсчёт, — пока браузер не посчитал время */
@@ -121,8 +122,22 @@ const settingHref = (setting: PromoBarSetting) => {
 const settingShownOn = (pathname: string, href: string) =>
   !pathname.startsWith('/auth') &&
   !pathname.startsWith('/profile') &&
-  !pathname.includes('/constructor') &&
-  pathname.replace(/\/$/, '') !== href.replace(/\/$/, '');
+  pathname !== '/constructor' &&
+  !pathname.startsWith('/constructor/') &&
+  pathname.replace(/\/$/, '') !== hrefPath(href);
+
+/** Путь ссылки на этот же сайт (в админке её могут вписать полным адресом и с параметрами); пустая и чужая — null */
+const hrefPath = (href: string) => {
+  if (!href) return null;
+  const site = new URL(SITE_INFO.domain);
+  try {
+    const url = new URL(href, site);
+    return url.host === site.host ? url.pathname.replace(/\/$/, '') : null;
+  } catch {
+    // Ссылку вписывают в админке руками: у битой нет страницы, на которой полосу прятать
+    return null;
+  }
+};
 
 /** Сейчас вне заданных дат (часы посетителя): серверный кэш живёт до 5 минут, дата конца может пройти раньше */
 const outOfDates = (setting: PromoBarSetting, now: number) =>
