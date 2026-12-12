@@ -75,14 +75,16 @@ interface ConstructorState {
   ungroup: (group: string) => void;
   /** Заменить слои группы новыми на месте первого из них (новое слово «снимка в каждой букве»); набор склеивается. */
   replaceInGroup: (group: string, removeIds: string[], add: Array<Omit<ImageLayer, 'id' | 'side'>>) => void;
-  removeLayer: (id: string) => void;
+  /** withLinked — вместе со связанными строками (одна запись в списке слоёв). */
+  removeLayer: (id: string, withLinked?: boolean) => void;
   /** Скрыть слой или показать снова; шаг истории. Скрытый слой с выбора снимается. */
-  toggleHidden: (id: string) => void;
+  toggleHidden: (id: string, withLinked?: boolean) => void;
   /** Удалить все слои всех сторон одним шагом истории; изделие, цвет и размеры остаются. */
   clearAll: () => void;
-  duplicateLayer: (id: string) => void;
-  /** Поднять (+1) или опустить (−1) слой среди слоёв его стороны. */
-  moveLayer: (id: string, dir: 1 | -1) => void;
+  /** withLinked — копия всех связанных строк, со своим link. */
+  duplicateLayer: (id: string, withLinked?: boolean) => void;
+  /** Поднять (+1) или опустить (−1) слой среди слоёв его стороны; withLinked — вместе со связанными строками. */
+  moveLayer: (id: string, dir: 1 | -1, withLinked?: boolean) => void;
   selectLayer: (id: string | null) => void;
   /** Начать или закончить набор текста на макете. */
   startTyping: (id: string | null) => void;
@@ -108,6 +110,26 @@ const record = (s: ConstructorState) => {
   lastMerge = null;
   return { past: [...s.past, snapshot(s)].slice(-HISTORY_LIMIT), future: [] as Snapshot[] };
 };
+
+const LINKED_KEYS = new Set(['text', 'fontFamily', 'bold', 'italic', 'fill']);
+
+/** Слой и, если нужно, связанные с ним строки (тот же link). */
+function linkedIds(layers: DesignLayer[], id: string, withLinked: boolean) {
+  const l = layers.find((x) => x.id === id);
+  const link = withLinked && l?.kind === 'text' ? l.link : undefined;
+  return new Set(link ? layers.filter((x) => x.kind === 'text' && x.link === link).map((x) => x.id) : [id]);
+}
+
+/** Новые link для набора слоёв: копия шаблона правится отдельно от оригинала. */
+function freshLinks() {
+  const map = new Map<string, string>();
+  return (l: { kind: string; link?: string }) => {
+    if (l.kind !== 'text' || !l.link) return null;
+    const next = map.get(l.link) ?? uid();
+    map.set(l.link, next);
+    return { link: next };
+  };
+}
 
 export const useConstructor = create<ConstructorState>((set, get) => {
   /** Вернуть снимок из одной стопки истории, текущее состояние положить в другую. */
@@ -214,11 +236,12 @@ export const useConstructor = create<ConstructorState>((set, get) => {
       set((s) => {
         // Несколько слоёв шаблона — одна группа: принт двигается целиком.
         const group = layers.length > 1 ? uid() : undefined;
+        const links = freshLinks();
         return {
           ...record(s),
           layers: [
             ...s.layers.filter((l) => l.side !== s.side),
-            ...layers.map((l) => ({ ...l, id: uid(), side: s.side, group }) as DesignLayer),
+            ...layers.map((l) => ({ ...l, id: uid(), side: s.side, group, ...links(l) }) as DesignLayer),
           ],
           selectedLayerId: null,
           selectedGroup: null,
@@ -237,7 +260,8 @@ export const useConstructor = create<ConstructorState>((set, get) => {
         const members = s.layers.filter((l) => l.group === group);
         if (!members.length) return {};
         const copyGroup = uid();
-        const copies = members.map((l) => ({ ...l, id: uid(), group: copyGroup, x: l.x + 0.04, y: l.y + 0.04 }) as DesignLayer);
+        const links = freshLinks();
+        const copies = members.map((l) => ({ ...l, id: uid(), group: copyGroup, x: l.x + 0.04, y: l.y + 0.04, ...links(l) }) as DesignLayer);
         // Копия — сразу за последним слоем исходной группы, тоже подряд.
         let last = -1;
         s.layers.forEach((l, n) => { if (l.group === group) last = n; });
@@ -276,63 +300,73 @@ export const useConstructor = create<ConstructorState>((set, get) => {
         } else {
           history = record(s);
         }
-        return { ...history, layers: s.layers.map((l) => (l.id === id ? ({ ...l, ...patch } as DesignLayer) : l)) };
+        const target = s.layers.find((l) => l.id === id);
+        // Текст, шрифт и цвет связанной надписи уходят во все строки с тем же link; размер, место и контур — у каждой свои.
+        const shared = Object.fromEntries(Object.entries(patch).filter(([k]) => LINKED_KEYS.has(k)));
+        const link = target?.kind === 'text' && Object.keys(shared).length ? target.link : undefined;
+        return {
+          ...history,
+          layers: s.layers.map((l) => (l.id === id ? ({ ...l, ...patch } as DesignLayer)
+            : link && l.kind === 'text' && l.link === link ? { ...l, ...shared } : l)),
+        };
       }),
-    removeLayer: (id) =>
+    removeLayer: (id, withLinked = false) =>
       set((s) => {
-        const layers = s.layers.filter((l) => l.id !== id);
+        const ids = linkedIds(s.layers, id, withLinked);
+        const layers = s.layers.filter((l) => !ids.has(l.id));
         return { ...record(s), layers, selectedLayerId: null, selectedGroup: null };
       }),
-    toggleHidden: (id) =>
+    toggleHidden: (id, withLinked = false) =>
       set((s) => {
         const l = s.layers.find((x) => x.id === id);
         if (!l) return {};
         const hidden = !l.hidden;
+        const ids = linkedIds(s.layers, id, withLinked);
         return {
           ...record(s),
-          layers: s.layers.map((x) => (x.id === id ? ({ ...x, hidden: hidden || undefined } as DesignLayer) : x)),
-          selectedLayerId: hidden && s.selectedLayerId === id ? null : s.selectedLayerId,
+          layers: s.layers.map((x) => (ids.has(x.id) ? ({ ...x, hidden: hidden || undefined } as DesignLayer) : x)),
+          selectedLayerId: hidden && s.selectedLayerId && ids.has(s.selectedLayerId) ? null : s.selectedLayerId,
           // Выбран готовый принт, из которого скрыли слой: в нём должно остаться хотя бы два видимых слоя.
-          selectedGroup: hidden && l.group && s.selectedGroup === l.group && s.layers.filter((x) => x.group === l.group && !x.hidden && x.id !== id).length < 2
+          selectedGroup: hidden && l.group && s.selectedGroup === l.group && s.layers.filter((x) => x.group === l.group && !x.hidden && !ids.has(x.id)).length < 2
             ? null : s.selectedGroup,
         };
       }),
     clearAll: () =>
       set((s) => (s.layers.length ? { ...record(s), layers: [], selectedLayerId: null, selectedGroup: null } : {})),
-    duplicateLayer: (id) =>
+    duplicateLayer: (id, withLinked = false) =>
       set((s) => {
-        const i = s.layers.findIndex((l) => l.id === id);
-        if (i < 0) return {};
-        const src = s.layers[i];
-        // Копия скрытого слоя — видимая: дублируют, чтобы её увидеть.
-        const copy = { ...src, id: uid(), hidden: undefined, x: src.x + 0.04, y: src.y + 0.04 } as DesignLayer;
-        const layers = [...s.layers.slice(0, i + 1), copy, ...s.layers.slice(i + 1)];
-        return { ...record(s), layers, selectedLayerId: copy.id };
+        const ids = linkedIds(s.layers, id, withLinked);
+        const idx = s.layers.flatMap((l, n) => (ids.has(l.id) ? [n] : []));
+        if (!idx.length) return {};
+        const links = freshLinks();
+        // Копия скрытого слоя — видимая: дублируют, чтобы её увидеть. Одиночная копия связанной строки — сама по себе.
+        const copies = idx.map((n) => s.layers[n]).map((src) => ({
+          ...src, id: uid(), hidden: undefined, x: src.x + 0.04, y: src.y + 0.04, ...(ids.size > 1 ? links(src) : { link: undefined }),
+        }) as DesignLayer);
+        const last = idx[idx.length - 1];
+        const layers = [...s.layers.slice(0, last + 1), ...copies, ...s.layers.slice(last + 1)];
+        return { ...record(s), layers, selectedLayerId: copies[0].id };
       }),
-    moveLayer: (id, dir) =>
+    moveLayer: (id, dir, withLinked = false) =>
       set((s) => {
-        const i = s.layers.findIndex((l) => l.id === id);
-        if (i < 0) return {};
+        const ids = linkedIds(s.layers, id, withLinked);
+        const idx = s.layers.flatMap((l, n) => (ids.has(l.id) ? [n] : []));
+        if (!idx.length) return {};
+        const me = s.layers[idx[0]];
         // Соседний слой той же стороны в нужном направлении: слои других сторон порядок не задают.
-        let j = i + dir;
-        while (j >= 0 && j < s.layers.length && s.layers[j].side !== s.layers[i].side) j += dir;
+        let j = (dir > 0 ? idx[idx.length - 1] : idx[0]) + dir;
+        while (j >= 0 && j < s.layers.length && (s.layers[j].side !== me.side || ids.has(s.layers[j].id))) j += dir;
         if (j < 0 || j >= s.layers.length) return {};
-        const me = s.layers[i];
         const next = s.layers[j];
-        // Внутри своей группы — обычный обмен местами.
-        if (me.group && next.group === me.group) {
-          const layers = [...s.layers];
-          [layers[i], layers[j]] = [layers[j], layers[i]];
-          return { ...record(s), layers };
-        }
-        // Слой выходит за край группы — он из неё выходит; чужую группу перепрыгивает целиком,
-        // чтобы её слои остались подряд.
+        // Внутри своей группы — встаём за соседа. За край группы — выходим из неё; чужую группу перепрыгиваем
+        // целиком, чтобы её слои остались подряд.
+        const inside = !!me.group && next.group === me.group;
         let k = j;
-        if (next.group) while (s.layers[k + dir]?.group === next.group) k += dir;
-        const moved = (me.group ? { ...me, group: undefined } : me) as DesignLayer;
-        const rest = s.layers.filter((_, n) => n !== i);
+        if (!inside && next.group) while (s.layers[k + dir]?.group === next.group) k += dir;
+        const moved = idx.map((n) => s.layers[n]).map((l) => (inside || !l.group ? l : ({ ...l, group: undefined } as DesignLayer)));
+        const rest = s.layers.filter((l) => !ids.has(l.id));
         const at = rest.indexOf(s.layers[k]) + (dir > 0 ? 1 : 0);
-        return { ...record(s), layers: [...rest.slice(0, at), moved, ...rest.slice(at)] };
+        return { ...record(s), layers: [...rest.slice(0, at), ...moved, ...rest.slice(at)] };
       }),
     // Скрытый слой выбрать нельзя: его нет на холсте.
     selectLayer: (selectedLayerId) =>

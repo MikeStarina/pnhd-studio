@@ -20,7 +20,6 @@ import { PHOTO_SHAPE } from '../config/photo-shapes';
 import { maskOverlay } from '../canvas/masked';
 import { applyCrop, applyShape, areaAspect } from '../model/crop';
 import { coverCrop, isLetterSlot, letterBoxes, maskAspect, refitSlot } from '../model/slot';
-import { letterSlots } from '../config/templates';
 import { contentBox } from '../model/trim';
 import { START_MAX_CM } from '../model/placement';
 import { methodsLabel, SIDE_LABEL, SIDE_TAB, type Garment, type GarmentVariant, type ImageLayer, type PhotoShape } from '../model/types';
@@ -39,6 +38,8 @@ import { ModelInfo } from './ModelInfo';
 import { MethodPicker, OrderFooter, PriceCard, SizesPanel } from './OrderPanel';
 import { StepGuide, type GuideStep } from './StepGuide';
 import { TemplatePicker } from './TemplatePicker';
+import { templateLayers } from '../model/templateLayers';
+import { letterSlots, TEMPLATES } from '../config/templates';
 import s from './constructor.module.css';
 import SizeChartModal from '@/components/catalog/size-chart/size-chart-modal';
 import { sizeChartFor } from '@/components/catalog/size-charts';
@@ -170,9 +171,17 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   // Страница товара открывает конструктор с ?product=<slug>&sizes=M:2,L:1: запоминаем и убираем из адреса, остальные параметры остаются.
   const linkSlug = useRef<string | null>(null);
   const linkSizes = useRef<Array<[string, number]>>([]);
+  // Страница «Шаблоны принтов» открывает конструктор с ?template=<id>: применяем, когда изделие выбрано.
+  const linkTemplate = useRef<string | null>(null);
   useEffect(() => {
     const url = new URL(window.location.href);
     const slug = url.searchParams.get('product');
+    const tplId = url.searchParams.get('template');
+    if (tplId) {
+      linkTemplate.current = tplId;
+      url.searchParams.delete('template');
+      window.history.replaceState(null, '', url);
+    }
     // Повторный запуск эффекта (StrictMode) параметра уже не видит — прежнее значение не затираем.
     if (slug === null) return;
     linkSlug.current = slug;
@@ -392,6 +401,18 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     }, 800);
     return () => clearTimeout(t);
   }, [draftGate, st.garmentId, st.variantId, st.side, st.method, st.quantities, st.layers]);
+
+  // Шаблон из ссылки — новый дизайн: ставим его, даже если на стороне уже есть слои. Неизвестный id молча пропускаем.
+  useEffect(() => {
+    if (draftGate !== 'open' || !garment || !variant || !linkTemplate.current) return;
+    const tpl = TEMPLATES.find((x) => x.id === linkTemplate.current);
+    linkTemplate.current = null;
+    if (!tpl) return;
+    templateLayers(tpl, garment, st.side, isLight(variant.hex)).then((layers) => {
+      st.applyTemplate(layers);
+      track('template_apply', { id: tpl.id, from: 'page' });
+    });
+  }, [draftGate, garment, variant]);
 
   // Шрифты текстовых слоёв: грузим по мере появления, после загрузки пересчитываем габарит.
   const fontKey = st.layers.flatMap((l) => (l.kind === 'text'

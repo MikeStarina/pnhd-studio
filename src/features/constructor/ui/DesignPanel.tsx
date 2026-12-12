@@ -177,7 +177,8 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
           )}
           <p className={d.note}>Принт двигается, поворачивается и&nbsp;меняет размер целиком. Чтобы поменять текст или&nbsp;фото&nbsp;— нажми на&nbsp;него ещё раз или&nbsp;выбери здесь:</p>
           <div className={d.groupList}>
-            {members.map((l) => (
+            {/* Связанные строки (отчество в несколько рядов) — одной кнопкой: правятся они вместе. */}
+            {members.filter((l, i) => !(l.kind === 'text' && l.link) || members.findIndex((x) => x.kind === 'text' && x.link === l.link) === i).map((l) => (
               <button key={l.id} type="button" className={d.slotBtn} onClick={() => selectLayer(l.id)}>
                 <Icon name={l.kind === 'text' ? 'text' : 'image'} size={18} />
                 <span className={d.groupItem}>{memberLabel(l)}</span>

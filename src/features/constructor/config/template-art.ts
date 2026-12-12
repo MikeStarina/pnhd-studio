@@ -55,7 +55,8 @@ const ART = {
     w: 100, h: 22,
     body: (c) => bars(0, 0, 22, [2, 1, 1, 2, 3, 1, 1, 1, 2, 2, 1, 3, 2, 1, 1, 1, 3, 2, 1, 2, 2, 1, 1, 3, 1, 1, 2, 2, 3, 1, 1, 2, 1, 1, 3, 1, 2, 2, 1, 1, 2, 3, 1, 1, 2, 1, 3, 2, 1, 1, 2, 1, 1, 2, 3, 1, 2, 1, 1, 2], c.ink),
   },
-  /** Рамка этикетки: контур и две разделительные линии. */
+  /** Полоса прогресса плеера с ползунком на трети. */
+  // label и player — графика прежних шаблонов окна «Готовые принты» (templates-legacy.ts).
   label: {
     w: 100, h: 132,
     body: (c) => `<rect x="1" y="1" width="98" height="130" fill="none" stroke="${c.ink}" stroke-width="2"/>`
@@ -69,6 +70,34 @@ const ART = {
       + `<circle cx="50" cy="17" r="8" fill="${c.ink}"/><path d="M47.6 12.8v8.4l7-4.2z" fill="${c.light ? '#ffffff' : '#111111'}"/>`
       + `<path d="M30 12.5v9M32.5 17l7-4.5v9z" fill="${c.ink}" stroke="${c.ink}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`
       + `<path d="M70 12.5v9M67.5 17l-7-4.5v9z" fill="${c.ink}" stroke="${c.ink}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`,
+  },
+  progress: {
+    w: 520, h: 18,
+    body: (c) => `<rect y="6" width="520" height="6" rx="3" fill="${c.ink}" opacity="0.22"/><rect y="6" width="200" height="6" rx="3" fill="${c.ink}"/>`
+      + `<circle cx="200" cy="9" r="9" fill="${c.ink}"/>`,
+  },
+  /** Кнопки плеера: назад, пауза, вперёд. */
+  controls: {
+    w: 304, h: 60,
+    body: (c) => `<path d="M48 6L12 30l36 24z" fill="${c.ink}"/><rect y="6" width="8" height="48" rx="2" fill="${c.ink}"/>`
+      + `<rect x="130" width="16" height="60" rx="4" fill="${c.ink}"/><rect x="158" width="16" height="60" rx="4" fill="${c.ink}"/>`
+      + `<path d="M256 6l36 24-36 24z" fill="${c.ink}"/><rect x="296" y="6" width="8" height="48" rx="2" fill="${c.ink}"/>`,
+  },
+  /** Этикетка «Состав»: рамка, жирная и тонкая линии под шапкой, линейки четырёх строк и штрихкод в углу. */
+  nutrition: {
+    w: 600, h: 820,
+    body: (c) => {
+      const rows = [0, 1, 2, 3].map((i) => `<rect x="44" y="${352 + i * 56}" width="512" height="1.5" fill="${c.ink}" opacity="0.5"/>`).join('');
+      return `<path d="M20 20H580V800H20Z" fill="none" stroke="${c.ink}" stroke-width="4"/>`
+        + `<rect x="44" y="220" width="512" height="10" fill="${c.ink}"/><rect x="44" y="286" width="512" height="2" fill="${c.ink}"/>${rows}`
+        + bars(396, 730, 50, [6, 2, 4, 2, 8, 2, 2, 6, 4, 2, 2, 4, 6, 2, 4, 8, 2, 2, 4, 2, 6, 4, 2, 4, 2, 6, 2, 4].map((w, i) => (i % 2 ? w + 2 : w)), c.ink);
+    },
+  },
+  /** Лапка: подушечка и четыре пальца. */
+  paw: {
+    w: 60, h: 56,
+    body: (c) => `<rect x="12" y="28" width="36" height="28" rx="14" fill="${c.ink}"/>`
+      + [[0, 10], [15, 0], [32, 0], [47, 10]].map(([x, y]) => `<rect x="${x}" y="${y}" width="13" height="16" rx="6.5" fill="${c.ink}"/>`).join(''),
   },
   /** Двойное кольцо эмблемы. */
   ring: {
