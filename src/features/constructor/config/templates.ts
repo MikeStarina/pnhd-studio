@@ -2,7 +2,7 @@ import { letterBoxes, maskAspect } from '../model/slot';
 import { stackRows } from '../model/stackRows';
 import { measureText } from '../model/trim';
 import type { ImageLayer, ImageMask, TextLayer } from '../model/types';
-import { artAspect, artImage, photoPlaceholder, type ArtColors, type ArtId } from './template-art';
+import { artAspect, artImage, festive, photoPlaceholder, type ArtColors, type ArtId } from './template-art';
 
 /**
  * Готовые принты: композиции из надписей, графики и мест под фото, которые одним нажатием
@@ -13,7 +13,7 @@ import { artAspect, artImage, photoPlaceholder, type ArtColors, type ArtId } fro
  * Шаблоны по макетам с пиксельной сеткой записаны в пикселях и переводятся в доли через px().
  * Цвета в шаблоне не хранятся: элемент помечен тоном, цвет выбирается по ткани.
  */
-export type TemplateTone = 'main' | 'accent' | 'dark' | 'white';
+export type TemplateTone = 'main' | 'accent' | 'dark' | 'white' | 'festive' | 'marker';
 
 /** Наклон элемента вместе с группой: поворот на deg вокруг точки (px, py). */
 type Tilt = { deg: number; px: number; py: number };
@@ -57,13 +57,19 @@ interface TplLetters { kind: 'letters'; text: string; font: string; bold?: boole
 type TplItem = TplText | TplArt | TplPhoto | TplLetters;
 
 /** Поводы витрины, как в приложении студии: один шаблон подходит к нескольким. */
-export const TEMPLATE_CATEGORIES = ['Папе', 'Маме', 'Паре', 'Друзьям', 'Питомцы', 'Выпускной', 'Праздник', 'Хобби и работа', 'Команда'] as const;
+export const TEMPLATE_CATEGORIES = ['Новый год', 'Папе', 'Маме', 'Паре', 'Друзьям', 'Питомцы', 'Выпускной', 'Праздник', 'Хобби и работа', 'Команда'] as const;
 export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
 
 export interface PrintTemplate {
   id: string;
   title: string;
   categories: TemplateCategory[];
+  /** Шаблон для спины: со страницы шаблонов конструктор ставит его на спину. */
+  side?: 'back';
+  /** Предельная ширина принта на изделии, см: небольшой принт на груди. */
+  maxCm?: number;
+  /** Вариант общей карточки на странице шаблонов: шаблоны с одним id группы показываются одной карточкой с переключателем. */
+  group?: { id: string; title: string; variant: string };
   /** Высота композиции в долях её ширины. */
   height: number;
   /** Элементы снизу вверх. */
@@ -74,8 +80,11 @@ export interface PrintTemplate {
 export type BuiltLayer = Omit<TextLayer, 'id' | 'side'> | Omit<ImageLayer, 'id' | 'side'>;
 
 const colors = (light: boolean): ArtColors => ({ ink: light ? '#111111' : '#ffffff', accent: light ? '#2f6b00' : '#99ff00', light });
+/** Синий маркер: подписи от руки на детских фото. */
+const marker = (c: ArtColors) => (c.light ? '#1f3aa8' : '#b4c4ff');
 const fill = (tone: TemplateTone, c: ArtColors) =>
-  tone === 'accent' ? c.accent : tone === 'dark' ? '#111111' : tone === 'white' ? '#ffffff' : c.ink;
+  tone === 'accent' ? c.accent : tone === 'dark' ? '#111111' : tone === 'white' ? '#ffffff'
+    : tone === 'festive' ? festive(c) : tone === 'marker' ? marker(c) : c.ink;
 
 /** Толщина линии контурных букв в долях кегля. */
 const HOLLOW_LINE = 0.03;
@@ -248,7 +257,64 @@ const pairPrint = (text: string): TplItem[] => [
   { kind: 'text', text: 'вместе с 2019 года', font: 'Caveat', bold: true, size: 0.085, cx: 0.5, cy: 0.64, tone: 'accent' },
 ];
 
+/** Новогодний рисунок и имя прописью под ним: принт на грудь для семейного набора. */
+const nameBadge = (id: string, variant: string, art: ArtId, name: string): PrintTemplate => ({
+  id, title: `${variant} с именем`, group: { id: 'ny-badge', title: 'Новогодний рисунок с именем', variant }, categories: ['Новый год'], maxCm: 16, height: 0.78,
+  items: [
+    { kind: 'art', art, x: 0.24, y: 0, w: 0.52 },
+    { kind: 'text', text: name, font: 'Marck Script', size: 0.24, cx: 0.5, cy: 0.64, fit: 1, tone: 'festive' },
+  ],
+});
+
+/** Детское фото и подпись маркером: строка над фото и крупная строка под ним. */
+const kidPhoto = (id: string, variant: string, top: string, bottom: string): PrintTemplate => ({
+  id, title: `Детское фото: ${variant.toLowerCase()}`, group: { id: 'kid-photo', title: 'Детское фото с подписью', variant }, categories: ['Друзьям', 'Праздник'], height: 1.08,
+  items: [
+    { kind: 'text', text: top, font: 'Caveat', bold: true, size: 0.085, cx: 0.22, cy: 0.12, align: 'left', fit: 0.7, lineHeight: 1.05, tone: 'marker', tilt: { deg: -2, px: 0.5, py: 0.12 } },
+    { kind: 'photo', x: 0.1, y: 0.27, w: 0.8, aspect: 0.66, tilt: { deg: 2, px: 0.5, py: 0.53 } },
+    { kind: 'text', text: bottom, font: 'Caveat', bold: true, size: 0.12, cx: 0.1, cy: 0.95, align: 'left', fit: 0.8, lineHeight: 1, tone: 'marker', tilt: { deg: -2, px: 0.5, py: 0.95 } },
+  ],
+});
+
+/** Два детских фото рядом, у каждого своя подпись маркером. */
+const kidPhotoPair = (id: string, variant: string, left: string, right: string): PrintTemplate => ({
+  id, title: `Два фото: ${variant.toLowerCase()}`, group: { id: 'kid-photo-pair', title: 'Два детских фото с подписями', variant }, categories: ['Друзьям', 'Праздник'], height: 0.86,
+  items: ([[0.02, left, -3], [0.54, right, 3]] as const).flatMap(([x, caption, deg]): TplItem[] => {
+    const tilt: Tilt = { deg, px: x + 0.22, py: 0.26 };
+    return [
+      { kind: 'photo', x, y: 0, w: 0.44, aspect: 1.2, tilt },
+      { kind: 'text', text: caption, font: 'Caveat', bold: true, size: 0.085, cx: x + 0.22, cy: 0.72, fit: 0.42, lineHeight: 1, tone: 'marker' },
+    ];
+  }),
+});
+
 export const TEMPLATES: PrintTemplate[] = [
+  // ─── Новый год семьёй: у каждого рисунок и имя на груди, на спине общая надпись в рамке ───
+  nameBadge('ny-gingerbread', 'Пряник', 'gingerbread', 'Мама'),
+  nameBadge('ny-deer', 'Олень', 'deer', 'Папа'),
+  nameBadge('ny-tree', 'Ёлка', 'tree', 'Маша'),
+  nameBadge('ny-mitten', 'Варежка', 'mitten', 'Ваня'),
+  {
+    id: 'ny-family-back', title: 'Семья, Новый год 2027: на спину', categories: ['Новый год'], side: 'back', height: 0.95,
+    items: [
+      { kind: 'art', art: 'checker', x: 0, y: 0, w: 1 },
+      { kind: 'text', text: 'СЕМЬЯ ИВАНОВЫХ', font: 'Montserrat', bold: true, size: 0.07, cx: 0.5, cy: 0.2, fit: 0.72, tone: 'festive' },
+      { kind: 'text', text: 'Новый год', font: 'Lobster', size: 0.16, cx: 0.5, cy: 0.35, fit: 0.72, tone: 'festive' },
+      ...(['gingerbread', 'deer', 'tree', 'mitten'] as const).map((art, i): TplItem => ({ kind: 'art', art, x: 0.18 + i * 0.165, y: 0.47, w: 0.15 })),
+      { kind: 'art', art: 'snowflake', x: 0.33, y: 0.705, w: 0.05 },
+      { kind: 'text', text: '2027', font: 'Montserrat', bold: true, size: 0.08, cx: 0.5, cy: 0.73, tone: 'festive' },
+      { kind: 'art', art: 'snowflake', x: 0.62, y: 0.705, w: 0.05 },
+    ],
+  },
+
+  // ─── Детское фото с подписью ───
+  kidPhoto('kid-coffee', 'До кофе', 'ЭТО Я ДО КОФЕ.\nМНОГО ЛЕТ НАЗАД', 'С ТЕХ ПОР НИЧЕГО\nНЕ ИЗМЕНИЛОСЬ'),
+  kidPhoto('kid-character', 'Характер', 'ХАРАКТЕР\nСФОРМИРОВАН', 'В ПЕСОЧНИЦЕ.\nПРЕТЕНЗИИ ТУДА'),
+  kidPhoto('kid-monday', 'Понедельник', 'ТУТ Я ЕЩЁ\nНЕ ЗНАЮ,', 'ЧТО ТАКОЕ\nПОНЕДЕЛЬНИК'),
+  kidPhoto('kid-plan', 'План на день', 'МОЙ ПЛАН\nНА ДЕНЬ:', 'КАША, МУЛЬТИК,\nТИХИЙ ЧАС'),
+  kidPhotoPair('kid-nap', 'Тихий час', 'ТИХИЙ ЧАС —\nНАКАЗАНИЕ', 'ТИХИЙ ЧАС —\nМЕЧТА'),
+  kidPhotoPair('kid-grow-up', 'Скорее вырасти', 'ХОЧУ СКОРЕЕ\nВЫРАСТИ', 'МОЖНО\nОБРАТНО?'),
+
   // ─── Фото и буквы ───
   {
     id: 'papa-letters', title: 'Папа из фото', categories: ['Папе'], height: 0.25,
@@ -396,32 +462,32 @@ export const TEMPLATES: PrintTemplate[] = [
 
   // ─── Этикетки «Состав» ───
   {
-    id: 'label', title: 'Выпускник', categories: ['Выпускной'], height: 820 / 600,
+    id: 'label', title: 'Выпускник', group: { id: 'label', title: 'Этикетка «Состав»', variant: 'Выпускник' }, categories: ['Выпускной'], height: 820 / 600,
     items: nutritionLabel('ВЫПУСКНИК', 'Лимитированная серия 2026', ['Знания — 30%', 'Нервы — 25%', 'Кофе — 25%', 'Удача — 20%'],
       'Хранить вдали от экзаменов.\nГоден до сентября.'),
   },
   {
-    id: 'label-coder', title: 'Программист', categories: ['Хобби и работа'], height: 820 / 600,
+    id: 'label-coder', title: 'Программист', group: { id: 'label', title: 'Этикетка «Состав»', variant: 'Программист' }, categories: ['Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('ПРОГРАММИСТ', 'Работает на кофе и дедлайнах', ['Логика — 40%', 'Кофе — 30%', 'Терпение — 20%', 'Магия — 10%'],
       'Не беспокоить во время сборки проекта.'),
   },
   {
-    id: 'label-doctor', title: 'Доктор', categories: ['Хобби и работа'], height: 820 / 600,
+    id: 'label-doctor', title: 'Доктор', group: { id: 'label', title: 'Этикетка «Состав»', variant: 'Доктор' }, categories: ['Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('ДОКТОР', 'Лечит словом и делом', ['Знания — 40%', 'Терпение — 30%', 'Кофе — 20%', 'Почерк — 10%'],
       'Принимать по назначению.'),
   },
   {
-    id: 'label-runner', title: 'Бегун', categories: ['Хобби и работа'], height: 820 / 600,
+    id: 'label-runner', title: 'Бегун', group: { id: 'label', title: 'Этикетка «Состав»', variant: 'Бегун' }, categories: ['Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('БЕГУН', 'Километры вместо выходных', ['Выносливость — 40%', 'Упрямство — 30%', 'Кроссовки — 20%', 'Музыка — 10%'],
       'Не останавливать на дистанции.'),
   },
   {
-    id: 'label-introvert', title: 'Интроверт', categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
+    id: 'label-introvert', title: 'Интроверт', group: { id: 'label', title: 'Этикетка «Состав»', variant: 'Интроверт' }, categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('ИНТРОВЕРТ', 'Заряжается в тишине', ['Мысли — 40%', 'Книги — 30%', 'Плед — 20%', 'Люди — 10%'],
       'Беспокоить только по переписке.'),
   },
   {
-    id: 'zodiac', title: 'Знак зодиака', categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
+    id: 'zodiac', title: 'Знак зодиака', group: { id: 'label', title: 'Этикетка «Состав»', variant: 'Знак зодиака' }, categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('ЛЕВ', '23 июля — 22 августа', ['Харизма — 40%', 'Уверенность — 30%', 'Щедрость — 20%', 'Драма — 10%'],
       'Требует восхищения ежедневно.'),
   },
@@ -461,8 +527,8 @@ export const TEMPLATES: PrintTemplate[] = [
       { kind: 'art', art: 'heart', x: 0.44, y: 0.4, w: 0.12 },
     ],
   },
-  { id: 'pair-he', title: 'Парные: он', categories: ['Паре'], height: 0.68, items: pairPrint('ОН\nМОЙ') },
-  { id: 'pair-she', title: 'Парные: она', categories: ['Паре'], height: 0.68, items: pairPrint('ОНА\nМОЯ') },
+  { id: 'pair-he', title: 'Парные: он', group: { id: 'pair', title: 'Парные надписи', variant: 'Он' }, categories: ['Паре'], height: 0.68, items: pairPrint('ОН\nМОЙ') },
+  { id: 'pair-she', title: 'Парные: она', group: { id: 'pair', title: 'Парные надписи', variant: 'Она' }, categories: ['Паре'], height: 0.68, items: pairPrint('ОНА\nМОЯ') },
 
   // ─── Команда и праздник ───
   {

@@ -1,7 +1,10 @@
 'use client';
 import { useEffect, useReducer, useRef } from 'react';
 import { drawMasked } from '../canvas/masked';
-import { buildTemplate, templateFonts, type PrintTemplate } from '../config/templates';
+import { buildTemplate, templateFonts, type BuiltLayer, type PrintTemplate } from '../config/templates';
+import { FRAME, SHAPES } from '../config/garment-shapes';
+import { layersForArea } from '../model/templateLayers';
+import { useTintedMockup } from '../canvas/tint';
 import { ensureFont, onFontLoaded } from '../model/fonts';
 import { drawHollowText } from '../canvas/hollowText';
 import { measureText, textFont } from '../model/trim';
@@ -23,6 +26,45 @@ const loadImage = (src: string) => {
   }
   return p;
 };
+
+/** Рисует слои шаблона в зоне (пиксели холста): тем же измерением текста, что редактор. */
+function drawLayers(ctx: CanvasRenderingContext2D, layers: BuiltLayer[], imgs: Array<HTMLImageElement | null>, zone: { x: number; y: number; w: number; h: number }) {
+  layers.forEach((l, i) => {
+    ctx.save();
+    ctx.translate(zone.x + l.x * zone.w, zone.y + l.y * zone.h);
+    ctx.rotate((l.rotation * Math.PI) / 180);
+    if (l.kind === 'image') {
+      const w = l.width * zone.w;
+      const h = (w * l.naturalHeight) / l.naturalWidth;
+      if (l.mask) drawMasked(ctx, imgs[i]!, { x: 0, y: 0, width: l.naturalWidth, height: l.naturalHeight }, w, h, l.mask);
+      else ctx.drawImage(imgs[i]!, 0, 0, w, h);
+    } else {
+      const fontPx = l.fontSize * zone.w;
+      const box = measureText(l.text, l, fontPx);
+      ctx.translate(-box.width / 2, -box.height / 2);
+      ctx.font = textFont(l, fontPx);
+      ctx.textAlign = box.centered ? 'center' : 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = l.fill;
+      ctx.strokeStyle = l.fill;
+      ctx.lineWidth = box.stroke;
+      ctx.lineJoin = 'round';
+      const put = (o: CanvasRenderingContext2D, mode: 'stroke' | 'fill') => {
+        for (const it of box.items) {
+          o.save();
+          o.translate(it.x, it.y);
+          o.rotate(it.rot);
+          if (mode === 'stroke') o.strokeText(it.text, 0, 0);
+          else o.fillText(it.text, 0, 0);
+          o.restore();
+        }
+      };
+      if (l.hollow) drawHollowText(ctx, box.stroke, box, put);
+      else put(ctx, 'fill');
+    }
+    ctx.restore();
+  });
+}
 
 /**
  * Превью шаблона — те же слои, что попадут на холст, нарисованные тем же измерением текста (measureText):
@@ -53,41 +95,7 @@ export function TemplatePreview({ tpl, hex, light }: { tpl: PrintTemplate; hex: 
     Promise.all(layers.map((l) => (l.kind === 'image' ? loadImage(l.src) : null))).then((imgs) => {
       if (stale) return;
       ctx.clearRect(0, 0, PREVIEW.w, PREVIEW.h);
-      layers.forEach((l, i) => {
-        ctx.save();
-        ctx.translate(zx + l.x * zw, zy + l.y * zh);
-        ctx.rotate((l.rotation * Math.PI) / 180);
-        if (l.kind === 'image') {
-          const w = l.width * zw;
-          const h = (w * l.naturalHeight) / l.naturalWidth;
-          if (l.mask) drawMasked(ctx, imgs[i]!, { x: 0, y: 0, width: l.naturalWidth, height: l.naturalHeight }, w, h, l.mask);
-          else ctx.drawImage(imgs[i]!, 0, 0, w, h);
-        } else {
-          const fontPx = l.fontSize * zw;
-          const box = measureText(l.text, l, fontPx);
-          ctx.translate(-box.width / 2, -box.height / 2);
-          ctx.font = textFont(l, fontPx);
-          ctx.textAlign = box.centered ? 'center' : 'left';
-          ctx.textBaseline = 'alphabetic';
-          ctx.fillStyle = l.fill;
-          ctx.strokeStyle = l.fill;
-          ctx.lineWidth = box.stroke;
-          ctx.lineJoin = 'round';
-          const put = (o: CanvasRenderingContext2D, mode: 'stroke' | 'fill') => {
-            for (const it of box.items) {
-              o.save();
-              o.translate(it.x, it.y);
-              o.rotate(it.rot);
-              if (mode === 'stroke') o.strokeText(it.text, 0, 0);
-              else o.fillText(it.text, 0, 0);
-              o.restore();
-            }
-          };
-          if (l.hollow) drawHollowText(ctx, box.stroke, box, put);
-          else put(ctx, 'fill');
-        }
-        ctx.restore();
-      });
+      drawLayers(ctx, layers, imgs, { x: zx, y: zy, w: zw, h: zh });
     }).catch(() => {});
     return () => { stale = true; };
   }, [tpl, light, tick]);
@@ -98,3 +106,64 @@ export function TemplatePreview({ tpl, hex, light }: { tpl: PrintTemplate; hex: 
   );
 }
 
+
+/** Растр превью на изделии: кадр мокапа ×2 — чётко на экранах с плотными пикселями. */
+const GARMENT_PX = 2;
+/** Кадр «крупно»: грудь и живот футболки в единицах мокапа, пропорции те же, что у всего кадра. */
+const CLOSE = { x: 70, y: 40, w: 260, h: 299 };
+
+/**
+ * Шаблон на футболке: мокап в цвете ткани, принт в зоне печати той стороны, куда шаблон ставится (перед или спина),
+ * такого же размера и на том же месте, что и в конструкторе; складки ткани ложатся поверх принта.
+ */
+export function TemplateOnGarment({ tpl, hex, light, label, close = false }: {
+  tpl: PrintTemplate; hex: string; light: boolean; label?: string;
+  /** Крупно: без рукавов и низа, принт виден лучше. */
+  close?: boolean;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [tick, redraw] = useReducer((n: number) => n + 1, 0);
+  const side = tpl.side ?? 'front';
+  const shape = SHAPES.tshirt_regular;
+  const mockup = useTintedMockup(shape.images[side], hex);
+  useEffect(() => {
+    const off = onFontLoaded(redraw);
+    for (const f of templateFonts(tpl)) ensureFont(f.family, f.bold, f.italic, f.text).catch(() => {});
+    return off;
+  }, [tpl]);
+  useEffect(() => {
+    const ctx = ref.current?.getContext('2d');
+    if (!ctx || !mockup) return;
+    let stale = false;
+    const [W, H] = [FRAME.w * GARMENT_PX, FRAME.h * GARMENT_PX];
+    const pa = shape.areas[side];
+    const zone = { x: pa.x * W, y: pa.y * H, w: pa.width * W, h: pa.height * H };
+    const layers = layersForArea(tpl, pa, side, light);
+    Promise.all(layers.map((l) => (l.kind === 'image' ? loadImage(l.src) : null))).then((imgs) => {
+      if (stale) return;
+      const print = document.createElement('canvas');
+      print.width = W;
+      print.height = H;
+      const pc = print.getContext('2d')!;
+      drawLayers(pc, layers, imgs, zone);
+      pc.globalCompositeOperation = 'source-atop';
+      pc.drawImage(mockup.shade, 0, 0, W, H);
+      const view = close ? CLOSE : { x: 0, y: 0, w: FRAME.w, h: FRAME.h };
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, view.w * GARMENT_PX, view.h * GARMENT_PX);
+      ctx.setTransform(GARMENT_PX, 0, 0, GARMENT_PX, -view.x * GARMENT_PX, -view.y * GARMENT_PX);
+      ctx.drawImage(mockup.garment, 0, 0, FRAME.w, FRAME.h);
+      ctx.drawImage(print, 0, 0, FRAME.w, FRAME.h);
+    }).catch(() => {});
+    return () => { stale = true; };
+  }, [tpl, light, mockup, side, shape, tick, close]);
+  return (
+    <canvas
+      ref={ref}
+      className={t.garment}
+      width={(close ? CLOSE.w : FRAME.w) * GARMENT_PX}
+      height={(close ? CLOSE.h : FRAME.h) * GARMENT_PX}
+      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
+    />
+  );
+}
