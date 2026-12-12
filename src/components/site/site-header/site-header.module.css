@@ -345,81 +345,15 @@
 }
 
 /* Переключатель направления — строкой под капсулой, по центру; уезжает вместе со страницей */
-/* Место в потоке страницы под язычком: сам язычок закреплён вместе с капсулой */
-.directionSpace {
-  height: var(--direction-row-height);
-}
-
-/* Язычок свисает из нижнего края капсулы по центру. Сверху его обрезает край капсулы (clip-path),
-   поэтому при сдвиге вверх он уходит под шапку, а не поверх неё */
-.tabClip {
-  position: absolute;
-  top: calc(100% - 1px);
-  left: 0;
-  right: 0;
+.directionRow {
+  box-sizing: border-box;
   display: flex;
+  align-items: flex-end;
   justify-content: center;
-  clip-path: inset(0 0 -40px 0);
-  pointer-events: none;
-}
-
-/* Белый, как капсула, без верхней рамки: переходит в неё скруглёнными «плечами» (::before и ::after).
-   Скругление низа концентрично таблетке переключателя */
-.tab {
-  --tab-inset: calc(2 * var(--switch-inset));
-  --tab-fillet: var(--header-offset);
-  position: relative;
-  display: flex;
-  padding: var(--tab-inset);
-  border: 1px solid var(--color-ink-10);
-  border-top: 0;
-  border-radius: 0 0 calc(var(--control-height) / 2 + var(--tab-inset)) calc(var(--control-height) / 2 + var(--tab-inset));
-  background: var(--color-white);
-  box-shadow: var(--shadow-header);
-  pointer-events: auto;
-  transition: transform var(--duration-slow) var(--ease);
-}
-
-.tab::before,
-.tab::after {
-  position: absolute;
-  top: 0;
-  width: var(--tab-fillet);
-  height: var(--tab-fillet);
-  content: '';
-}
-
-.tab::before {
-  right: calc(100% + 1px);
-  background: radial-gradient(
-    circle at 0 100%,
-    transparent calc(var(--tab-fillet) - 1px),
-    var(--color-ink-10) calc(var(--tab-fillet) - 1px),
-    var(--color-ink-10) var(--tab-fillet),
-    var(--color-white) var(--tab-fillet)
-  );
-}
-
-.tab::after {
-  left: calc(100% + 1px);
-  background: radial-gradient(
-    circle at 100% 100%,
-    transparent calc(var(--tab-fillet) - 1px),
-    var(--color-ink-10) calc(var(--tab-fillet) - 1px),
-    var(--color-ink-10) var(--tab-fillet),
-    var(--color-white) var(--tab-fillet)
-  );
-}
-
-/* Уехал под капсулу целиком, вместе с тенью: при прокрутке вниз, при открытом меню и выпадающей панели (иначе она
-   уходила бы под язычок). Фокус с клавиатуры возвращает его */
-.tabClip[data-hidden] .tab,
-.header:has(.navItem:not([data-dismissed]):is(:hover, :focus-within)) .tab {
-  transform: translateY(calc(-100% - 24px));
-}
-
-.tabClip:focus-within .tab {
-  transform: none;
+  max-width: var(--page-max);
+  height: var(--direction-row-height);
+  margin: 0 auto;
+  padding: 0 var(--page-gutter);
 }
 
 /* Сегменты в серой «таблетке»: текущий «Для себя» салатовый,

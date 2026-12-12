@@ -26,10 +26,6 @@ const DirectionSwitch: React.FC = () => (
   </nav>
 );
 
-/** Ниже этой прокрутки язычок с переключателем виден всегда; меньший сдвиг страницы не меняет его состояние */
-const TAB_SHOWN_ABOVE = 80;
-const TAB_SCROLL_STEP = 8;
-
 /** Подменю пункта шапки: у «Каталога» — разделы, у «Методов нанесения» — методы с подстраницами */
 const SUBMENU: Record<string, 'catalog' | 'methods'> = { '/shop': 'catalog', '/methods': 'methods' };
 
@@ -92,34 +88,6 @@ const SiteHeader: React.FC = () => {
   const pathname = usePathname();
   const inConstructor = pathname?.includes('/constructor') ?? false;
   const cartCount = useAppSelector((store) => (store.cart.order?.length ?? 0) + store.cartDesigns.items.length);
-  // Язычок с переключателем уходит под капсулу при прокрутке вниз и выезжает при прокрутке вверх
-  const [tabHidden, setTabHidden] = useState(false);
-
-  useEffect(() => {
-    if (inConstructor) return;
-    let last = window.scrollY;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const y = window.scrollY;
-      if (y <= TAB_SHOWN_ABOVE) {
-        setTabHidden(false);
-        last = y;
-        return;
-      }
-      if (Math.abs(y - last) < TAB_SCROLL_STEP) return;
-      setTabHidden(y > last);
-      last = y;
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      cancelAnimationFrame(frame);
-    };
-  }, [inConstructor]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -233,18 +201,14 @@ const SiteHeader: React.FC = () => {
             </button>
           </div>
         </div>
-        {/* Переключатель — язычок, свисающий из капсулы. В конструкторе его нет: там экран под шапкой */}
-        {!inConstructor && (
-          <div className={styles.tabClip} data-hidden={tabHidden || menuOpen || undefined}>
-            <div className={styles.tab}>
-              <DirectionSwitch />
-            </div>
-          </div>
-        )}
       </header>
 
-      {/* Место под язычком в начале страницы: капсула с язычком закреплена и лежит поверх */}
-      {!inConstructor && <div className={styles.directionSpace} aria-hidden="true" />}
+      {/* Переключатель — строкой под капсулой, уезжает вместе со страницей. В конструкторе его нет: там экран под шапкой */}
+      {!inConstructor && (
+        <div className={styles.directionRow}>
+          <DirectionSwitch />
+        </div>
+      )}
 
       <div
         ref={backdrop}
