@@ -25,12 +25,16 @@ const ForgotForm: React.FC = () => {
   const [problem, setProblem] = useState<TProblem | null>(null);
   const [, setTick] = useState(0);
   const [forgotPassword, { isLoading, error, reset }] = useForgotPasswordMutation();
-  const [resendOtp, { isLoading: isResending, error: resendError }] = useResendOtpMutation();
+  const [resendOtp, { isLoading: isResending, error: resendError, reset: resetResend }] =
+    useResendOtpMutation();
 
   const cooldownUntil = problem?.kind === "cooldown" ? problem.until : 0;
   useEffect(() => {
     if (!cooldownUntil) return;
-    const timer = setInterval(() => setTick((t) => t + 1), 1000);
+    const timer = setInterval(() => {
+      setTick((t) => t + 1);
+      if (secondsLeft(cooldownUntil) === 0) clearInterval(timer);
+    }, 1000);
     return () => clearInterval(timer);
   }, [cooldownUntil]);
 
@@ -38,6 +42,7 @@ const ForgotForm: React.FC = () => {
     e.preventDefault();
     const trimmedEmail = email.trim();
     setProblem(null);
+    resetResend();
     try {
       await forgotPassword({ email: trimmedEmail }).unwrap();
       dispatch(authActions.setPendingEmail(trimmedEmail));
@@ -54,9 +59,10 @@ const ForgotForm: React.FC = () => {
 
   const changeEmail = (value: string) => {
     setEmail(value);
-    if (problem || error) {
+    if (problem || error || resendError) {
       setProblem(null);
       reset();
+      resetResend();
     }
   };
 
@@ -69,8 +75,8 @@ const ForgotForm: React.FC = () => {
     try {
       await resendOtp({ email: address, purpose: "register" }).unwrap();
     } catch (err) {
-      // 400 is the resend pause: the code sent a minute ago still works.
-      if ((err as { status?: unknown })?.status !== 400) return;
+      // Inside the resend pause the code sent a minute ago still works.
+      if (getErrorCode(err).code !== "cooldown") return;
     }
     dispatch(authActions.setPendingEmail(address));
     router.push("/auth/verify");
@@ -81,7 +87,7 @@ const ForgotForm: React.FC = () => {
     if (problem.kind === "not_registered") {
       return (
         <div className={styles.alert}>
-          <AdminNotice tone="error">Аккаунта с&nbsp;такой почтой нет. Проверь адрес или зарегистрируйся.</AdminNotice>
+          <AdminNotice tone="error">Аккаунта с&nbsp;такой почтой нет. Проверь адрес или&nbsp;зарегистрируйся.</AdminNotice>
           <AdminTextButton href={`/auth/register?email=${encodeURIComponent(problem.email)}`}>
             Зарегистрироваться
           </AdminTextButton>
@@ -94,7 +100,7 @@ const ForgotForm: React.FC = () => {
           <AdminNotice tone="error">
             {resendError
               ? getErrorMessage(resendError)
-              : "Почта не подтверждена. Пришлём код подтверждения — после него можно войти или сменить пароль."}
+              : "Почта не\u00a0подтверждена. Пришлём код подтверждения\u00a0— после него можно войти или\u00a0сменить пароль."}
           </AdminNotice>
           <AdminTextButton onClick={() => confirmEmail(problem.email)} disabled={isResending}>
             {isResending ? "Отправляем код…" : "Подтвердить почту"}
@@ -107,7 +113,7 @@ const ForgotForm: React.FC = () => {
       <div className={styles.alert}>
         <AdminNotice tone="info">
           {left > 0
-            ? `Код уже отправлен, новый можно запросить через ${left} с. Введи код из последнего письма.`
+            ? `Код уже отправлен, новый можно запросить через ${left}\u00a0с. Введи код из\u00a0последнего письма.`
             : "Можно запросить новый код."}
         </AdminNotice>
         <AdminTextButton onClick={() => openResetWithCode(problem)}>Ввести код</AdminTextButton>
