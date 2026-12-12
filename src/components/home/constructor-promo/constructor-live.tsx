@@ -175,7 +175,6 @@ const ConstructorLive: React.FC<Props> = ({ href }) => {
   const onMouse = (value: boolean) => (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse') setHover(value);
   };
-  const sheet = step < 2 ? 'garments' : step === 2 ? 'prints' : 'order';
   // Цель курсора: подсвечена, когда курсор доехал, и поджата, пока он нажимает
   const mark = (target: string) => ({
     'data-target': target,
@@ -378,28 +377,55 @@ const ConstructorLive: React.FC<Props> = ({ href }) => {
               </span>
             </div>
 
+            {/* Компактное окно — как конструктор на телефоне: над строкой инструментов открыта панель шага,
+                а когда панель закрыта, внизу итог */}
             <div className={styles.sheet}>
-              <div key={sheet} className={styles.sheetSlide}>
-                {sheet === 'garments' && (
-                  <ul className={styles.chips}>
-                    {garments.map((g, i) => (
-                      <li key={g.id} className={i === garmentIdx ? `${styles.chip} ${styles.chipOn}` : styles.chip} {...mark(`garment-${g.id}`)}>
-                        <Icon name={g.icon} size={22} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {sheet === 'prints' && (
-                  <span className={styles.tiles}>
-                    {printTile}
-                    <span className={styles.tile}>
-                      <Icon name="textFont" size={18} />
-                      Добавить текст
-                    </span>
-                  </span>
-                )}
-                {sheet === 'order' && <span className={styles.total}>{orderButton}</span>}
-              </div>
+              {step < 2 && (
+                <div key={step} className={styles.sheetPanel}>
+                  {step === 0 ? (
+                    <ul className={styles.chips}>
+                      {garments.map((g, i) => (
+                        <li key={g.id} className={i === garmentIdx ? `${styles.chip} ${styles.chipOn}` : styles.chip} {...mark(`garment-${g.id}`)}>
+                          <Icon name={g.icon} size={20} />
+                          {g.name}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <ul className={styles.sheetColors}>
+                      {colors.map((c, i) => (
+                        <li key={c.name} className={styles.sheetColor} data-on={i === colorIdx || undefined} {...mark(`color-${i}`)}>
+                          <i style={{ background: c.hex }} />
+                          {c.name}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+              <ul className={styles.tools}>
+                <li className={styles.tool} data-on={step === 0 || undefined}>
+                  <Icon name="tshirt" size={18} />
+                  Вещь
+                </li>
+                <li className={styles.tool} data-on={step === 1 || undefined}>
+                  <i className={styles.toolSwatch} style={{ background: color.hex }} />
+                  Цвет
+                </li>
+                <li className={styles.tool}>
+                  <Icon name="image" size={18} />
+                  Картинка
+                </li>
+                <li className={styles.tool}>
+                  <Icon name="text" size={18} />
+                  Текст
+                </li>
+                <li className={styles.tool} {...mark('prints')}>
+                  <Icon name="brush" size={18} />
+                  Принты
+                </li>
+              </ul>
+              {step >= 2 && <span className={styles.sheetTotal}>{orderButton}</span>}
             </div>
           </div>
 
