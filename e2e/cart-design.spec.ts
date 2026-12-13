@@ -108,6 +108,36 @@ test('«Нанести принт» у товара в корзине: та же
   await expect(page.getByRole('listitem').filter({ hasText: 'свой принт' })).toHaveCount(1);
 });
 
+test('«Нанести принт» у товара, чей размер записан в каталоге по-своему («m»): размер переезжает в конструктор', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
+  await page.goto('/shop/futbolka-regular-chernaya');
+  await page.getByRole('button', { name: 'Добавить M' }).click();
+  await page.getByRole('button', { name: 'В корзину' }).click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('order') ?? '')).toContain('"name":"M"');
+  const productId: string = await page.evaluate(() => JSON.parse(localStorage.getItem('order')!)[0].item._id);
+
+  // В админке размер бывает записан как угодно («m», «2Xl»): каталог в браузере и корзина хранят его так же,
+  // а конструктор приводит к «M», «XXL».
+  await page.route((url) => url.pathname === '/api/products' && !isSite(url), async (route) => {
+    const res = await route.fetch();
+    const json = await res.json();
+    for (const product of json.data) {
+      if (product._id === productId) for (const size of product.sizes) if (size.name === 'M') size.name = 'm';
+    }
+    await route.fulfill({ response: res, json });
+  });
+  await page.evaluate(() => {
+    const order = JSON.parse(localStorage.getItem('order')!);
+    for (const size of order[0].item.sizes) if (size.name === 'M') size.name = 'm';
+    localStorage.setItem('order', JSON.stringify(order));
+  });
+  await page.goto('/cart');
+  await page.getByRole('main').getByRole('link', { name: 'Нанести принт', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/constructor/);
+  await expect(page.getByText(/^1\sшт\sпо\s/)).toBeVisible({ timeout: 60_000 });
+});
+
 test('«Сделать ещё вариант» оставляет макет, размеры — заново: второе нажатие кладёт вторую позицию', async ({ page }) => {
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(600, 600, [20, 200, 60]));

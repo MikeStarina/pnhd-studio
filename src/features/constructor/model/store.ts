@@ -399,6 +399,20 @@ export const useConstructor = create<ConstructorState>((set, get) => {
   };
 });
 
+/**
+ * Картинки слоёв — адреса blob: (загрузка, черновик, правка из корзины). Файл держится в памяти, пока адрес
+ * не освобождён: освобождаем, когда на него не ссылается ни слой, ни шаг отмены или повтора.
+ */
+let blobUrls = new Set<string>();
+useConstructor.subscribe((s, prev) => {
+  if (s.layers === prev.layers && s.past === prev.past && s.future === prev.future) return;
+  const held = new Set([s.layers, ...s.past.map((p) => p.layers), ...s.future.map((f) => f.layers)]
+    .flat()
+    .flatMap((l) => (l.kind === 'image' && l.src.startsWith('blob:') ? [l.src] : [])));
+  for (const url of blobUrls) if (!held.has(url)) URL.revokeObjectURL(url);
+  blobUrls = held;
+});
+
 /** Новое количество размера у выбранного цвета: целое 0…999. */
 function withSize(s: ConstructorState, size: string, next: (cur: number) => number) {
   if (!s.variantId) return {};

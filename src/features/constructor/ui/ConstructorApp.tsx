@@ -424,13 +424,13 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   }, [draftGate, garment, variant]);
 
   // Шрифты текстовых слоёв: грузим по мере появления, после загрузки пересчитываем габарит.
-  const fontKey = st.layers.flatMap((l) => (l.kind === 'text'
-    ? [`${l.fontFamily}|${l.bold}|${l.italic}|${l.text}`]
-    : l.mask?.kind === 'text' ? [`${l.mask.fontFamily}|${l.mask.bold}|false|${l.mask.text}`] : [])).join('\n');
+  // Ключ — JSON: в тексте бывают переносы строк, и шрифт нужен под все строки (кириллица — отдельный кусок файла).
+  const fontKey = JSON.stringify(st.layers.flatMap((l) => (l.kind === 'text'
+    ? [[l.fontFamily, l.bold, l.italic, l.text]]
+    : l.mask?.kind === 'text' ? [[l.mask.fontFamily, l.mask.bold, false, l.mask.text]] : [])));
   useEffect(() => {
-    for (const line of fontKey ? fontKey.split('\n') : []) {
-      const [family, bold, italic, ...text] = line.split('|');
-      ensureFont(family, bold === 'true', italic === 'true', text.join('|')).catch(() => {});
+    for (const [family, bold, italic, text] of JSON.parse(fontKey) as Array<[string, boolean, boolean, string]>) {
+      ensureFont(family, bold, italic, text).catch(() => {});
     }
   }, [fontKey]);
   useEffect(() => onFontLoaded(() => useConstructor.getState().bumpFonts()), []);
