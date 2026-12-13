@@ -94,6 +94,8 @@
 .emptyZone:hover .emptyIcon { scale: 1.1; }
 @media (prefers-reduced-motion: reduce) {
   .btn, .btnAccent, .btnDanger, .stem, .caption, .emptyRoot, .zoneBadge, .limitNote { animation: none; }
+  .emptyIcon { transition: none; }
+  .emptyZone:hover .emptyIcon { scale: none; }
 }
 
 /* Набор текста на макете (canvas/TextEditor.tsx): буквы рисует холст, у поля видны только курсор и выделение. */

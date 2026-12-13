@@ -1,4 +1,5 @@
 'use client';
+import { useEffect } from 'react';
 import { Image as KImage, Shape } from 'react-konva';
 import useImage from 'use-image';
 import type Konva from 'konva';
@@ -19,6 +20,8 @@ interface Props {
   onChange: (patch: Partial<DesignLayer>) => void;
   /** Узел во время перетаскивания (для прилипания к центру); null — перетаскивание закончилось. */
   onDrag?: (node: Konva.Node | null) => void;
+  /** Картинка слоя не загрузилась (true) или грузится и загружена (false). */
+  onImageState?: (failed: boolean) => void;
 }
 
 /** Имя узлов дизайна — по нему холст отличает их от служебных (тени, рамки). */
@@ -44,8 +47,13 @@ function flippedImage(ctx: Konva.Context, shape: Konva.Shape) {
 }
 
 /** Слой дизайна. Координаты хранятся в долях зоны печати, на экране — пиксели. */
-export function LayerNode({ layer, area, onSelect, onTap, draggable = true, onChange, onDrag }: Props) {
-  const [img] = useImage(layer.kind === 'image' ? layer.src : '', 'anonymous');
+export function LayerNode({ layer, area, onSelect, onTap, draggable = true, onChange, onDrag, onImageState }: Props) {
+  const [img, status] = useImage(layer.kind === 'image' ? layer.src : '', 'anonymous');
+  const failed = layer.kind === 'image' && status === 'failed';
+  useEffect(() => {
+    onImageState?.(failed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [failed]);
 
   const common = {
     id: layer.id,
@@ -62,15 +70,6 @@ export function LayerNode({ layer, area, onSelect, onTap, draggable = true, onCh
     onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => {
       onDrag?.(null);
       onChange({ x: e.target.x() / area.w, y: e.target.y() / area.h });
-    },
-    onTransformEnd: (e: Konva.KonvaEventObject<Event>) => {
-      const n = e.target;
-      const sx = n.scaleX();
-      n.scaleX(1);
-      n.scaleY(1);
-      const base = { x: n.x() / area.w, y: n.y() / area.h, rotation: n.rotation() };
-      if (layer.kind === 'image') onChange({ ...base, width: (n.width() * sx) / area.w });
-      else onChange({ ...base, fontSize: layer.fontSize * sx });
     },
   };
 

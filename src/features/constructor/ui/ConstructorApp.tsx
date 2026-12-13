@@ -62,15 +62,6 @@ const loadStage = () => (stageLoading ??= import('../canvas/DesignStage').then((
 // Загрузка начинается вместе с кодом страницы, не дожидаясь первого рендера.
 if (typeof window !== 'undefined') loadStage().catch(() => {});
 
-/** Стрелка отмены; для повтора — зеркально. Символы ↶ ↷ в системных шрифтах выглядят по-разному. */
-const HistoryIcon = ({ redo }: { redo?: boolean }) => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
-    strokeLinejoin="round" aria-hidden style={redo ? { transform: 'scaleX(-1)' } : undefined}>
-    <path d="M9 14 4 9l5-5" />
-    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-  </svg>
-);
-
 /** Свёрнутый раздел правой колонки в режиме редактирования слоя. */
 const SumRow = ({ title, meta, onClick }: { title: string; meta: string; onClick: () => void }) => (
   <button type="button" className={s.sumRow} onClick={onClick}>
@@ -88,6 +79,7 @@ type Tool = 'garment' | 'color' | 'layers' | 'font' | 'fill' | 'style' | 'place'
 /** Кнопка строки инструментов на телефоне: открывает свою панель (tool) или сразу выполняет действие (run). */
 type ToolItem = { key: string; label: string; icon?: IconName; swatch?: string; tool?: Tool; run?: () => void; danger?: boolean };
 const NO_PRINT_HINT = 'Сначала добавь принт: картинку, текст или\u00a0готовый принт.';
+const imageFailedHint = (fileName: string) => `Картинка «${fileName}» не\u00a0загрузилась. Загрузи её заново или\u00a0удали слой.`;
 /** Подсказка, когда «В корзину» нажали, а холст не загрузился: кнопка — на месте холста. */
 const STAGE_FAILED_HINT = 'Редактор не\u00a0загрузился. Нажми кнопку на\u00a0его месте, чтобы загрузить заново.';
 /** Сколько отложенное «В корзину» ждёт холст (мс): запрос может зависнуть без ошибки, браузер сдаётся только через минуты. */
@@ -155,6 +147,12 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   const [catalogFailed, setCatalogFailed] = useState(false);
   const [catalogTry, setCatalogTry] = useState(0);
   const [fileError, setFileError] = useState<string | null>(null);
+  /** Фото с iPhone (HEIC) перерисовывается в JPEG: до конца новый файл не принимаем — иначе встанут два слоя. */
+  const [converting, setConverting] = useState(false);
+  /** Макет снимается для корзины: правки на это время закрыты. */
+  const [adding, setAdding] = useState(false);
+  // «В корзину» нажали раньше, чем появился холст: нажатие ждёт его и выполняется один раз.
+  const [queued, setQueued] = useState(false);
   // Ошибка файла относится к последней попытке загрузки: выбрали слой или другую сторону — она больше не к месту.
   useEffect(() => { setFileError(null); }, [st.selectedLayerId, st.side]);
   const [layersOpen, setLayersOpen] = useState(true);
@@ -255,6 +253,12 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     return () => mq.removeEventListener('change', on);
   }, []);
 
+  // Пока макет снимается для корзины, изделие, принт и размеры закрыты: в корзину ушла бы цена прошлого состояния,
+  // а размеры, набранные за это время, обнулились бы вместе с отправленными. Кнопка «В корзину» остаётся — на неё вернётся фокус.
+  useEffect(() => {
+    appRef.current?.querySelectorAll<HTMLElement>('[data-lock]').forEach((el) => { el.inert = adding; });
+  }, [adding, narrow, orderOpen, tool]);
+
   // Встроенный браузер Telegram (iOS) кладёт свою панель поверх низа страницы и не сообщает её высоту в safe-area:
   // узнаём его по мосту, который Telegram добавляет в страницу, и оставляем снизу место (--safe-bottom в CSS).
   useEffect(() => {
@@ -307,7 +311,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   // Cmd/Ctrl+Z — отмена, Cmd/Ctrl+Shift+Z и Ctrl+Y — повтор, Delete — удалить выбранный слой.
   // Когда фокус в поле ввода, клавиши остаются полю (там своя отмена набора).
   useEffect(() => {
-    if (templatesOpen || cropId) return;
+    if (templatesOpen || cropId || adding) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && orderOpen && !chartOpen) { setOrderOpen(false); return; }
       // Поверх открыто окно (фото вживую, «Добавлено в корзину», очистка, черновик, заказ): клавиши — ему, макет под ним не трогаем.
@@ -337,7 +341,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [chartOpen, templatesOpen, cropId, orderOpen]);
+  }, [chartOpen, templatesOpen, cropId, orderOpen, adding]);
 
   /** Макет и размеры режима (`initial`), только что положенные в корзину (сравниваются по ссылке). */
   const sent = useRef<{ layers: unknown; quantities: unknown } | null>(null);
@@ -372,10 +376,12 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   };
   const linkedFound = () => (linkSlug.current ? findBySlug(st.garments, linkSlug.current) : null);
   // Короткая подсказка по действию; сама гаснет.
-  const [hint, setHint] = useState<string | null>(null);
+  // Каждый показ — новый объект: повтор той же строки отсчитывает время заново.
+  const [hint, setShownHint] = useState<{ text: string } | null>(null);
+  const setHint = (text: string) => setShownHint({ text });
   useEffect(() => {
     if (!hint) return;
-    const t = setTimeout(() => setHint(null), 4000);
+    const t = setTimeout(() => setShownHint(null), 4000);
     return () => clearTimeout(t);
   }, [hint]);
   /** Показывает черновик на холсте; его картинки перед этим читаются из IndexedDB (restoreImages). */
@@ -487,7 +493,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
 
   // Место под фото из готового принта, в которое встанет следующий выбранный файл.
   const replaceId = useRef<string | null>(null);
-  const pickPhotoFor = (id: string) => { replaceId.current = id; fileRef.current?.click(); };
+  const pickPhotoFor = (id: string) => { if (converting) return; replaceId.current = id; fileRef.current?.click(); };
   /** Новое слово для фото в буквах: окно под фото меняет пропорции вместе со словом. */
   const setMaskText = (id: string, text: string) => {
     const l = st.layers.find((x) => x.id === id);
@@ -536,36 +542,43 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       st.updateLayer(id, applyShape(cur, shape ? PHOTO_SHAPE[shape] : null, src, areaAspect(garment, cur)));
       track('image_shape', { shape: shape ?? 'none' });
     };
+    img.onerror = () => setHint('Не\u00a0получилось открыть картинку\u00a0— форма не\u00a0применена.');
     img.src = l.src;
   };
-  const pickFile = () => { replaceId.current = null; fileRef.current?.click(); };
+  const pickFile = () => { if (converting) return; replaceId.current = null; fileRef.current?.click(); };
 
   /** Выбранный файл: фото с iPhone (HEIC) сначала перерисовываем в JPEG, дальше всё как обычно. */
   const onFile = (f?: File) => {
+    if (converting) return;
     if (!f || !isHeic(f)) return loadFile(f);
     const err = validateFile(f);
     setFileError(err);
     if (err) { replaceId.current = null; return; }
-    convertHeic(f).then(loadFile, (e: Error) => { replaceId.current = null; setFileError(e.message); });
+    setConverting(true);
+    convertHeic(f).then(loadFile, (e: Error) => { replaceId.current = null; setFileError(e.message); }).finally(() => setConverting(false));
   };
 
+  /** Ставит файл на макет. Сторону, модель и слои читает из стора в момент вставки: пока файл открывался, их могли сменить. */
   const loadFile = (f?: File) => {
     const slotId = replaceId.current;
     replaceId.current = null;
-    if (!f || !garment) return;
+    if (!f || !selectGarment(useConstructor.getState())) return;
     const err = validateFile(f);
     setFileError(err);
     if (err) return;
     const url = URL.createObjectURL(f);
     const img = new window.Image();
     img.onload = () => {
+      const now = useConstructor.getState();
+      const model = selectGarment(now);
+      if (!model) return URL.revokeObjectURL(url);
       const isVector = f.type === 'image/svg+xml';
-      const slot = st.layers.find((l) => l.id === slotId);
+      const slot = now.layers.find((l) => l.id === slotId);
       if (slot?.kind === 'image' && slot.slot !== undefined) {
         // Фото встаёт в окно шаблона: обрезаем по центру под пропорции окна, положение и размер слоя не меняются.
         const [iw, ih] = [img.naturalWidth || 1000, img.naturalHeight || 1000];
         const crop = coverCrop(iw, ih, slot.slot);
-        st.updateLayer(slot.id, {
+        now.updateLayer(slot.id, {
           src: url, fileName: f.name, isVector, naturalWidth: crop.width, naturalHeight: crop.height, crop, placeholder: false,
           srcSize: { w: iw, h: ih },
         });
@@ -579,12 +592,12 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       // Вписываем в зону печати: 80% ширины, но не выше 80% высоты зоны и не крупнее, чем позволяет
       // разрешение снимка (MIN_DPI) — чтобы сразу после загрузки не было предупреждения о качестве.
       // Совсем маленькую картинку всё же ставим заметной (четверть зоны): предупреждение тогда честное.
-      const pa = printAreaFor(garment, st.side);
+      const pa = printAreaFor(model, now.side);
       const areaRatio = pa.height / pa.width; // в единицах кадра: высота/ширина зоны
       const frameRatio = FRAME.h / FRAME.w;
       const sharp = isVector ? Infinity : (nw / MIN_DPI) * 2.54 / pa.widthCm;
       const width = Math.min(0.8, START_MAX_CM / pa.widthCm, (0.8 * areaRatio * frameRatio * nw) / nh, Math.max(0.25, sharp));
-      st.addImage({ src: url, fileName: f.name, isVector, naturalWidth: nw, naturalHeight: nh, crop, width });
+      now.addImage({ src: url, fileName: f.name, isVector, naturalWidth: nw, naturalHeight: nh, crop, width });
       track('image_upload', { w: nw, h: nh, type: f.type, kb: Math.round(f.size / 1024), trimmed: !!crop });
     };
     img.onerror = () => {
@@ -668,13 +681,27 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   };
   /** Можно ли отдавать макет дальше; если нет — ведёт к тому, что мешает. Без needSizes размеры не проверяются. */
   const ready = (needSizes = true): boolean => {
-    if (!hasDesign) { if (narrow) setHint(NO_PRINT_HINT); return false; }
+    if (!hasDesign) {
+      setHint(NO_PRINT_HINT);
+      // Компьютер: блок «Принт» — в правой колонке, показываем и подсвечиваем его.
+      if (!narrow) requestAnimationFrame(() => { scrollInPanel(designRef.current); flash(designRef.current); });
+      return false;
+    }
     // В готовом принте осталось пустое место под фото — в печать оно уйти не должно.
     const empty = shown.find((l) => l.kind === 'image' && l.placeholder && sides.includes(l.side));
     if (empty) {
       st.setSide(empty.side);
       st.selectLayer(empty.id);
       setHint('Вставь своё фото в\u00a0рамку или\u00a0удали её.');
+      return false;
+    }
+    // Картинка слоя не загрузилась: снимок макета её не дождётся — ведём к этому слою.
+    const brokenId = stageRef.current?.failedImage();
+    const broken = shown.find((l) => l.id === brokenId && sides.includes(l.side));
+    if (broken?.kind === 'image') {
+      st.setSide(broken.side);
+      st.selectLayer(broken.id);
+      setHint(imageFailedHint(broken.fileName));
       return false;
     }
     // Принт выходит за зону печати — за границей он не напечатается: ведём к первому такому слою.
@@ -701,9 +728,6 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   useEffect(() => { if (curQty) setNeedSizes(0); }, [curQty]);
   /** Телефон: «В корзину» в строке итога открывает окно с размерами; в корзину кладёт кнопка этого окна. */
   const openOrder = () => { if (ready(false)) { setNeedSizes(0); setOrderOpen(true); } };
-  const [adding, setAdding] = useState(false);
-  // «В корзину» нажали раньше, чем появился холст: нажатие ждёт его и выполняется один раз.
-  const [queued, setQueued] = useState(false);
   const addToCart = async (resumed = false) => {
     if (adding || (queued && !resumed) || !ready() || !garment || !price) return;
     if (!stageRef.current) {
@@ -723,6 +747,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       return;
     }
     setAdding(true);
+    let failed = false;
     const back = { garmentId: st.garmentId, variantId: st.variantId, side: st.side };
     const shots: Array<{ g: Garment; p: PriceBreakdown }> = [{ g: garment, p: price }];
     try {
@@ -757,7 +782,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       }
     } catch (e) {
       console.error('[constructor] add to cart failed', e);
-      setHint(SAVE_FAILED_HINT);
+      failed = true;
     } finally {
       const now = useConstructor.getState();
       if (back.garmentId && now.garmentId !== back.garmentId) now.selectGarment(back.garmentId);
@@ -765,6 +790,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       now.setSide(back.side);
       setAdding(false);
     }
+    // Сбой из-за картинки, не загрузившейся на другой стороне: ready() ведёт к ней; иначе — общий текст.
+    if (failed && ready()) setHint(SAVE_FAILED_HINT);
   };
 
   // Холст появился — выполняем отложенное нажатие; не загрузился — снимаем ожидание и говорим, что делать.
@@ -850,18 +877,20 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
           type="button"
           className={side === st.side ? s.tabActive : s.tab}
           title={SIDE_LABEL[side]}
+          aria-pressed={side === st.side}
+          aria-label={sideHasLayers(st.layers, side) ? `${SIDE_TAB[side]}, есть принт` : undefined}
           onClick={() => { st.setSide(side); track('side_switch', { side }); }}
         >
           {SIDE_TAB[side]}
-          {sideHasLayers(st.layers, side) && <i className={s.dot} />}
+          {sideHasLayers(st.layers, side) && <i className={s.dot} aria-hidden />}
         </button>
       ))}
     </div>
   );
   const historyBtns = (
     <div className={s.history} role="group" aria-label="История">
-      <button type="button" onClick={st.undo} disabled={!undoable} aria-label="Отменить" title="Отменить (Ctrl+Z)"><HistoryIcon /></button>
-      <button type="button" onClick={st.redo} disabled={!redoable} aria-label="Повторить" title="Повторить (Ctrl+Shift+Z)"><HistoryIcon redo /></button>
+      <button type="button" onClick={st.undo} disabled={!undoable} aria-label="Отменить" title="Отменить (Ctrl+Z)"><Icon name="undo" size={18} stroke={2} /></button>
+      <button type="button" onClick={st.redo} disabled={!redoable} aria-label="Повторить" title="Повторить (Ctrl+Shift+Z)"><Icon name="redo" size={18} stroke={2} /></button>
     </div>
   );
   const catalogState = st.garments.length ? null : catalogFailed ? (
@@ -881,12 +910,13 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   return (
     <div
       ref={appRef} className={s.app} data-editing={selected || st.selectedGroup ? '' : undefined} data-kb={kb ? '' : undefined}
+      aria-busy={adding || undefined}
     >
       <StepGuide active={guideActive} done={(n) => (n === 1 ? picked || hasDesign : n === 2 && hasDesign)} onStep={showStep} />
 
       {/* Изделие (компьютер; на телефоне — панель «Вещь») */}
       {!narrow && (
-        <section ref={leftRef} className={`${s.panel} ${s.left}`} data-section="garment">
+        <section ref={leftRef} className={`${s.panel} ${s.left}`} data-section="garment" data-lock="">
           <h2 className={s.h}><span className={s.hNum} aria-hidden>1</span>Вещь</h2>
           {catalogState}
           <GarmentPicker garments={st.garments} garmentId={st.garmentId} onSelect={st.selectGarment} linked={linked}>
@@ -900,7 +930,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       )}
 
       {/* Холст */}
-      <main className={s.center} data-canvas-zoom="">
+      <main className={s.center} data-canvas-zoom="" data-lock="">
         {/* Телефон: шапка сайта спрятана (page.module.css) — вместо неё строка конструктора: назад, модель и цвет, корзина */}
         {narrow && (
           <div className={s.topBar}>
@@ -939,6 +969,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
               onZoom={setZoom}
               focus={narrow && !!st.selectedLayerId}
               onCrop={setCropId}
+              onImageError={(id) => {
+                const l = useConstructor.getState().layers.find((x) => x.id === id);
+                if (l?.kind === 'image') setHint(imageFailedHint(l.fileName));
+              }}
             />
           ) : stageFailed ? (
             <div className={s.stageError} role="alert">
@@ -975,9 +1009,9 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
             {historyBtns}
             {colorOptions && <div className={s.colorBar}>{colorOptions}</div>}
             <div className={s.zoom} role="group" aria-label="Масштаб">
-              <button type="button" onClick={() => setZoom((z) => Math.max(1, z / ZOOM_STEP))} disabled={zoom <= 1} aria-label="Уменьшить" title="Уменьшить">−</button>
+              <button type="button" onClick={() => setZoom((z) => Math.max(1, z / ZOOM_STEP))} disabled={zoom <= 1} aria-label="Уменьшить" title="Уменьшить"><Icon name="minus" size={16} stroke={2} /></button>
               <button type="button" className={s.zoomValue} onClick={() => setZoom(1)} disabled={zoom === 1} aria-label="Сбросить масштаб" title="Сбросить масштаб">{Math.round(zoom * 100)}%</button>
-              <button type="button" onClick={() => setZoom((z) => Math.min(MAX_USER_ZOOM, z * ZOOM_STEP))} disabled={zoom >= MAX_USER_ZOOM} aria-label="Увеличить" title="Увеличить">+</button>
+              <button type="button" onClick={() => setZoom((z) => Math.min(MAX_USER_ZOOM, z * ZOOM_STEP))} disabled={zoom >= MAX_USER_ZOOM} aria-label="Увеличить" title="Увеличить"><Icon name="plus" size={16} stroke={2} /></button>
             </div>
           </div>
         )}
@@ -987,7 +1021,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
         /* Телефон: панель открытого инструмента, строка инструментов, итог */
         <div className={s.dock}>
           {openTool && (
-            <div className={s.toolPanel} data-tool={openTool} data-section="tool">
+            <div className={s.toolPanel} data-tool={openTool} data-section="tool" data-lock="">
               {openTool === 'garment' && (
                 <>
                   {catalogState}
@@ -995,7 +1029,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
                 </>
               )}
               {openTool === 'color' && colorOptions}
-              {openTool === 'layers' && <LayersPanel embedded hex={hex} open onToggle={() => {}} />}
+              {openTool === 'layers' && <LayersPanel embedded hex={hex} />}
               {layerTool && (
                 <DesignPanel
                   stage={stageRef} fileError={fileError} onUpload={pickFile} onAddText={addText}
@@ -1006,7 +1040,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
             </div>
           )}
           {fileError && !layerTool && <p className={s.dockErr} role="alert">{fileError}</p>}
-          <nav className={s.tools} aria-label={editing ? 'Настройки принта' : 'Инструменты'}>
+          <nav className={s.tools} aria-label={editing ? 'Настройки принта' : 'Инструменты'} data-lock="">
             {tools.map((t) => (
               <button
                 key={t.key} type="button" className={t.danger ? s.toolDanger : s.toolBtn}
@@ -1029,7 +1063,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       ) : (
         <aside className={`${s.panel} ${s.right}`} data-editing={selected || st.selectedGroup ? '' : undefined}>
           {/* Дизайн: содержимое зависит от выбранного слоя */}
-          <section ref={designRef} className={s.section} data-section="design">
+          <section ref={designRef} className={s.section} data-section="design" data-lock="">
             <DesignPanel
               stage={stageRef} fileError={fileError} onUpload={pickFile} onAddText={addText}
               onTemplates={() => setTemplatesOpen(true)} onReplacePhoto={pickPhotoFor} onMaskText={setMaskText}
@@ -1038,7 +1072,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
           </section>
 
           {/* Слои */}
-          <section ref={layersRef} className={s.section} data-section="layers" data-collapsed={layersOpen ? undefined : ''}>
+          <section ref={layersRef} className={s.section} data-section="layers" data-collapsed={layersOpen ? undefined : ''} data-lock="">
             <div className={s.summary}>
               <SumRow title="Слои" meta={sideLayerCount ? `${sideLayerCount} на\u00a0стороне` : 'пусто'} onClick={() => finishTo('layers')} />
             </div>
@@ -1048,7 +1082,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
           </section>
 
           {/* Заказ: нанесение и цена (размеры — в левой колонке) */}
-          <section ref={orderRef} className={s.section} data-section="order">
+          <section ref={orderRef} className={s.section} data-section="order" data-lock="">
             <div className={s.summary}>
               <SumRow title="Нанесение" meta={methodName} onClick={() => finishTo('order')} />
             </div>
@@ -1072,7 +1106,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       {narrow && orderOpen && (
         <div className={s.orderBg} onClick={(e) => { if (e.target === e.currentTarget) setOrderOpen(false); }}>
           <div ref={orderDialog} className={s.orderSheet} role="dialog" aria-modal="true" aria-labelledby="order-title">
-            <div className={s.orderHead}>
+            <div className={s.orderHead} data-lock="">
               <p className={s.orderTitle} id="order-title">
                 <b>{garment?.name}</b>
                 {variant && <span>{[variant.colorName, methodName].filter(Boolean).join(', ')}</span>}
@@ -1081,7 +1115,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
                 <Icon name="close" size={22} />
               </button>
             </div>
-            <div className={s.orderBody} data-section="order">
+            <div className={s.orderBody} data-section="order" data-lock="">
               <div ref={sizesRef}>
                 <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} need={needSizes} />
               </div>
@@ -1108,7 +1142,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
           })}
         />
       )}
-      {hint && <div className={s.notice} role="status">{hint}</div>}
+      {(converting || hint) && <div className={s.notice} role="status">{converting ? 'Обрабатываем фото…' : hint?.text}</div>}
       {templatesOpen && <TemplatePicker hex={hex} onClose={() => setTemplatesOpen(false)} />}
       {photosOpen && garment && (
         <ModelInfo garment={garment} onClose={() => { setPhotosOpen(false); requestAnimationFrame(() => photosBtn.current?.focus()); }} />

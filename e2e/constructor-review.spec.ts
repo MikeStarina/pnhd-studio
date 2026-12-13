@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { addToCart, dragLayer, layerCount, mainButton, openConstructor, solidPng, uploadImage } from './helpers';
+import { addToCart, dragLayer, layerCount, openConstructor, openSizes, solidPng, uploadImage } from './helpers';
 
 const agreed = (page: Page) => page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
 
@@ -14,7 +14,7 @@ const layerRects = (page: Page) => page.evaluate(() => {
 test('после «В корзину» черновик не хранит отправленные размеры', async ({ page }) => {
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(900, 900, [255, 0, 170]));
-  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
+  await openSizes(page);
   const plus = page.getByRole('button', { name: 'Больше M', exact: true });
   await plus.scrollIntoViewIfNeeded();
   await plus.click();

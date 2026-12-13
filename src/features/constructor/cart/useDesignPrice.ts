@@ -17,13 +17,42 @@ const loadCatalog = () => {
   return catalogPromise;
 };
 
+/** Пауза перед повтором после сбоя (мс): растёт вдвое до предела. */
+const RETRY_MS = 5_000;
+const RETRY_MAX_MS = 60_000;
+
+/** Каталог для пересчёта цен; не загрузился — повторяет сам: с паузой, при возвращении сети и при возврате на вкладку. */
 function useCatalog(): Garment[] | null {
   const [catalog, setCatalog] = useState<Garment[] | null>(null);
   useEffect(() => {
     let alive = true;
-    loadCatalog().then((garments) => alive && setCatalog(garments)).catch(() => {});
+    let pause = RETRY_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      clearTimeout(timer);
+      window.removeEventListener('online', load);
+      window.removeEventListener('focus', load);
+    };
+    function load() {
+      clearTimeout(timer);
+      loadCatalog().then(
+        (garments) => {
+          stop();
+          if (alive) setCatalog(garments);
+        },
+        () => {
+          if (!alive) return;
+          timer = setTimeout(load, pause);
+          pause = Math.min(pause * 2, RETRY_MAX_MS);
+        },
+      );
+    }
+    window.addEventListener('online', load);
+    window.addEventListener('focus', load);
+    load();
     return () => {
       alive = false;
+      stop();
     };
   }, []);
   return catalog;

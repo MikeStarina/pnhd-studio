@@ -14,8 +14,6 @@ const ALIGNS: Array<[TextLayer['align'], string, IconName]> = [
   ['left', 'По\u00a0левому краю', 'alignLeft'], ['center', 'По\u00a0центру', 'alignCenter'], ['right', 'По\u00a0правому краю', 'alignRight'],
 ];
 
-/** Группы настроек: на телефоне показывается одна, на десктопе — все подряд лентой. */
-
 const fontStyle = (family: string) => ({ fontFamily: `"${family}", Arial, sans-serif` });
 
 interface RangeProps {
@@ -33,10 +31,10 @@ function Range({ label, value, shown, min, max, step, ariaLabel, onChange }: Ran
   );
 }
 
-/** Все настройки выбранного текста: сам текст, шрифт (раскрывающийся список), стиль, форма. */
 /** Обводка слоя до включения «Только контур» — по id слоя, на время сессии. */
 const outlineBefore = new Map<string, number>();
 
+/** Все настройки выбранного текста: сам текст, шрифт (раскрывающийся список), стиль, форма. */
 export function TextPanel({ layer }: { layer: TextLayer }) {
   const { updateLayer, startTyping } = useConstructor.getState();
   const [, tick] = useState(0);
@@ -182,9 +180,9 @@ export function TextPanel({ layer }: { layer: TextLayer }) {
         <div className={d.palette} role="group" aria-label="Цвет текста">
           {TEXT_COLORS.map((c) => (
             <button
-              key={c} type="button" className={c === layer.fill.toLowerCase() ? d.dotActive : d.dot}
-              style={{ '--c': c } as CSSProperties} aria-label={c} aria-pressed={c === layer.fill.toLowerCase()}
-              onClick={() => set({ fill: c }, 'merge')}
+              key={c.hex} type="button" className={c.hex === layer.fill.toLowerCase() ? d.dotActive : d.dot}
+              style={{ '--c': c.hex } as CSSProperties} aria-label={c.name} title={c.name} aria-pressed={c.hex === layer.fill.toLowerCase()}
+              onClick={() => set({ fill: c.hex }, 'merge')}
             />
           ))}
           <label className={d.customColor} title="Свой цвет">

@@ -5,6 +5,7 @@ import { contentBox, type CropRect } from '../model/trim';
 import s from './constructor.module.css';
 import c from './crop.module.css';
 import { useDismiss } from './useDismiss';
+import { useFocusTrap } from './useFocusTrap';
 
 export interface CropEditorProps {
   /** Адрес картинки (objectURL / dataURL / статический путь). */
@@ -143,7 +144,8 @@ export function CropEditor({ src, flipX, flipY, crop, lockedAspect, shape, overl
     return () => ro.disconnect();
   }, [img, failed]);
 
-  useEffect(() => { dialogRef.current?.focus(); }, []);
+  // Фокус — на самом окне, а не на первой кнопке: Enter тогда значит «Готово», а не «Свободно».
+  useFocusTrap(dialogRef, true, dialogRef);
 
   const close = useCallback(() => dismiss(onClose), [dismiss, onClose]);
   const apply = useCallback(() => {

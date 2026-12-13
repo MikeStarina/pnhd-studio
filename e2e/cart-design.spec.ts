@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { ORDERS_DIR } from '../playwright.config';
-import { acceptedNumber, addToCart, fillCheckout, isSite, mainButton, openConstructor, readStored, solidPng, storedCount, uploadImage } from './helpers';
+import { acceptedNumber, addToCart, fillCheckout, isSite, openConstructor, openSizes, readStored, solidPng, storedCount, uploadImage } from './helpers';
 
 /**
  * Изделие из конструктора идёт в корзину (adr/0001): позиция «свой принт» с превью и окончательной ценой,
@@ -40,7 +40,7 @@ test('изделие с принтом попадает в корзину и п�
   const model = (await page.getByRole('radiogroup', { name: 'Модель' }).getByRole('radio', { checked: true }).getAttribute('title'))!;
   await uploadImage(page, 'logo.png', solidPng(1200, 1200, [255, 0, 170]));
 
-  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
+  await openSizes(page);
   for (const [size, qty] of Object.entries({ M: 2, L: 1 })) {
     const plus = page.getByRole('button', { name: `Больше ${size}`, exact: true });
     await plus.scrollIntoViewIfNeeded();
@@ -141,7 +141,7 @@ test('«Нанести принт» у товара, чей размер зап�
 test('«Сделать ещё вариант» оставляет макет, размеры — заново: второе нажатие кладёт вторую позицию', async ({ page }) => {
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(600, 600, [20, 200, 60]));
-  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
+  await openSizes(page);
   const plus = page.getByRole('button', { name: 'Больше M', exact: true });
   await plus.scrollIntoViewIfNeeded();
   await plus.click();
@@ -153,7 +153,7 @@ test('«Сделать ещё вариант» оставляет макет, р
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/constructor/);
 
-  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
+  await openSizes(page);
   await plus.scrollIntoViewIfNeeded();
   await plus.click();
   await addButton(page).click();
@@ -201,7 +201,7 @@ test('ссылка на правку позиции, которой уже не�
 test('количество изделия с принтом меняется в корзине: сумма пересчитывается, переживает перезагрузку', async ({ page }) => {
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(900, 900, [0, 120, 255]));
-  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
+  await openSizes(page);
   const plusM = page.getByRole('button', { name: 'Больше M', exact: true });
   await plusM.scrollIntoViewIfNeeded();
   await plusM.click();
@@ -264,7 +264,7 @@ test('оформление отправляет изделие с принтом
 
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(1000, 1000, [255, 0, 170]));
-  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
+  await openSizes(page);
   const plus = page.getByRole('button', { name: 'Больше M', exact: true });
   await plus.scrollIntoViewIfNeeded();
   await plus.click();

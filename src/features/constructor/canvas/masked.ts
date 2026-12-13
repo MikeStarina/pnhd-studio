@@ -5,7 +5,27 @@ import type { ImageMask } from '../model/types';
 
 /** Предел стороны буфера, px: больше canvas на телефонах может не выделить. */
 const MAX_SIDE = 4096;
+/** Буфер крупнее (файл печати) — разовый: общий остаётся размером под экран. */
+const KEEP_SIDE = 2048;
 let buffer: HTMLCanvasElement | null = null;
+
+/**
+ * Чистый холст не меньше bw×bh для слова-маски. Общий буфер только растёт: смена размера холста перевыделяет память,
+ * а масок разного размера на макете бывает несколько, и рисуются они на каждый кадр.
+ */
+function scratch(bw: number, bh: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; once: boolean } | null {
+  const once = Math.max(bw, bh) > KEEP_SIDE;
+  const canvas = once ? document.createElement('canvas') : (buffer ??= document.createElement('canvas'));
+  const grow = once || canvas.width < bw || canvas.height < bh;
+  if (grow) {
+    canvas.width = once ? bw : Math.max(canvas.width, bw);
+    canvas.height = once ? bh : Math.max(canvas.height, bh);
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  if (!grow) ctx.clearRect(0, 0, bw, bh);
+  return { canvas, ctx, once };
+}
 
 const shapePaths = new Map<string, Path2D>();
 
@@ -47,14 +67,12 @@ export function drawMasked(c: CanvasRenderingContext2D, img: CanvasImageSource, 
   const t = c.getTransform();
   const k = Math.min(Math.hypot(t.a, t.b) || 1, MAX_SIDE / Math.max(w, h));
   const [bw, bh] = [Math.max(1, Math.ceil(w * k)), Math.max(1, Math.ceil(h * k))];
-  buffer ??= document.createElement('canvas');
-  buffer.width = bw;
-  buffer.height = bh;
-  const b = buffer.getContext('2d');
-  if (!b) return;
   const style = maskStyle(mask);
   const box = measureText(mask.text, style, 100);
   if (!box.items.length) return;
+  const buf = scratch(bw, bh);
+  if (!buf) return;
+  const b = buf.ctx;
   b.save();
   b.scale(bw / box.width, bh / box.height);
   b.font = textFont(style, 100);
@@ -66,7 +84,9 @@ export function drawMasked(c: CanvasRenderingContext2D, img: CanvasImageSource, 
   b.globalCompositeOperation = 'source-in';
   b.drawImage(img, src.x, src.y, src.width, src.height, 0, 0, bw, bh);
   b.globalCompositeOperation = 'source-over';
-  c.drawImage(buffer, 0, 0, bw, bh, 0, 0, w, h);
+  c.drawImage(buf.canvas, 0, 0, bw, bh, 0, 0, w, h);
+  // Safari держит память холста до сборки мусора: разовый буфер освобождаем сразу.
+  if (buf.once) buf.canvas.width = buf.canvas.height = 0;
 }
 
 /**

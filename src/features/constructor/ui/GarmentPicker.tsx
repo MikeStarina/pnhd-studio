@@ -13,7 +13,7 @@ const TYPE_LABEL: Record<GarmentType, string> = {
   tshirt: 'Футболки', longsleeve: 'Лонгсливы', sweatshirt: 'Свитшоты', hoodie: 'Худи', totebag: 'Шопперы', cap: 'Кепки',
 };
 
-export const GarmentIcon = ({ type, size = 28 }: { type: GarmentType; size?: number }) => <Icon name={type} size={size} />;
+const GarmentIcon = ({ type, size = 28 }: { type: GarmentType; size?: number }) => <Icon name={type} size={size} />;
 
 /** «Футболка OVERSIZE» → «OVERSIZE»: тип уже выбран выше, повторять его в каждой строке незачем. */
 const modelLabel = (g: Garment) => g.name.split(/\s+/).slice(1).join(' ') || g.name;

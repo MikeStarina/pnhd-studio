@@ -142,7 +142,7 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
           </div>
         </>
       ) : null}
-      {fileError && <p className={s.err}>{fileError}</p>}
+      {fileError && <p className={s.err} role="alert">{fileError}</p>}
 
       {group && (
         <div className={d.body} key={group} data-body>

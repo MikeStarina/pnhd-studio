@@ -11,7 +11,9 @@ const KEY = 'pnhd-constructor-draft:1';
 /** Свой черновик у правки позиции корзины и у принта на товар из корзины: общий они не трогают. */
 const keyOf = (scope?: string) => (scope ? `${KEY}:${scope}` : KEY);
 
-const images = () => createStore('pnhd-constructor-draft', 'images');
+let imageStore: ReturnType<typeof createStore> | undefined;
+/** Одно хранилище на страницу, создаётся при первом обращении: на сервере модуль импортируется, а IndexedDB там нет. */
+const images = () => (imageStore ??= createStore('pnhd-constructor-draft', 'images'));
 const REF = 'idb:';
 /** Байты и тип, а не Blob: WebKit (Safari в части режимов) не кладёт Blob в IndexedDB — запись падает. */
 interface StoredImage { type: string; data: ArrayBuffer }

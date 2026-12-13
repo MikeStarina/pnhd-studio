@@ -8,7 +8,7 @@ import { Icon } from './icons';
 import { useDismiss } from './useDismiss';
 
 /** Описание модели: первое непустое среди цветов (у цветов одной модели оно почти всегда одинаковое). */
-export const descriptionOf = (g: Garment) => g.variants.find((v) => v.description)?.description ?? '';
+const descriptionOf = (g: Garment) => g.variants.find((v) => v.description)?.description ?? '';
 
 const FOCUSABLE = 'button, [href], [tabindex]:not([tabindex="-1"])';
 

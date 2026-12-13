@@ -1,6 +1,7 @@
 'use client';
-import { useEffect, useLayoutEffect, useReducer, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type Konva from 'konva';
+import type { HistoryMode } from '../model/store';
 import type { DesignLayer } from '../model/types';
 import c from './controls.module.css';
 import { centerOf, fitScale, keepCenter, localRect, minScale, snapRotation, type Pt, type PrintExtent } from './gestures';
@@ -12,6 +13,7 @@ import { GROUP_ID } from './group';
  * удаление (правый верхний угол), дубль (левый верхний угол). Это HTML, а не узлы Konva: кнопки крупные, с иконками,
  * не поворачиваются вместе с принтом и не попадают ни в превью, ни в файл печати.
  * Пока кнопку тянут, меняется только узел холста; в стор правка уходит одним шагом при отпускании.
+ * С клавиатуры поворот и размер меняются стрелками на тех же кнопках (с Shift — крупным шагом).
  */
 
 /** Сенсорный экран: ножка короче; кнопки те же 32 px, область нажатия растянута до 44 px в CSS. */
@@ -24,6 +26,9 @@ const STEM = COARSE ? 44 : 48;
 const OUT = BTN / 2 + 2;
 /** Половина размера подписи «15,2 × 48,6 см» для проверки наложения, px (оценка с запасом). */
 const LABEL_HALF = { w: 50, h: 11 };
+/** Шаг стрелок: поворот в градусах и размер в долях; второй — с Shift. */
+const KEY_TURN = [1, 15] as const;
+const KEY_GROW = [0.02, 0.1] as const;
 
 interface Props {
   stage: Konva.Stage | null;
@@ -42,7 +47,8 @@ interface Props {
   captionWarn?: boolean;
   /** Габарит всего принта стороны по холсту: ручка не растягивает принт больше самого крупного листа печати. */
   extent?: PrintExtent;
-  onCommit: (patch: Partial<DesignLayer>) => void;
+  /** history 'merge' — серия нажатий стрелок: один шаг отмены на серию. */
+  onCommit: (patch: Partial<DesignLayer>, history?: HistoryMode) => void;
   onRemove: () => void;
   onDuplicate: () => void;
   /** Кадрировать картинку; без пропа кнопки нет (левый нижний угол). */
@@ -178,23 +184,45 @@ export function SelectionControls({ stage, layer, area, size, minPx, accent, cap
     bump();
   };
 
-  const end = () => {
-    const g = gesture.current;
-    if (!g) return;
-    gesture.current = null;
+  /** Переносит поворот или размер узла холста в стор. */
+  const commit = (mode: Gesture['mode'], history?: HistoryMode) => {
     if (group) { onCommitGroup?.(node); return; }
     if (!layer) return;
     const sx = node.scaleX();
     node.scale({ x: 1, y: 1 });
     const base = { x: node.x() / area.w, y: node.y() / area.h, rotation: node.rotation() };
-    if (g.mode === 'rotate') return onCommit(base);
-    onCommit(layer.kind === 'image' ? { ...base, width: (node.width() * sx) / area.w } : { ...base, fontSize: layer.fontSize * sx });
+    if (mode === 'rotate') return onCommit(base, history);
+    onCommit(layer.kind === 'image' ? { ...base, width: (node.width() * sx) / area.w } : { ...base, fontSize: layer.fontSize * sx }, history);
+  };
+
+  const end = () => {
+    const g = gesture.current;
+    if (!g) return;
+    gesture.current = null;
+    commit(g.mode);
+  };
+
+  const onKey = (mode: Gesture['mode']) => (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+    if (!dir || gesture.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const center = centerOf(node);
+    const big = e.shiftKey ? 1 : 0;
+    if (mode === 'rotate') {
+      node.rotation(node.rotation() + dir * KEY_TURN[big]);
+    } else {
+      const s = fitScale(node, Math.max(1 + dir * KEY_GROW[big], minScale(node, minPx)), center, extent);
+      node.scale({ x: s, y: s });
+    }
+    keepCenter(node, center);
+    commit(mode, 'merge');
   };
 
   // Кнопка центрируется на точке через CSS (translate -50%).
   const at = (p: Pt) => ({ left: p.x, top: p.y });
   const handlers = (mode: Gesture['mode']) => ({
-    onPointerDown: start(mode), onPointerMove: move, onPointerUp: end, onPointerCancel: end,
+    onPointerDown: start(mode), onPointerMove: move, onPointerUp: end, onPointerCancel: end, onKeyDown: onKey(mode),
   });
 
   return (
@@ -203,10 +231,10 @@ export function SelectionControls({ stage, layer, area, size, minPx, accent, cap
         <line x1={geo.top.x} y1={geo.top.y} x2={geo.rotate.x} y2={geo.rotate.y} stroke={accent} />
       </svg>
       {caption && <div className={captionWarn ? `${c.caption} ${c.captionWarn}` : c.caption} style={at(geo.label)}>{caption}</div>}
-      <button type="button" className={c.btn} style={at(geo.rotate)} aria-label="Повернуть" title="Повернуть" {...handlers('rotate')}>
+      <button type="button" className={c.btn} style={at(geo.rotate)} aria-label="Повернуть" title="Повернуть: потяни или нажимай стрелки" aria-keyshortcuts="ArrowLeft ArrowRight" {...handlers('rotate')}>
         <svg viewBox="0 0 24 24" aria-hidden><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
       </button>
-      <button type="button" className={c.btnAccent} style={at(geo.resize)} aria-label="Изменить размер" title="Изменить размер" {...handlers('resize')}>
+      <button type="button" className={c.btnAccent} style={at(geo.resize)} aria-label="Изменить размер" title="Изменить размер: потяни или нажимай стрелки" aria-keyshortcuts="ArrowUp ArrowDown" {...handlers('resize')}>
         <svg viewBox="0 0 24 24" aria-hidden><path d="M5 5 19 19M5 5h5M5 5v5M14 19h5M19 19v-5" /></svg>
       </button>
       <button

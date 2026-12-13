@@ -14,6 +14,7 @@ import { measureText, textFont } from '../model/trim';
 import { drawMasked } from '../canvas/masked';
 import t from './templates.module.css';
 import { useDismiss } from './useDismiss';
+import { useFocusTrap } from './useFocusTrap';
 
 /** Размер растра превью и поля вокруг зоны, в которую вписывается композиция. */
 const PREVIEW = { w: 360, h: 432, padX: 0.1, padY: 0.07 };
@@ -176,6 +177,12 @@ export function TemplatePicker({ hex, onClose }: { hex: string; onClose: () => v
   const applyTemplate = useConstructor((s) => s.applyTemplate);
   const hasLayers = useConstructor((s) => s.layers.some((l) => l.side === s.side));
   const light = isLight(hex);
+  // Подтверждение — первым: при закрытии всего листа последним возвращает фокус лист, на кнопку под ним.
+  const confirm = useRef<HTMLDivElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  useFocusTrap(confirm, !!pending, cancel);
+  const sheet = useRef<HTMLDivElement>(null);
+  useFocusTrap(sheet, true);
 
   // Шрифты превью грузим сразу все; после загрузки перерисовываем.
   useEffect(() => {
@@ -212,7 +219,7 @@ export function TemplatePicker({ hex, onClose }: { hex: string; onClose: () => v
 
   return (
     <div className={t.backdrop} data-leaving={leaving || undefined} onClick={close}>
-      <div className={t.sheet} role="dialog" aria-label="Готовые принты" onClick={(e) => e.stopPropagation()}>
+      <div ref={sheet} className={t.sheet} role="dialog" aria-modal="true" aria-label="Готовые принты" onClick={(e) => e.stopPropagation()}>
         <div className={t.head}>
           <h3 className={t.title}>Готовые принты</h3>
           <button type="button" className={t.close} aria-label="Закрыть" onClick={close}>
@@ -239,10 +246,10 @@ export function TemplatePicker({ hex, onClose }: { hex: string; onClose: () => v
           </div>
         </div>
         {pending && (
-          <div className={t.confirm} role="alertdialog" aria-label="Подтверждение замены">
+          <div ref={confirm} className={t.confirm} role="alertdialog" aria-modal="true" aria-label="Подтверждение замены">
             <p className={t.confirmText}>Заменить текущий принт на&nbsp;этой стороне?</p>
             <div className={t.confirmBtns}>
-              <button type="button" className={t.btnGhost} onClick={() => setPending(null)}>Отмена</button>
+              <button ref={cancel} type="button" className={t.btnGhost} onClick={() => setPending(null)}>Отмена</button>
               <button type="button" className={t.btnMain} onClick={() => apply(pending)}>Заменить</button>
             </div>
           </div>
