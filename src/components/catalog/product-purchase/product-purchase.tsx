@@ -33,6 +33,9 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChart | null }>
   const leaving = useRef(false);
   const detailSent = useRef(false);
 
+  // Вещь одного размера без таблицы обмеров (кружка, брелок, шоппер): выбирают количество, подбирать нечего.
+  // У футболки одного размера таблица есть — ей заголовок и подбор оставляем.
+  const oneSize = !sizeChart && item.sizes.length === 1 && /one\s*size/i.test(item.sizes[0].name);
   const editing = itemCartId ? order?.find((entry) => entry.itemCartId === itemCartId) : undefined;
 
   // id — номер товара в API: под ним же конструктор отправляет покупку, иначе Метрика не сведёт просмотр с заказом
@@ -102,7 +105,7 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChart | null }>
     <div className={styles.purchase}>
       <div className={styles.sizeHead}>
         <h2 className={styles.label} id="sizes-label">
-          Размер
+          {oneSize ? 'Количество' : 'Размер'}
         </h2>
         {sizeChart ? (
           <button type="button" className={styles.chart} aria-haspopup="dialog" onClick={() => {
@@ -112,7 +115,7 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChart | null }>
             <Icon name="ruler" size="1.25em" stroke={2} />
             Подобрать размер
           </button>
-        ) : (
+        ) : oneSize ? null : (
           <Link href="/size_chart" className={styles.chart} target="_blank">
             <Icon name="ruler" size="1.25em" stroke={2} />
             Подобрать размер
@@ -166,7 +169,7 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChart | null }>
       <div className={styles.actions}>
         {/* Пока размер не выбран, кнопка сама говорит, чего не хватает: подсказка под ней терялась */}
         <button type="button" className={styles.primary} disabled={totalQty === 0 || busy} onClick={submit}>
-          {totalQty === 0 ? 'Выбери размер' : editing ? 'Сохранить' : 'В\u00a0корзину'}
+          {totalQty === 0 ? (oneSize ? 'Выбери количество' : 'Выбери размер') : editing ? 'Сохранить' : 'В\u00a0корзину'}
         </button>
         {item.isForPrinting && (
           <Link href={constructorHref(item.slug, rows)} className={styles.secondary}>

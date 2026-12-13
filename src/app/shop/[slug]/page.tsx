@@ -181,7 +181,7 @@ const ProductPage: React.FC<TProps> = async ({ params }) => {
             )}
 
             <ProductPurchase key={item._id} item={item} sizeChart={sizeChartFor(item)} />
-            <ProductTrust rating={rating} />
+            <ProductTrust rating={rating} ready={Boolean(collab)} />
           </div>
         </div>
       </div>

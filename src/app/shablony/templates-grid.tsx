@@ -28,7 +28,8 @@ const CARDS = SHOWN.reduce<PrintTemplate[][]>((cards, tpl) => {
 const cardOf = (id: string) => CARDS.find((c) => c.some((tpl) => tpl.id === id))!;
 const titleOf = (variants: PrintTemplate[]) => variants[0]!.group?.title ?? variants[0]!.title;
 const placeOf = (tpl: PrintTemplate) => (tpl.side === 'back' ? 'На спину' : 'На грудь');
-const variantsLabel = (n: number) => `${n} ${n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'варианта' : 'вариантов'}`;
+const VARIANT_FORMS: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'вариант', few: 'варианта' };
+const variantsLabel = (n: number) => `${n}\u00a0${VARIANT_FORMS[new Intl.PluralRules('ru').select(n)] ?? 'вариантов'}`;
 
 const DIALOG_TITLE = 'template-dialog-title';
 
