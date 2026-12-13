@@ -124,12 +124,13 @@ async function orderSummary(
 
 type TPromo = 'idle' | 'invalid' | 'error';
 
-/** Почему не ушло изделие с принтом: повтор поможет только при сбое связи. */
-type TFailReason = 'network' | 'asset' | 'catalog' | 'rate';
+/** Почему не ушло изделие с принтом: повтор поможет только при сбое связи. rejected — сервер не принял содержимое заявки. */
+type TFailReason = 'network' | 'asset' | 'catalog' | 'rate' | 'rejected';
 const failReason = (err: unknown): TFailReason => {
   if (err instanceof TooManyOrders) return 'rate';
   const code = err instanceof Error ? err.message : '';
   if (code === 'asset_missing') return 'asset';
+  if (code === 'order_rejected') return 'rejected';
   return ['catalog_changed', 'garment_missing', 'no_sizes'].includes(code) ? 'catalog' : 'network';
 };
 
@@ -643,6 +644,8 @@ const CheckoutPage: React.FC = () => {
                         ? 'В\u00a0каталоге изменились размеры или\u00a0цвета изделия со\u00a0своим принтом. Открой его из\u00a0корзины и\u00a0выбери размеры заново'
                         : reason === 'rate'
                           ? `Слишком много заявок подряд. Попробуй через ${minutesLabel(retryMinutes)}`
+                        : reason === 'rejected'
+                          ? 'Сайт не\u00a0смог принять изделие со\u00a0своим принтом. Напиши или\u00a0позвони нам\u00a0— оформим его вручную'
                         : failed === 'all'
                           ? 'Не\u00a0удалось оформить заказ. Проверь соединение и\u00a0попробуй ещё раз'
                           : 'Не\u00a0удалось оформить заказ полностью: часть уже принята, изделие со\u00a0своим принтом\u00a0— нет. Нажми «Повторить», принятое второй раз не\u00a0уйдёт'}
@@ -652,6 +655,10 @@ const CheckoutPage: React.FC = () => {
                     <button type="button" className={styles.retry} onClick={send} disabled={busy}>
                       Повторить
                     </button>
+                  ) : reason === 'rejected' ? (
+                    <Link href="/contacts" className={styles.retry}>
+                      Контакты
+                    </Link>
                   ) : (
                     <Link href="/cart" className={styles.retry}>
                       В&nbsp;корзину

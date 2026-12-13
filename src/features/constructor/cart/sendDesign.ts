@@ -10,6 +10,7 @@ import type { Garment, OrderContacts, Side } from '../model/types';
 import { buildOrderPdf, type OrderPdfData } from '../pdf/orderPdf';
 import { getAsset } from './assets';
 import type { CartDesign } from './types';
+import { designQty } from './useDesignPrice';
 
 const ENDPOINT = '/api/orders';
 
@@ -33,8 +34,8 @@ export async function buildDesignOrder(
     const price = calcPrice({ method: design.method, bounds: design.bounds, variants: priceVariants(garment, design.quantities), currentId: null });
     if (!price.lines.length) throw new Error('no_sizes');
     // Размер или цвет пропал из каталога: расчёт молча отбросил бы его, и в заявку ушло бы меньше, чем видит покупатель.
-    const wanted = Object.values(design.quantities).flatMap((sizes) => Object.values(sizes)).reduce((sum, n) => sum + n, 0);
-    if (price.qty !== wanted) throw new Error('catalog_changed');
+    // Штуки считаются так же, как в корзине: у позиций до 25.11 в количествах лежат и размеры других моделей.
+    if (price.qty !== designQty(design, design.quantities)) throw new Error('catalog_changed');
     return { design, garment, price };
   });
 
@@ -123,6 +124,11 @@ export class TooManyOrders extends Error {
 export async function sendDesignOrder(order: { number: string; form: FormData }): Promise<string> {
   const res = await fetch(ENDPOINT, { method: 'POST', body: order.form });
   if (res.status === 429) throw new TooManyOrders(Number(res.headers.get('Retry-After')) || 600);
+  if (res.status >= 400 && res.status < 500) {
+    // Сервер не принял заявку по содержимому (api/orders/_lib/parse.ts): повтор той же не поможет.
+    const body: { error?: unknown } = await res.json().catch(() => ({}));
+    throw new Error(body.error === 'bad_product' || body.error === 'no_sizes' ? 'catalog_changed' : 'order_rejected');
+  }
   if (!res.ok) throw new Error(`order_${res.status}`);
   return String((await res.json().catch(() => ({}))).number ?? order.number);
 }

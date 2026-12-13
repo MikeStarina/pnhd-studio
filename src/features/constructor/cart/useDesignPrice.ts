@@ -33,7 +33,7 @@ function useCatalog(): Garment[] | null {
  * Штук по цветам самой позиции (у каждого есть превью). В количестве позиций, добавленных до 25.11, лежат и размеры
  * других моделей — их не считаем; а цвет позиции, пропавший из каталога, считаем: пересчёт без него — неверная цена.
  */
-const countOf = (design: CartDesign, quantities: CartDesign['quantities']) =>
+export const designQty = (design: CartDesign, quantities: CartDesign['quantities']): number =>
   [...new Set(design.previews.map((p) => p.productId))].reduce(
     (sum, productId) => sum + Object.values(quantities[productId] ?? {}).reduce((s, n) => s + n, 0),
     0,
@@ -47,7 +47,7 @@ function priceFor(catalog: Garment[], design: CartDesign, quantities: CartDesign
   const garment = catalog.find((g) => g.id === design.garment.id);
   if (!garment) return null;
   const fresh = calcPrice({ method: design.method, bounds: design.bounds, variants: priceVariants(garment, quantities), currentId: null });
-  if (fresh.qty !== countOf(design, quantities)) return null;
+  if (fresh.qty !== designQty(design, quantities)) return null;
   const { qty, total, lines } = fresh;
   return {
     qty,
