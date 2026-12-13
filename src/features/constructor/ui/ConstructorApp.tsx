@@ -22,7 +22,7 @@ import { applyCrop, applyShape, areaAspect } from '../model/crop';
 import { coverCrop, isLetterSlot, letterBoxes, maskAspect, refitSlot } from '../model/slot';
 import { contentBox } from '../model/trim';
 import { START_MAX_CM } from '../model/placement';
-import { methodsLabel, SIDE_LABEL, SIDE_TAB, SIDE_WHERE, type Garment, type GarmentVariant, type ImageLayer, type PhotoShape } from '../model/types';
+import { methodsLabel, SIDE_LABEL, SIDE_TAB, type Garment, type GarmentVariant, type ImageLayer, type PhotoShape } from '../model/types';
 import type { DesignStageHandle } from '../canvas/DesignStage';
 import type { CartDesign } from '../cart/types';
 import { captureDesign } from '../export/captureDesign';
@@ -356,9 +356,6 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     const t = setTimeout(() => setHint(null), 4000);
     return () => clearTimeout(t);
   }, [hint]);
-  // Напоминание о принте черновика на других сторонах: само не гаснет, уходит с первой правкой или сменой стороны.
-  const [kept, setKept] = useState<{ text: string; layers: typeof st.layers; side: typeof st.side } | null>(null);
-  const keptNotice = kept && kept.layers === st.layers && kept.side === st.side ? kept.text : null;
   /** Показывает черновик на холсте; его картинки перед этим читаются из IndexedDB (restoreImages). */
   const openDraft = (d: Draft) => {
     st.hydrate(d);
@@ -423,14 +420,6 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       // Сторону передаём явно: за это же время её могли переключить.
       st.applyTemplate(layers, side);
       track('template_apply', { id: tpl.id, from: 'page' });
-      // Шаблон заменяет принт только на своей стороне; принт из черновика на других сторонах уйдёт в заказ вместе с ним.
-      // Об этом напоминаем отдельно от коротких подсказок: те показываются первыми и напоминание не стирают.
-      const kept = sidesFor(garment).filter((x) => x !== side && useConstructor.getState().layers.some((l) => l.side === x));
-      if (kept.length > 0) {
-        const where = new Intl.ListFormat('ru', { type: 'conjunction' }).format(kept.map((x) => SIDE_WHERE[x]));
-        const now = useConstructor.getState();
-        setKept({ text: `${where[0]!.toUpperCase()}${where.slice(1)} остался твой прежний принт`, layers: now.layers, side: now.side });
-      }
     });
   }, [draftGate, garment, variant]);
 
@@ -1074,7 +1063,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
           })}
         />
       )}
-      {(hint ?? keptNotice) && <div className={s.notice} role="status">{hint ?? keptNotice}</div>}
+      {hint && <div className={s.notice} role="status">{hint}</div>}
       {templatesOpen && <TemplatePicker hex={hex} onClose={() => setTemplatesOpen(false)} />}
       {photosOpen && garment && (
         <ModelInfo garment={garment} onClose={() => { setPhotosOpen(false); requestAnimationFrame(() => photosBtn.current?.focus()); }} />
