@@ -59,15 +59,14 @@ function tint(url: string, hex: string): Promise<Tinted> {
   if (hit) return Promise.resolve(hit);
   const running = tintJobs.get(key);
   if (running) return running;
-  const job = paint(url, hex);
+  const job = paint(url, hex, key);
   tintJobs.set(key, job);
   const done = () => tintJobs.delete(key);
   job.then(done, done);
   return job;
 }
 
-async function paint(url: string, hex: string): Promise<Tinted> {
-  const key = `${url}|${hex}`;
+async function paint(url: string, hex: string, key: string): Promise<Tinted> {
   const base = await loadBase(url);
   const rgb = hexToRgb(hex);
   const src = base.data;

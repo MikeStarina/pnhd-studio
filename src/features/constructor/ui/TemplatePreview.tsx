@@ -165,7 +165,7 @@ export function TemplateOnGarment({ tpl, hex, light, label, close = false, onDar
       ctx.drawImage(print, 0, 0, FRAME.w, FRAME.h);
     }).catch(() => {});
     return () => { stale = true; };
-  }, [tpl, hex, light, onDark, mockup, mockupUrl, side, shape, tick, close]);
+  }, [tpl, hex, light, onDark, mockup, side, shape, tick, close]);
   return (
     <canvas
       ref={ref}

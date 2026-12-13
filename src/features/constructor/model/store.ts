@@ -62,8 +62,10 @@ interface ConstructorState {
   setSide: (s: Side) => void;
   addImage: (img: NewImage) => void;
   addText: (fill: string, text?: string) => void;
-  /** Заменить слои текущей стороны слоями шаблона одним шагом истории; слои других сторон не меняются, выбор снимается. */
-  /** side — сторона, под зону которой слои рассчитаны; по умолчанию текущая. */
+  /**
+   * Заменить слои стороны слоями шаблона одним шагом истории; слои других сторон не меняются, выбор снимается.
+   * side — сторона, под зону которой слои рассчитаны; по умолчанию текущая.
+   */
   applyTemplate: (layers: Array<Omit<TextLayer, 'id' | 'side'> | Omit<ImageLayer, 'id' | 'side'>>, side?: Side) => void;
   updateLayer: (id: string, patch: Partial<DesignLayer>, mode?: HistoryMode) => void;
   /** Правка нескольких слоёв одним шагом истории (группа готового принта). */

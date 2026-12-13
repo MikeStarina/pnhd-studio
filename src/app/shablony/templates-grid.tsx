@@ -54,7 +54,12 @@ export default function TemplatesGrid() {
 
   return (
     <>
-      <Season onOpen={(id) => show(cardOf(id), cardOf(id).findIndex((tpl) => tpl.id === id))} />
+      <Season
+        onOpen={(id) => {
+          const card = cardOf(id);
+          show(card, card.findIndex((tpl) => tpl.id === id));
+        }}
+      />
       <div className={styles.chips} role="group" aria-label="Категории шаблонов">
         {[ALL, ...CATEGORIES].map((name) => (
           <button key={name} type="button" className={styles.chip} aria-pressed={category === name} onClick={() => setCategory(name)}>

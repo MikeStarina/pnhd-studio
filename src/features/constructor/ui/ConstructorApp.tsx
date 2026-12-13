@@ -412,7 +412,9 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     const side = tpl.side && sidesFor(garment).includes(tpl.side) ? tpl.side : st.side;
     if (side !== st.side) st.setSide(side);
     templateLayers(tpl, garment, side, isLight(variant.hex)).then((layers) => {
-      // Сторону передаём явно: пока грузились шрифты, человек мог её переключить.
+      // Пока грузились шрифты, человек мог сменить модель: слои посчитаны под зону прежней, на новую их не ставим.
+      if (useConstructor.getState().garmentId !== garment.id) return;
+      // Сторону передаём явно: за это же время её могли переключить.
       st.applyTemplate(layers, side);
       track('template_apply', { id: tpl.id, from: 'page' });
       // Шаблон заменяет принт только на своей стороне; принт из черновика на других сторонах уйдёт в заказ вместе с ним.
