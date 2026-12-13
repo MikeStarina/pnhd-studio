@@ -11,6 +11,8 @@ export const revalidate = 3600;
 
 const BRAND = 'Пинхэд Студия';
 const MAX_DESCRIPTION = 3000;
+/** Типы вне разделов каталога для печати: готовые вещи коллабов */
+const EXTRA_TYPE_LABELS: Record<string, string> = { mug: 'Кружки', keychain: 'Брелоки', scarf: 'Платки и банданы' };
 
 const escapeXml = (value: string) =>
   value
@@ -57,7 +59,7 @@ export async function GET() {
   const categoryIds = new Map(types.map((type, index) => [type, index + 1]));
 
   const categories = types
-    .map((type) => `<category id="${categoryIds.get(type)}">${escapeXml(typeLabels.get(type) ?? type)}</category>`)
+    .map((type) => `<category id="${categoryIds.get(type)}">${escapeXml(typeLabels.get(type) ?? EXTRA_TYPE_LABELS[type] ?? type)}</category>`)
     .join('');
   const offers = products.map((product) => offerXml(product, categoryIds.get(product.type) ?? 0)).join('\n');
 
