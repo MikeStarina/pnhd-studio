@@ -15,6 +15,10 @@ export const SIDES: Side[] = ['front', 'back', 'pocket', 'sleeve_left', 'sleeve_
 export const SIDE_LABEL: Record<Side, string> = {
   front: 'Перед', back: 'Спина', pocket: 'Карман', sleeve_left: 'Левый рукав', sleeve_right: 'Правый рукав',
 };
+/** Где стоит принт — для фраз вида «принт на спине». */
+export const SIDE_WHERE: Record<Side, string> = {
+  front: 'спереди', back: 'на\u00a0спине', pocket: 'на\u00a0кармане', sleeve_left: 'на\u00a0левом рукаве', sleeve_right: 'на\u00a0правом рукаве',
+};
 /** Короткие подписи для вкладок над холстом — четыре полных не влезают в ширину телефона. */
 export const SIDE_TAB: Record<Side, string> = { front: 'Перед', back: 'Спина', pocket: 'Карман', sleeve_left: 'Рукав Л', sleeve_right: 'Рукав П' };
 export const isSleeve = (s: Side) => s === 'sleeve_left' || s === 'sleeve_right';

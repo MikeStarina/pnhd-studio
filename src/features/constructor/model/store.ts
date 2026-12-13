@@ -62,8 +62,11 @@ interface ConstructorState {
   setSide: (s: Side) => void;
   addImage: (img: NewImage) => void;
   addText: (fill: string, text?: string) => void;
-  /** Заменить слои текущей стороны слоями шаблона одним шагом истории; слои других сторон не меняются, выбор снимается. */
-  applyTemplate: (layers: Array<Omit<TextLayer, 'id' | 'side'> | Omit<ImageLayer, 'id' | 'side'>>) => void;
+  /**
+   * Заменить слои стороны слоями шаблона одним шагом истории; слои других сторон не меняются, выбор снимается.
+   * side — сторона, под зону которой слои рассчитаны; по умолчанию текущая.
+   */
+  applyTemplate: (layers: Array<Omit<TextLayer, 'id' | 'side'> | Omit<ImageLayer, 'id' | 'side'>>, side?: Side) => void;
   updateLayer: (id: string, patch: Partial<DesignLayer>, mode?: HistoryMode) => void;
   /** Правка нескольких слоёв одним шагом истории (группа готового принта). */
   updateLayers: (patches: Record<string, Partial<DesignLayer>>) => void;
@@ -232,16 +235,17 @@ export const useConstructor = create<ConstructorState>((set, get) => {
       };
       set((s) => ({ ...record(s), layers: [...s.layers, layer], selectedLayerId: id, typingId: id }));
     },
-    applyTemplate: (layers) =>
+    applyTemplate: (layers, side) =>
       set((s) => {
+        const to = side ?? s.side;
         // Несколько слоёв шаблона — одна группа: принт двигается целиком.
         const group = layers.length > 1 ? uid() : undefined;
         const links = freshLinks();
         return {
           ...record(s),
           layers: [
-            ...s.layers.filter((l) => l.side !== s.side),
-            ...layers.map((l) => ({ ...l, id: uid(), side: s.side, group, ...links(l) }) as DesignLayer),
+            ...s.layers.filter((l) => l.side !== to),
+            ...layers.map((l) => ({ ...l, id: uid(), side: to, group, ...links(l) }) as DesignLayer),
           ],
           selectedLayerId: null,
           selectedGroup: null,

@@ -165,7 +165,7 @@
   }
 
   .card:hover .stage canvas {
-    transform: scale(1.04);
+    transform: scale(var(--photo-hover-scale));
   }
 
   .seasonButton:hover {
@@ -174,14 +174,22 @@
 }
 
 /* ─── Окно шаблона ─── */
+/* Крестик стоит на окне, листается только содержимое под ним */
 .dialog {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.dialogBody {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: inherit;
 }
 
 .close {
@@ -206,7 +214,8 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: var(--card-pad) var(--card-inset) 64px;
+  /* Низ — место под свотчи ткани с отступами */
+  padding: var(--card-pad) var(--card-inset) calc(var(--swatch-hit-l) + 2 * var(--card-inset));
   background: var(--color-surface);
 }
 
@@ -224,7 +233,7 @@
   width: var(--swatch-hit-l);
   height: var(--swatch-hit-l);
   padding: 0;
-  border: 6px solid var(--color-surface);
+  border: calc((var(--swatch-hit-l) - var(--swatch-size-l)) / 2) solid var(--color-surface);
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px var(--color-ink-10);
   cursor: pointer;
@@ -266,8 +275,9 @@
   --line: var(--color-line);
   --r-sm: var(--radius-control);
   --t-fast: var(--duration);
+  --ink: var(--color-ink);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -288,11 +298,6 @@
 .thumb[aria-pressed='true'] {
   color: var(--color-ink);
   font-weight: var(--weight-semibold);
-}
-
-.thumb[aria-pressed='true'] > :first-child {
-  border-color: var(--color-ink);
-  box-shadow: inset 0 0 0 1px var(--color-ink);
 }
 
 .thumbName {
@@ -335,16 +340,26 @@
     width: 100%;
   }
 
-  .dialog {
+  /* Низ прокрутки занят прижатой кнопкой: фокус с клавиатуры докручивается выше неё */
+  .dialogBody {
     grid-template-columns: 1fr;
+    scroll-padding-bottom: calc(var(--more-link) + 2 * var(--card-inset));
   }
 
   .dialogStage {
-    padding: var(--card-inset) 15% 56px;
+    padding: var(--card-inset) 15% calc(var(--swatch-hit-l) + 2 * var(--card-inset));
   }
 
   .dialogInfo {
-    padding: var(--card-pad) var(--card-inset);
+    padding: var(--card-pad) var(--card-inset) 0;
+  }
+
+  /* Кнопка перехода прижата к низу листа и видна при любой длине содержимого */
+  .dialogAction {
+    position: sticky;
+    bottom: 0;
+    padding-bottom: var(--card-inset);
+    background: var(--color-white);
   }
 }
 

@@ -11,6 +11,9 @@ import { hexToRgb } from '../model/color';
 const baseCache = new Map<string, Promise<ImageData>>();
 const tintCache = new Map<string, HTMLCanvasElement>();
 const shadeCache = new Map<string, HTMLCanvasElement>();
+type Tinted = { url: string; hex: string; garment: HTMLCanvasElement; shade: HTMLCanvasElement };
+/** Перекраски в работе: одновременные запросы одного мокапа и цвета ждут один расчёт, а не считают каждый свой. */
+const tintJobs = new Map<string, Promise<Tinted>>();
 
 function loadBase(url: string): Promise<ImageData> {
   let p = baseCache.get(url);
@@ -44,11 +47,26 @@ function toCanvas(data: Uint8ClampedArray<ArrayBuffer>, w: number, h: number) {
   return c;
 }
 
-async function tint(url: string, hex: string) {
-  const key = `${url}|${hex}`;
-  const hit = tintCache.get(key);
-  if (hit) return { url, garment: hit, shade: shadeCache.get(url)! };
+/** Готовая перекраска из кэша — без ожидания. */
+function tinted(url: string, hex: string): Tinted | null {
+  const garment = tintCache.get(`${url}|${hex}`);
+  return garment ? { url, hex, garment, shade: shadeCache.get(url)! } : null;
+}
 
+function tint(url: string, hex: string): Promise<Tinted> {
+  const key = `${url}|${hex}`;
+  const hit = tinted(url, hex);
+  if (hit) return Promise.resolve(hit);
+  const running = tintJobs.get(key);
+  if (running) return running;
+  const job = paint(url, hex, key);
+  tintJobs.set(key, job);
+  const done = () => tintJobs.delete(key);
+  job.then(done, done);
+  return job;
+}
+
+async function paint(url: string, hex: string, key: string): Promise<Tinted> {
   const base = await loadBase(url);
   const rgb = hexToRgb(hex);
   const src = base.data;
@@ -72,7 +90,7 @@ async function tint(url: string, hex: string) {
     }
     shadeCache.set(url, toCanvas(sh, base.width, base.height));
   }
-  return { url, garment, shade: shadeCache.get(url)! };
+  return { url, hex, garment, shade: shadeCache.get(url)! };
 }
 
 /**
@@ -99,10 +117,11 @@ export function prefetchTints(urls: string[], hex: string): () => void {
 
 /**
  * Окрашенный мокап и маска складок. null — пока грузится или мокапа нет.
- * Пока грузится новый мокап, возвращается прежний; `url` в результате говорит, чей он.
+ * Пока готовится новый мокап, возвращается прежний; `url` и `hex` в результате говорят, чей он.
+ * Уже посчитанный мокап отдаётся с первого рендера.
  */
 export function useTintedMockup(url: string | null, hex: string) {
-  const [res, setRes] = useState<{ url: string; garment: HTMLCanvasElement; shade: HTMLCanvasElement } | null>(null);
+  const [res, setRes] = useState<Tinted | null>(() => (url ? tinted(url, hex) : null));
   useEffect(() => {
     if (!url) return setRes(null);
     let alive = true;
@@ -111,7 +130,6 @@ export function useTintedMockup(url: string | null, hex: string) {
   }, [url, hex]);
   return res;
 }
-
 
 /** Светлый ли цвет — для контраста рамок и текста по умолчанию. */
 export function isLight(hex: string) {

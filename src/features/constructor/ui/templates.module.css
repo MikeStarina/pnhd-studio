@@ -45,12 +45,13 @@
 }
 .card:active .preview { transform: scale(.98); }
 .preview {
-  position: relative; aspect-ratio: 5 / 6; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden;
+  position: relative; display: block; aspect-ratio: 5 / 6; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden;
   transition: transform var(--t-fast), border-color var(--t-fast);
 }
 .card:hover .preview { border-color: var(--ink); }
+.preview[data-selected] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .canvas { display: block; width: 100%; height: 100%; }
-.garment { display: block; width: 100%; height: auto; aspect-ratio: 400 / 460; }
+.garment { display: block; width: 100%; height: auto; }
 .name { font-size: var(--fs-sm); line-height: 1.25; }
 
 /* Карусель «вживую»: слайды на scroll-snap, первый — превью принта */
