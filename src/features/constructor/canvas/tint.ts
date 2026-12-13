@@ -11,6 +11,9 @@ import { hexToRgb } from '../model/color';
 const baseCache = new Map<string, Promise<ImageData>>();
 const tintCache = new Map<string, HTMLCanvasElement>();
 const shadeCache = new Map<string, HTMLCanvasElement>();
+type Tinted = { url: string; garment: HTMLCanvasElement; shade: HTMLCanvasElement };
+/** Перекраски в работе: одновременные запросы одного мокапа и цвета ждут один расчёт, а не считают каждый свой. */
+const tintJobs = new Map<string, Promise<Tinted>>();
 
 function loadBase(url: string): Promise<ImageData> {
   let p = baseCache.get(url);
@@ -44,11 +47,21 @@ function toCanvas(data: Uint8ClampedArray<ArrayBuffer>, w: number, h: number) {
   return c;
 }
 
-async function tint(url: string, hex: string) {
+function tint(url: string, hex: string): Promise<Tinted> {
   const key = `${url}|${hex}`;
   const hit = tintCache.get(key);
-  if (hit) return { url, garment: hit, shade: shadeCache.get(url)! };
+  if (hit) return Promise.resolve({ url, garment: hit, shade: shadeCache.get(url)! });
+  const running = tintJobs.get(key);
+  if (running) return running;
+  const job = paint(url, hex);
+  tintJobs.set(key, job);
+  const done = () => tintJobs.delete(key);
+  job.then(done, done);
+  return job;
+}
 
+async function paint(url: string, hex: string): Promise<Tinted> {
+  const key = `${url}|${hex}`;
   const base = await loadBase(url);
   const rgb = hexToRgb(hex);
   const src = base.data;
@@ -102,7 +115,7 @@ export function prefetchTints(urls: string[], hex: string): () => void {
  * Пока грузится новый мокап, возвращается прежний; `url` в результате говорит, чей он.
  */
 export function useTintedMockup(url: string | null, hex: string) {
-  const [res, setRes] = useState<{ url: string; garment: HTMLCanvasElement; shade: HTMLCanvasElement } | null>(null);
+  const [res, setRes] = useState<Tinted | null>(null);
   useEffect(() => {
     if (!url) return setRes(null);
     let alive = true;
@@ -111,7 +124,6 @@ export function useTintedMockup(url: string | null, hex: string) {
   }, [url, hex]);
   return res;
 }
-
 
 /** Светлый ли цвет — для контраста рамок и текста по умолчанию. */
 export function isLight(hex: string) {

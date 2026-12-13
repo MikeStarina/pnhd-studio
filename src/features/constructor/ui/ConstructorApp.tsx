@@ -412,8 +412,14 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     const side = tpl.side && sidesFor(garment).includes(tpl.side) ? tpl.side : st.side;
     if (side !== st.side) st.setSide(side);
     templateLayers(tpl, garment, side, isLight(variant.hex)).then((layers) => {
-      st.applyTemplate(layers);
+      // Сторону передаём явно: пока грузились шрифты, человек мог её переключить.
+      st.applyTemplate(layers, side);
       track('template_apply', { id: tpl.id, from: 'page' });
+      // Шаблон заменяет принт только на своей стороне; принт из черновика на других сторонах уйдёт в заказ вместе с ним.
+      const kept = sidesFor(garment).filter((x) => x !== side && useConstructor.getState().layers.some((l) => l.side === x));
+      if (kept.length > 0) {
+        setHint(`Принт из\u00a0прошлого раза остался: ${kept.map((x) => SIDE_LABEL[x].toLowerCase()).join(', ')}. Убери его, если он не\u00a0нужен.`);
+      }
     });
   }, [draftGate, garment, variant]);
 

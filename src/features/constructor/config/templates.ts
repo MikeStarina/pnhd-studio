@@ -288,6 +288,9 @@ const kidPhotoPair = (id: string, variant: string, left: string, right: string):
   }),
 });
 
+const labelGroup = (variant: string) => ({ id: 'label', title: 'Этикетка «Состав»', variant });
+const pairGroup = (variant: string) => ({ id: 'pair', title: 'Парные надписи', variant });
+
 export const TEMPLATES: PrintTemplate[] = [
   // ─── Новый год семьёй: у каждого рисунок и имя на груди, на спине общая надпись в рамке ───
   nameBadge('ny-gingerbread', 'Пряник', 'gingerbread', 'Мама'),
@@ -462,32 +465,32 @@ export const TEMPLATES: PrintTemplate[] = [
 
   // ─── Этикетки «Состав» ───
   {
-    id: 'label', title: 'Выпускник', group: { id: 'label', title: 'Этикетка «Состав»', variant: 'Выпускник' }, categories: ['Выпускной'], height: 820 / 600,
+    id: 'label', title: 'Выпускник', group: labelGroup('Выпускник'), categories: ['Выпускной'], height: 820 / 600,
     items: nutritionLabel('ВЫПУСКНИК', 'Лимитированная серия 2026', ['Знания — 30%', 'Нервы — 25%', 'Кофе — 25%', 'Удача — 20%'],
       'Хранить вдали от экзаменов.\nГоден до сентября.'),
   },
   {
-    id: 'label-coder', title: 'Программист', group: { id: 'label', title: 'Этикетка «Состав»', variant: 'Программист' }, categories: ['Хобби и работа'], height: 820 / 600,
+    id: 'label-coder', title: 'Программист', group: labelGroup('Программист'), categories: ['Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('ПРОГРАММИСТ', 'Работает на кофе и дедлайнах', ['Логика — 40%', 'Кофе — 30%', 'Терпение — 20%', 'Магия — 10%'],
       'Не беспокоить во время сборки проекта.'),
   },
   {
-    id: 'label-doctor', title: 'Доктор', group: { id: 'label', title: 'Этикетка «Состав»', variant: 'Доктор' }, categories: ['Хобби и работа'], height: 820 / 600,
+    id: 'label-doctor', title: 'Доктор', group: labelGroup('Доктор'), categories: ['Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('ДОКТОР', 'Лечит словом и делом', ['Знания — 40%', 'Терпение — 30%', 'Кофе — 20%', 'Почерк — 10%'],
       'Принимать по назначению.'),
   },
   {
-    id: 'label-runner', title: 'Бегун', group: { id: 'label', title: 'Этикетка «Состав»', variant: 'Бегун' }, categories: ['Хобби и работа'], height: 820 / 600,
+    id: 'label-runner', title: 'Бегун', group: labelGroup('Бегун'), categories: ['Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('БЕГУН', 'Километры вместо выходных', ['Выносливость — 40%', 'Упрямство — 30%', 'Кроссовки — 20%', 'Музыка — 10%'],
       'Не останавливать на дистанции.'),
   },
   {
-    id: 'label-introvert', title: 'Интроверт', group: { id: 'label', title: 'Этикетка «Состав»', variant: 'Интроверт' }, categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
+    id: 'label-introvert', title: 'Интроверт', group: labelGroup('Интроверт'), categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('ИНТРОВЕРТ', 'Заряжается в тишине', ['Мысли — 40%', 'Книги — 30%', 'Плед — 20%', 'Люди — 10%'],
       'Беспокоить только по переписке.'),
   },
   {
-    id: 'zodiac', title: 'Знак зодиака', group: { id: 'label', title: 'Этикетка «Состав»', variant: 'Знак зодиака' }, categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
+    id: 'zodiac', title: 'Знак зодиака', group: labelGroup('Знак зодиака'), categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('ЛЕВ', '23 июля — 22 августа', ['Харизма — 40%', 'Уверенность — 30%', 'Щедрость — 20%', 'Драма — 10%'],
       'Требует восхищения ежедневно.'),
   },
@@ -527,8 +530,8 @@ export const TEMPLATES: PrintTemplate[] = [
       { kind: 'art', art: 'heart', x: 0.44, y: 0.4, w: 0.12 },
     ],
   },
-  { id: 'pair-he', title: 'Парные: он', group: { id: 'pair', title: 'Парные надписи', variant: 'Он' }, categories: ['Паре'], height: 0.68, items: pairPrint('ОН\nМОЙ') },
-  { id: 'pair-she', title: 'Парные: она', group: { id: 'pair', title: 'Парные надписи', variant: 'Она' }, categories: ['Паре'], height: 0.68, items: pairPrint('ОНА\nМОЯ') },
+  { id: 'pair-he', title: 'Парные: он', group: pairGroup('Он'), categories: ['Паре'], height: 0.68, items: pairPrint('ОН\nМОЙ') },
+  { id: 'pair-she', title: 'Парные: она', group: pairGroup('Она'), categories: ['Паре'], height: 0.68, items: pairPrint('ОНА\nМОЯ') },
 
   // ─── Команда и праздник ───
   {

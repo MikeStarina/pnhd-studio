@@ -70,7 +70,7 @@ function drawLayers(ctx: CanvasRenderingContext2D, layers: BuiltLayer[], imgs: A
  * Превью шаблона — те же слои, что попадут на холст, нарисованные тем же измерением текста (measureText):
  * дуга, графика и места под фото выглядят как в редакторе.
  */
-export function TemplatePreview({ tpl, hex, light }: { tpl: PrintTemplate; hex: string; light: boolean }) {
+export function TemplatePreview({ tpl, hex, light, selected = false }: { tpl: PrintTemplate; hex: string; light: boolean; selected?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [tick, redraw] = useReducer((n: number) => n + 1, 0);
   // Шрифты шаблона грузим сразу; после загрузки перерисовываем.
@@ -100,17 +100,18 @@ export function TemplatePreview({ tpl, hex, light }: { tpl: PrintTemplate; hex: 
     return () => { stale = true; };
   }, [tpl, light, tick]);
   return (
-    <div className={t.preview} style={{ background: hex }}>
+    <span className={t.preview} style={{ background: hex }} data-selected={selected || undefined}>
       <canvas ref={ref} className={t.canvas} width={PREVIEW.w} height={PREVIEW.h} aria-hidden />
-    </div>
+    </span>
   );
 }
-
 
 /** Растр превью на изделии: кадр мокапа ×2 — чётко на экранах с плотными пикселями. */
 const GARMENT_PX = 2;
 /** Кадр «крупно»: грудь и живот футболки в единицах мокапа, пропорции те же, что у всего кадра. */
 const CLOSE = { x: 70, y: 40, w: 260, h: 299 };
+/** Рабочий холст принта — один на все превью: рисование синхронное, холст не делят во времени. */
+let printCanvas: HTMLCanvasElement | null = null;
 
 /**
  * Шаблон на футболке: мокап в цвете ткани, принт в зоне печати той стороны, куда шаблон ставится (перед или спина),
@@ -125,7 +126,8 @@ export function TemplateOnGarment({ tpl, hex, light, label, close = false }: {
   const [tick, redraw] = useReducer((n: number) => n + 1, 0);
   const side = tpl.side ?? 'front';
   const shape = SHAPES.tshirt_regular;
-  const mockup = useTintedMockup(shape.images[side], hex);
+  const mockupUrl = shape.images[side];
+  const mockup = useTintedMockup(mockupUrl, hex);
   useEffect(() => {
     const off = onFontLoaded(redraw);
     for (const f of templateFonts(tpl)) ensureFont(f.family, f.bold, f.italic, f.text).catch(() => {});
@@ -133,30 +135,35 @@ export function TemplateOnGarment({ tpl, hex, light, label, close = false }: {
   }, [tpl]);
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
-    if (!ctx || !mockup) return;
+    // Пока грузится мокап другой стороны, хук отдаёт прежний: на нём принт не рисуем.
+    if (!ctx || (mockup && mockup.url !== mockupUrl)) return;
     let stale = false;
     const [W, H] = [FRAME.w * GARMENT_PX, FRAME.h * GARMENT_PX];
     const pa = shape.areas[side];
     const zone = { x: pa.x * W, y: pa.y * H, w: pa.width * W, h: pa.height * H };
-    const layers = layersForArea(tpl, pa, side, light);
+    // Мокапа нет (грузится или не загрузился) — принт рисуем один, в цветах для светлого фона карточки.
+    const layers = layersForArea(tpl, pa, side, mockup ? light : true);
     Promise.all(layers.map((l) => (l.kind === 'image' ? loadImage(l.src) : null))).then((imgs) => {
       if (stale) return;
-      const print = document.createElement('canvas');
+      const print = printCanvas ??= document.createElement('canvas');
+      // Присваивание размера очищает холст и сбрасывает режим наложения.
       print.width = W;
       print.height = H;
       const pc = print.getContext('2d')!;
       drawLayers(pc, layers, imgs, zone);
-      pc.globalCompositeOperation = 'source-atop';
-      pc.drawImage(mockup.shade, 0, 0, W, H);
+      if (mockup) {
+        pc.globalCompositeOperation = 'source-atop';
+        pc.drawImage(mockup.shade, 0, 0, W, H);
+      }
       const view = close ? CLOSE : { x: 0, y: 0, w: FRAME.w, h: FRAME.h };
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, view.w * GARMENT_PX, view.h * GARMENT_PX);
       ctx.setTransform(GARMENT_PX, 0, 0, GARMENT_PX, -view.x * GARMENT_PX, -view.y * GARMENT_PX);
-      ctx.drawImage(mockup.garment, 0, 0, FRAME.w, FRAME.h);
+      if (mockup) ctx.drawImage(mockup.garment, 0, 0, FRAME.w, FRAME.h);
       ctx.drawImage(print, 0, 0, FRAME.w, FRAME.h);
     }).catch(() => {});
     return () => { stale = true; };
-  }, [tpl, light, mockup, side, shape, tick, close]);
+  }, [tpl, light, mockup, mockupUrl, side, shape, tick, close]);
   return (
     <canvas
       ref={ref}

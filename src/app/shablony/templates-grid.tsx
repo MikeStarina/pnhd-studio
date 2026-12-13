@@ -27,18 +27,25 @@ const CARDS = SHOWN.reduce<PrintTemplate[][]>((cards, tpl) => {
 }, []);
 const cardOf = (id: string) => CARDS.find((c) => c.some((tpl) => tpl.id === id))!;
 const titleOf = (variants: PrintTemplate[]) => variants[0]!.group?.title ?? variants[0]!.title;
-const placeOf = (tpl: PrintTemplate) => (tpl.side === 'back' ? 'На спину' : 'На грудь');
-const variantsLabel = (n: number) => `${n} ${n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'варианта' : 'вариантов'}`;
+const keyOf = (variants: PrintTemplate[]) => (variants[0]!.group ? `group:${variants[0]!.group.id}` : `template:${variants[0]!.id}`);
+const placeOf = (tpl: PrintTemplate) => (tpl.side === 'back' ? 'На\u00a0спину' : 'На\u00a0грудь');
+const plural = new Intl.PluralRules('ru');
+const VARIANT_WORD: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'вариант', few: 'варианта' };
+const variantsLabel = (n: number) => `${n}\u00a0${VARIANT_WORD[plural.select(n)] ?? 'вариантов'}`;
+/** Что человек заменит в конструкторе: у шаблонов без места под фото про фото не говорим. */
+const hintOf = (tpl: PrintTemplate) => (tpl.items.some((it) => it.kind === 'photo' || it.kind === 'letters')
+  ? 'Фото и\u00a0текст поменяешь в\u00a0конструкторе.' : 'Текст поменяешь в\u00a0конструкторе.');
 
 const DIALOG_TITLE = 'template-dialog-title';
 
 export default function TemplatesGrid() {
   const [category, setCategory] = useState<string>(ALL);
   // Окно держит последний открытый шаблон и после закрытия: уход окна — анимация.
-  const [dialog, setDialog] = useState<{ variants: PrintTemplate[]; index: number } | null>(null);
+  // opening — номер открытия: каждое открытие начинает окно заново (вариант, ткань, прокрутка).
+  const [dialog, setDialog] = useState<{ variants: PrintTemplate[]; index: number; opening: number } | null>(null);
   const [open, setOpen] = useState(false);
   const show = (variants: PrintTemplate[], index = 0) => {
-    setDialog({ variants, index });
+    setDialog((d) => ({ variants, index, opening: (d?.opening ?? 0) + 1 }));
     setOpen(true);
   };
   // В категории у карточки остаются только подходящие варианты.
@@ -57,7 +64,7 @@ export default function TemplatesGrid() {
       </div>
       <ul className={styles.grid}>
         {list.map((variants) => (
-          <li key={variants[0]!.group?.id ?? variants[0]!.id}>
+          <li key={keyOf(variants)}>
             <button type="button" className={styles.card} onClick={() => show(variants)} aria-haspopup="dialog">
               <span className={styles.stage}>
                 <TemplateOnGarment tpl={variants[0]!} hex={WHITE} light close />
@@ -69,7 +76,7 @@ export default function TemplatesGrid() {
         ))}
       </ul>
       <Modal open={open} onClose={() => setOpen(false)} labelledBy={DIALOG_TITLE}>
-        {dialog && <TemplateDialog key={`${titleOf(dialog.variants)}:${dialog.index}`} {...dialog} onClose={() => setOpen(false)} />}
+        {dialog && <TemplateDialog key={dialog.opening} variants={dialog.variants} index={dialog.index} onClose={() => setOpen(false)} />}
       </Modal>
     </>
   );
@@ -112,37 +119,39 @@ function TemplateDialog({ variants, index: startIndex, onClose }: { variants: Pr
       <button type="button" className={styles.close} onClick={onClose} aria-label="Закрыть">
         <Icon name="close" size={20} stroke={2} />
       </button>
-      <div className={styles.dialogStage}>
-        <TemplateOnGarment close tpl={tpl} hex={fabric.hex} light={fabric.light} label={`${tpl.title} на футболке, ткань ${fabric.name.toLowerCase()}`} />
-        <div className={styles.fabrics} role="group" aria-label="Цвет ткани">
-          {FABRICS.map((f) => (
-            <button
-              key={f.name}
-              type="button"
-              className={styles.fabric}
-              style={{ background: f.hex }}
-              aria-pressed={f.name === fabric.name}
-              aria-label={`Ткань ${f.name.toLowerCase()}`}
-              onClick={() => setFabric(f)}
-            />
-          ))}
-        </div>
-      </div>
-      <div className={styles.dialogInfo}>
-        <h2 id={DIALOG_TITLE} className={styles.dialogTitle}>{typograph(title)}</h2>
-        <p className={styles.dialogHint}>{typograph(`${placeOf(tpl)}. Фото и текст поменяешь в конструкторе.`)}</p>
-        {variants.length > 1 && (
-          <div className={styles.thumbs} role="group" aria-label="Варианты">
-            {variants.map((v, i) => (
-              <button key={v.id} type="button" className={styles.thumb} aria-pressed={i === index} onClick={() => setIndex(i)}>
-                <TemplatePreview tpl={v} hex={WHITE} light />
-                <span className={styles.thumbName}>{v.group!.variant}</span>
-              </button>
+      <div className={styles.dialogBody}>
+        <div className={styles.dialogStage}>
+          <TemplateOnGarment close tpl={tpl} hex={fabric.hex} light={fabric.light} label={`${tpl.title} на футболке, ткань ${fabric.name.toLowerCase()}`} />
+          <div className={styles.fabrics} role="group" aria-label="Цвет ткани">
+            {FABRICS.map((f) => (
+              <button
+                key={f.name}
+                type="button"
+                className={styles.fabric}
+                style={{ background: f.hex }}
+                aria-pressed={f.name === fabric.name}
+                aria-label={`Ткань ${f.name.toLowerCase()}`}
+                onClick={() => setFabric(f)}
+              />
             ))}
           </div>
-        )}
-        <div className={styles.dialogAction}>
-          <MoreLink href={`/constructor?template=${encodeURIComponent(tpl.id)}`} stretch>Открыть в&nbsp;конструкторе</MoreLink>
+        </div>
+        <div className={styles.dialogInfo}>
+          <h2 id={DIALOG_TITLE} className={styles.dialogTitle}>{typograph(title)}</h2>
+          <p className={styles.dialogHint}>{placeOf(tpl)}. {hintOf(tpl)}</p>
+          {variants.length > 1 && (
+            <div className={styles.thumbs} role="group" aria-label="Варианты">
+              {variants.map((v, i) => (
+                <button key={v.id} type="button" className={styles.thumb} aria-pressed={i === index} onClick={() => setIndex(i)}>
+                  <TemplatePreview tpl={v} hex={WHITE} light selected={i === index} />
+                  <span className={styles.thumbName}>{typograph(v.group!.variant)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className={styles.dialogAction}>
+            <MoreLink href={`/constructor?template=${encodeURIComponent(tpl.id)}`} stretch>Открыть в&nbsp;конструкторе</MoreLink>
+          </div>
         </div>
       </div>
     </div>
