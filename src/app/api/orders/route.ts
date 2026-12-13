@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { backendPayload, forwardToBackend, ingestEnabled, sendLedgerOnce } from './_lib/backend';
 import { deliverAndMark, ensureRetryLoop, hasChannel, logOrder } from './_lib/deliver';
 import { logEvent } from './_lib/events';
-import { BadOrder, DuplicateOrder, parseOrder, type Order } from './_lib/parse';
+import { BadOrder, DuplicateOrder, parseOrder, releaseNumber, type Order } from './_lib/parse';
 import { recordOrder } from './_lib/ledger';
 import { saveDraft } from './_lib/mail/drafts';
 import { retryAfter } from './_lib/limit';
@@ -63,6 +63,9 @@ export async function POST(req: Request) {
     // Диск недоступен — работаем как без хранилища: заявка считается принятой, только если дошла до канала.
     stored = false;
     console.error('[order]', order.number, 'not stored:', e);
+  } finally {
+    // Заявка на диске: повтор с тем же номером, который ждал её, теперь узнаётся по записи.
+    releaseNumber(order.number);
   }
   if (copy?.error) {
     // Копию не собрать — заявки не будет в админке: отметка попадает на /api/health, событие — в журнал.

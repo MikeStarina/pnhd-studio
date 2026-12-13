@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useStore } from 'react-redux';
 import { AddedPrompt, ConstructorApp } from '@/features/constructor';
+import { normalizeSizeKey } from '@/app/utils/product-sizes';
 import { findBySlug } from '@/features/constructor/api/catalog';
 import { getAsset } from '@/features/constructor/cart/assets';
 import type { CartDesign } from '@/features/constructor/cart/types';
@@ -49,7 +50,11 @@ export function ConstructorWithCart() {
       const elem = store.getState().cart.order?.find((e) => e.itemCartId === replace);
       const found = findBySlug(garments, product);
       if (!elem || !found) return {};
-      const sizes = Object.fromEntries(elem.item.sizes.filter((z) => (z.userQty ?? 0) > 0).map((z) => [z.name, z.userQty ?? 0]));
+      // Размеры — в виде конструктора (normalizeSizeKey): в каталоге бывает «m» или «2Xl», а конструктор знает «M», «XXL».
+      const sizes = elem.item.sizes.filter((z) => (z.userQty ?? 0) > 0).reduce<Record<string, number>>((acc, z) => {
+        const key = normalizeSizeKey(z.name);
+        return { ...acc, [key]: (acc[key] ?? 0) + (z.userQty ?? 0) };
+      }, {});
       return {
         start: {
           garmentId: found.garment.id, variantId: found.variant.productId, side: 'front', method: useConstructor.getState().method,

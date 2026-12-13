@@ -16,7 +16,7 @@ import { isOrderNote } from '@/features/constructor/config/order-notes';
 /** Проверенная заявка: всё, что пришло от клиента, обрезано и приведено к типам. */
 export interface Order {
   number: string;
-  /** Отпечаток содержимого заявки (sha256 поля order) — по нему узнаётся повторная отправка. */
+  /** Отпечаток содержимого заявки (sha256 поля order без аналитики) — по нему узнаётся повторная отправка. */
   fingerprint: string;
   garment: { name: string };
   method: string;
@@ -161,8 +161,8 @@ const IMAGES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 const FILE_RULES: Array<{ key: RegExp; types: string[]; maxMb: number; kind: FileKind; title: (m: RegExpMatchArray) => string }> = [
   { key: PREVIEW_KEY, types: PNG, maxMb: 20, kind: 'preview', title: (m) => `Макет на изделии: ${SIDE_NAME[m[2]]}` },
   { key: PRINT_KEY, types: PNG, maxMb: 80, kind: 'print_png', title: (m) => `Файл печати: ${SIDE_NAME[m[1]]}` },
-  // Число картинок в конструкторе не ограничено: 100 — с запасом, общий предел размера всё равно действует.
-  { key: /^original_\d{1,2}$/, types: IMAGES, maxMb: 15, kind: 'client', title: () => 'Файл клиента' },
+  // Число картинок в конструкторе не ограничено: 1000 — с запасом, общий предел размера всё равно действует.
+  { key: /^original_\d{1,3}$/, types: IMAGES, maxMb: 15, kind: 'client', title: () => 'Файл клиента' },
   { key: /^print_vector_(front|back|pocket|sleeve_left|sleeve_right)$/, types: ['application/pdf'], maxMb: 80, kind: 'print_pdf', title: (m) => `Файл печати DTF, текст в кривых (PDF): ${SIDE_NAME[m[1]]}` },
   { key: /^order_pdf$/, types: ['application/pdf'], maxMb: 20, kind: 'order_pdf', title: () => 'PDF заказа' },
   { key: /^design_json$/, types: ['application/json'], maxMb: 5, kind: 'design_json', title: () => 'Данные макета (JSON): слои, положение, шрифты' },
@@ -249,23 +249,62 @@ export async function parseOrder(req: Request): Promise<Order> {
   let fingerprint: string;
   try {
     form = await req.formData();
-    const json = String(form.get('order') ?? '');
-    raw = obj(JSON.parse(json));
-    fingerprint = createHash('sha256').update(json).digest('hex');
+    raw = obj(JSON.parse(String(form.get('order') ?? '')));
+    // Аналитика в отпечаток не входит: номер посетителя Метрика может отдать только со второй попытки, а заявка та же.
+    const content = Object.entries(raw).filter(([key]) => !ANALYTICS_FIELDS.has(key));
+    fingerprint = createHash('sha256').update(JSON.stringify(content)).digest('hex');
   } catch {
     throw new BadOrder('bad_request');
   }
 
-  const rawNumber = str(raw.number, 20);
-  let number = ORDER_NUMBER.test(rawNumber) ? rawNumber : await newOrderNumber();
-  // Номер уже занят: та же заявка пришла повторно (сбой сети, двойное нажатие) — второй раз не принимаем;
-  // другая заявка с чужим или старым номером получает новый.
-  const known = await findOrder(number);
-  if (known) {
-    if (known.fingerprint === fingerprint) throw new DuplicateOrder(number);
-    number = await newOrderNumber();
-  }
+  const number = await claimNumber(str(raw.number, 20), fingerprint);
+  // Номер занят до записи заявки на диск (route.ts освобождает его после saveOrder); отказ при разборе освобождает сразу.
+  return readOrder(req, form, raw, number, fingerprint).catch((e) => {
+    releaseNumber(number);
+    throw e;
+  });
+}
 
+/** Поля заявки с аналитикой: по ним повтор той же заявки не отличается. */
+const ANALYTICS_FIELDS = new Set(['clientId', 'utm', 'source', 'page']);
+
+/**
+ * Номера заявок, которые сейчас принимаются, — до записи на диск. Повтор той же заявки ждёт первую и узнаётся по её
+ * записи: иначе две одновременные отправки (обрыв связи и «Повторить») прошли бы обе. Сервер один — хватает памяти процесса.
+ */
+const receiving = new Map<string, { done: Promise<void>; free: () => void }>();
+
+function hold(number: string): string {
+  let free = () => {};
+  const done = new Promise<void>((resolve) => { free = resolve; });
+  receiving.set(number, { done, free });
+  return number;
+}
+
+/** Заявка с этим номером записана на диск или отклонена: следующая с тем же номером проверяется по записи. */
+export function releaseNumber(number: string): void {
+  receiving.get(number)?.free();
+  receiving.delete(number);
+}
+
+/**
+ * Номер заявки, занятый до записи на диск. Номер от клиента берём, если он свободен. Та же заявка с ним уже принята
+ * (сбой сети, двойное нажатие) — DuplicateOrder; другая заявка с чужим или старым номером получает новый.
+ */
+async function claimNumber(asked: string, fingerprint: string): Promise<string> {
+  if (!ORDER_NUMBER.test(asked)) return hold(await newOrderNumber());
+  for (let busy = receiving.get(asked); busy; busy = receiving.get(asked)) await busy.done;
+  // Между проверкой выше и этой строкой нет await: второй запрос с тем же номером не проскочит.
+  hold(asked);
+  const known = await findOrder(asked);
+  if (!known) return asked;
+  releaseNumber(asked);
+  if (known.fingerprint === fingerprint) throw new DuplicateOrder(asked);
+  return hold(await newOrderNumber());
+}
+
+/** Содержимое заявки под занятым номером: изделия, файлы, контакты, цена. */
+async function readOrder(req: Request, form: FormData, raw: Record<string, unknown>, number: string, fingerprint: string): Promise<Order> {
   // Изделия: первое — в самой заявке, остальные (корзина с несколькими изделиями) — в items.
   const rest = Array.isArray(raw.items) ? raw.items.map(obj) : [];
   if (rest.length >= MAX_ITEMS) throw new BadOrder('bad_request');
