@@ -35,7 +35,7 @@ test('окно шаблона каждый раз открывается зан�
 });
 
 /** Шаблон из ссылки заменяет принт только на своей стороне: о принте черновика на другой стороне конструктор напоминает. */
-test('шаблон на спину поверх черновика с принтом спереди: подсказка про прежний принт', async ({ page }) => {
+test('шаблон на спину поверх черновика с принтом спереди: напоминание про прежний принт не гаснет само', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
   await page.route('**/api/products', (route) => route.fulfill({ json: { data: FAKE_CATALOG } }));
   await page.goto('/constructor?template=ny-deer');
@@ -46,5 +46,12 @@ test('шаблон на спину поверх черновика с принт
   const prompt = page.getByRole('dialog', { name: 'Продолжить дизайн?' });
   await expect(prompt).toBeVisible({ timeout: 60_000 });
   await prompt.getByRole('button', { name: 'Продолжить' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Прежний принт' })).toHaveText('Прежний принт спереди остался на месте.');
+  const notice = page.getByRole('status').filter({ hasText: 'прежний принт' });
+  await expect(notice).toHaveText('Спереди остался твой прежний принт');
+  // Короткие подсказки гаснут через 4 секунды, напоминание остаётся
+  await page.waitForTimeout(5000);
+  await expect(notice).toBeVisible();
+  // Сменили сторону — напоминание больше не нужно
+  await page.getByRole('button', { name: 'Перед', exact: true }).click();
+  await expect(notice).toBeHidden();
 });

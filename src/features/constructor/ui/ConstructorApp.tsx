@@ -356,6 +356,9 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     const t = setTimeout(() => setHint(null), 4000);
     return () => clearTimeout(t);
   }, [hint]);
+  // Напоминание о принте черновика на других сторонах: само не гаснет, уходит с первой правкой или сменой стороны.
+  const [kept, setKept] = useState<{ text: string; layers: typeof st.layers; side: typeof st.side } | null>(null);
+  const keptNotice = kept && kept.layers === st.layers && kept.side === st.side ? kept.text : null;
   /** Показывает черновик на холсте; его картинки перед этим читаются из IndexedDB (restoreImages). */
   const openDraft = (d: Draft) => {
     st.hydrate(d);
@@ -421,11 +424,12 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       st.applyTemplate(layers, side);
       track('template_apply', { id: tpl.id, from: 'page' });
       // Шаблон заменяет принт только на своей стороне; принт из черновика на других сторонах уйдёт в заказ вместе с ним.
-      // Об этом напоминаем, но уже показанную подсказку (например, про несохранившиеся картинки) не перебиваем.
+      // Об этом напоминаем отдельно от коротких подсказок: те показываются первыми и напоминание не стирают.
       const kept = sidesFor(garment).filter((x) => x !== side && useConstructor.getState().layers.some((l) => l.side === x));
       if (kept.length > 0) {
         const where = new Intl.ListFormat('ru', { type: 'conjunction' }).format(kept.map((x) => SIDE_WHERE[x]));
-        setHint((shown) => shown ?? `Прежний принт ${where} остался на\u00a0месте.`);
+        const now = useConstructor.getState();
+        setKept({ text: `${where[0]!.toUpperCase()}${where.slice(1)} остался твой прежний принт`, layers: now.layers, side: now.side });
       }
     });
   }, [draftGate, garment, variant]);
@@ -1070,7 +1074,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
           })}
         />
       )}
-      {hint && <div className={s.notice} role="status">{hint}</div>}
+      {(hint ?? keptNotice) && <div className={s.notice} role="status">{hint ?? keptNotice}</div>}
       {templatesOpen && <TemplatePicker hex={hex} onClose={() => setTemplatesOpen(false)} />}
       {photosOpen && garment && (
         <ModelInfo garment={garment} onClose={() => { setPhotosOpen(false); requestAnimationFrame(() => photosBtn.current?.focus()); }} />
