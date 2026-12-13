@@ -1,13 +1,13 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useStore } from 'react-redux';
-import { AddedPrompt, ConstructorApp } from '@/features/constructor';
+import { AddedPrompt, ConstructorApp, type InitialState } from '@/features/constructor';
 import { normalizeSizeKey } from '@/app/utils/product-sizes';
 import { findBySlug } from '@/features/constructor/api/catalog';
 import { getAsset } from '@/features/constructor/cart/assets';
 import type { CartDesign } from '@/features/constructor/cart/types';
-import type { DraftState } from '@/features/constructor/model/draft';
+import { clearScopedDrafts, type DraftState } from '@/features/constructor/model/draft';
 import type { Garment } from '@/features/constructor/model/types';
 import { useAppDispatch, useAppSelector } from '@/redux/redux-hooks';
 import type { RootState } from '@/redux/store';
@@ -39,27 +39,39 @@ export function ConstructorWithCart() {
   const cartCount = useAppSelector((s) => (s.cart.order?.length ?? 0) + s.cartDesigns.items.length);
   const editFound = useAppSelector((s) => !!edit && (!s.cartDesigns.hydrated || s.cartDesigns.items.some((d) => d.id === edit)));
 
-  const initial = async (garments: Garment[]): Promise<{ start?: DraftState; notice?: string }> => {
+  // Черновики правок, чьих позиций в корзине уже нет (правку бросили, позицию удалили), иначе лежат в браузере вечно.
+  const cartReady = useAppSelector((s) => s.cart.hydrated && s.cartDesigns.hydrated);
+  useEffect(() => {
+    if (!cartReady) return;
+    const { cart, cartDesigns } = store.getState();
+    clearScopedDrafts([...cartDesigns.items.map((d) => `edit:${d.id}`), ...(cart.order ?? []).map((e) => `replace:${e.itemCartId}`)]);
+  }, [cartReady, store]);
+
+  const initial = async (garments: Garment[]): Promise<InitialState> => {
     await cartRead(store);
     if (edit) {
       const design = store.getState().cartDesigns.items.find((d) => d.id === edit);
-      if (design) return { start: await fromDesign(design) };
+      if (design) return { base: JSON.stringify(design.quantities), start: () => fromDesign(design) };
       return { notice: 'Этого изделия уже нет в корзине — собери новое.' };
     }
-    if (replace && product) {
+    if (replace) {
       const elem = store.getState().cart.order?.find((e) => e.itemCartId === replace);
-      const found = findBySlug(garments, product);
-      if (!elem || !found) return {};
+      if (!elem) return {};
       // Размеры — в виде конструктора (normalizeSizeKey): в каталоге бывает «m» или «2Xl», а конструктор знает «M», «XXL».
       const sizes = elem.item.sizes.filter((z) => (z.userQty ?? 0) > 0).reduce<Record<string, number>>((acc, z) => {
         const key = normalizeSizeKey(z.name);
         return { ...acc, [key]: (acc[key] ?? 0) + (z.userQty ?? 0) };
       }, {});
+      // После перезагрузки ?product в адресе уже нет (конструктор его убирает): стартовать не с чего, но черновик сверить можно.
+      const found = product ? findBySlug(garments, product) : null;
       return {
-        start: {
-          garmentId: found.garment.id, variantId: found.variant.productId, side: 'front', method: useConstructor.getState().method,
-          quantities: { [found.variant.productId]: sizes }, layers: [],
-        },
+        base: JSON.stringify(sizes),
+        start: found
+          ? async () => ({
+            garmentId: found.garment.id, variantId: found.variant.productId, side: 'front', method: useConstructor.getState().method,
+            quantities: { [found.variant.productId]: sizes }, layers: [],
+          })
+          : undefined,
       };
     }
     return {};

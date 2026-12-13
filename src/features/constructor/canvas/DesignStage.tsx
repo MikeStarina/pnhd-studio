@@ -434,6 +434,8 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   const groupOf = (l: DesignLayer) => (l.group && (groupSize.get(l.group) ?? 0) > 1 ? l.group : undefined);
   const activeGroup = selectedGroup && (groupSize.get(selectedGroup) ?? 0) > 1 ? selectedGroup : null;
   const groupMembers = activeGroup ? sideLayers.filter((l) => l.group === activeGroup) : [];
+  /** Все слои готового принта на стороне, со скрытыми: при переносе принта они едут вместе с ним. */
+  const wholeGroup = (group: string) => layers.filter((l) => l.group === group && l.side === side);
   const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString('ru-RU');
   // Принт стороны вместе больше самого крупного листа печати: подпись и рамка — цветом ошибки, над холстом — причина.
   // fontTick: габарит текста зависит от загруженного шрифта.
@@ -467,7 +469,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   const printExtentRef = useRef(printExtent);
   printExtentRef.current = printExtent;
 
-  pinchCtx.current = { area: area ? { w: area.w, h: area.h } : null, layer: selectedLayer, group: activeGroup, members: groupMembers };
+  pinchCtx.current = { area: area ? { w: area.w, h: area.h } : null, layer: selectedLayer, group: activeGroup, members: activeGroup ? wholeGroup(activeGroup) : [] };
 
   // Размер зоны печати в см для плашки: до 10 см — с десятыми, дальше — целые.
   const zoneFmt = (n: number) => (n < 10 ? fmt(n) : String(Math.round(n)));
@@ -865,7 +867,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
       node.scale({ x: node.scaleX() * r.scale, y: node.scaleY() * r.scale });
       node.position({ x: r.x, y: r.y });
       const gid = id.slice(GROUP_ID.length);
-      updateLayers(commitGroup(node, layers.filter((l) => l.group === gid && l.side === side && !l.hidden), { w: area.w, h: area.h }));
+      updateLayers(commitGroup(node, wholeGroup(gid), { w: area.w, h: area.h }));
       return;
     }
     const layer = layers.find((l) => l.id === id);
@@ -1057,7 +1059,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
                       if (e.target !== e.currentTarget) return;
                       onDrag(null);
                       if (pinchBusy.current) return;
-                      updateLayers(commitGroup(e.target, run.layers, { w: area.w, h: area.h }));
+                      updateLayers(commitGroup(e.target, wholeGroup(gid), { w: area.w, h: area.h }));
                     }}
                   >
                     {nodes}
@@ -1146,7 +1148,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
           onDuplicate={() => (selectedLayerId ? duplicateLayer(selectedLayerId) : activeGroup && duplicateGroup(activeGroup))}
           onCrop={onCrop && selectedLayer?.kind === 'image' && !selectedLayer.placeholder ? () => onCrop(selectedLayer.id) : undefined}
           group={!selectedLayer && activeGroup ? activeGroup : undefined}
-          onCommitGroup={(node) => activeGroup && updateLayers(commitGroup(node, groupMembers, { w: area.w, h: area.h }))}
+          onCommitGroup={(node) => activeGroup && updateLayers(commitGroup(node, wholeGroup(activeGroup), { w: area.w, h: area.h }))}
         />
       )}
       </div>

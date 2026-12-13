@@ -26,6 +26,8 @@ export interface Draft {
   /** Количество по размерам для каждого цвета (ключ — productId). */
   quantities: Record<string, SizeQuantities>;
   layers: DesignLayer[];
+  /** Черновик режима (правка позиции корзины): отпечаток состояния, с которого режим начат. */
+  base?: string;
   savedAt: number;
   /** Картинки не сохранились или не нашлись — их придётся загрузить заново. */
   imagesDropped: boolean;
@@ -93,6 +95,15 @@ export function clearDraft(scope?: string) {
   try { localStorage.removeItem(keyOf(scope)); } catch { /* хранилище недоступно */ }
   Array.from(stored.keys()).filter((src) => src.startsWith(`${keyOf(scope)}/`)).forEach((src) => stored.delete(src));
   dropImages(scope).catch(() => { /* хранилище недоступно */ });
+}
+
+/** Удаляет черновики режимов, кроме перечисленных: их позиций в корзине уже нет, и открыть их нечем. */
+export function clearScopedDrafts(keep: string[]) {
+  const prefix = `${KEY}:`;
+  // Закрытое хранилище (Safari с блокировкой cookie) бросает SecurityError — тогда и черновиков в нём нет.
+  let scopes: string[] = [];
+  try { scopes = Object.keys(localStorage).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length)); } catch { /* хранилище недоступно */ }
+  scopes.filter((scope) => !keep.includes(scope)).forEach(clearDraft);
 }
 
 /** В черновике есть что продолжать. */
