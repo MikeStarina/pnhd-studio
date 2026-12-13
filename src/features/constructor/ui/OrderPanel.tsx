@@ -21,7 +21,7 @@ const LETTER_SIZE = /^X*[SML]$/;
 const rub = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
 const sizeList = (sizes: Array<[string, number]>) => sizes.map(([k, n]) => `${k}×${n}`).join(', ');
 /** 1 цвет, 2 цвета, 5 цветов. */
-export const colorsWord = (n: number) => {
+const colorsWord = (n: number) => {
   const d = n % 10, h = n % 100;
   return `${n} ${d === 1 && h !== 11 ? 'цвет' : d >= 2 && d <= 4 && (h < 12 || h > 14) ? 'цвета' : 'цветов'}`;
 };
@@ -33,7 +33,7 @@ const modelsWord = (n: number) => {
 };
 
 /** Мягкая подпись об остатке: нужно больше, чем есть (в том числе при нуле) — остальное под заказ. null — остаток известен и хватает. */
-export function stockHint(stock: number | undefined, want: number): string | null {
+function stockHint(stock: number | undefined, want: number): string | null {
   if (!STOCK_HINTS || stock === undefined || want <= stock) return null;
   return stock <= 0 ? 'нет в\u00a0наличии\u00a0— под\u00a0заказ' : `в\u00a0наличии ${stock}\u00a0— остальное под\u00a0заказ`;
 }
@@ -63,7 +63,7 @@ const splitSize = (size: string) => {
 };
 
 /** Набранное по цветам: строка на цвет (размеры, штуки, сумма), нажатие открывает цвет, крестик убирает. Строки въезжают по высоте. */
-export function CartLines({ variant, price }: { variant: GarmentVariant | null; price: Price | null }) {
+function CartLines({ variant, price }: { variant: GarmentVariant | null; price: Price | null }) {
   const { clearSizes, selectVariant } = useConstructor.getState();
   const lines = price?.lines ?? [];
   return (

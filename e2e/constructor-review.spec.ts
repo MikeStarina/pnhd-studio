@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { addToCart, dragLayer, layerCount, mainButton, openConstructor, solidPng, uploadImage } from './helpers';
+import { addToCart, dragLayer, layerCount, openConstructor, openSizes, solidPng, uploadImage } from './helpers';
 
 const agreed = (page: Page) => page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
 
@@ -14,7 +14,7 @@ const layerRects = (page: Page) => page.evaluate(() => {
 test('после «В корзину» черновик не хранит отправленные размеры', async ({ page }) => {
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(900, 900, [255, 0, 170]));
-  await mainButton(page, /Выбрать\sразмеры/i).click({ force: true });
+  await openSizes(page);
   const plus = page.getByRole('button', { name: 'Больше M', exact: true });
   await plus.scrollIntoViewIfNeeded();
   await plus.click();
@@ -30,7 +30,7 @@ test('после «В корзину» черновик не хранит отп
   await expect.poll(saved).toEqual({ layers: 1, qty: 0 });
 });
 
-test('брошенная правка позиции не перекрывает количество, изменённое в корзине', async ({ page }) => {
+test('брошенная правка позиции не перекрывает количество, изменённое в корзине', async ({ page, isMobile }) => {
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(900, 900, [0, 120, 255]));
   await addToCart(page, { M: 1 });
@@ -50,8 +50,13 @@ test('брошенная правка позиции не перекрывает
 
   await item.getByRole('link', { name: 'Изменить принт' }).click();
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText(/^2\sшт\sпо\s/)).toBeVisible({ timeout: 60_000 });
+  // Телефон строку «2 шт по …» не показывает: количество видно в окне заказа.
+  const line = page.getByText(/^2\sшт\sпо\s/).first();
+  await (isMobile ? expect(line).toBeAttached({ timeout: 60_000 }) : expect(line).toBeVisible({ timeout: 60_000 }));
   await expect.poll(() => layerCount(page)).toBe(1);
+  if (!isMobile) return;
+  await openSizes(page);
+  await expect(page.getByLabel('Количество M', { exact: true })).toHaveValue('2');
 });
 
 test('каталог не загрузился: понятный текст и «Загрузить заново»', async ({ page }) => {

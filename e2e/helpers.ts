@@ -125,11 +125,22 @@ export const openTemplates = (page: Page, isMobile: boolean) =>
 export const mainButton = (page: Page, name: RegExp) => page.getByRole('button', { name }).last();
 
 /**
+ * Открывает размеры главной кнопкой. Телефон: пока выбран слой (сразу после загрузки картинки), под изделием —
+ * его настройки, а строки итога с кнопкой нет: «Назад» возвращает её, и кнопка там называется «В корзину»
+ * (при правке позиции из корзины — «Сохранить в корзине»).
+ */
+export async function openSizes(page: Page) {
+  const back = tool(page, 'Назад');
+  if (await back.isVisible()) await back.click();
+  await mainButton(page, /Выбрать\sразмеры|^В\sкорзину|^Сохранить\sв\sкорзине/i).click({ force: true });
+}
+
+/**
  * Размеры → «В корзину». Пока размеры не выбраны, главная кнопка ведёт к размерам; на телефоне «В корзину»
  * сначала открывает окно заказа с размерами.
  */
 export async function addToCart(page: Page, sizes: Record<string, number>) {
-  await mainButton(page, /Выбрать\sразмеры|^В\sкорзину/i).click({ force: true });
+  await openSizes(page);
   for (const [size, qty] of Object.entries(sizes)) {
     const plus = page.getByRole('button', { name: `Больше ${size}`, exact: true });
     await plus.scrollIntoViewIfNeeded();

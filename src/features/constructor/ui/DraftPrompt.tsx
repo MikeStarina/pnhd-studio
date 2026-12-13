@@ -1,7 +1,9 @@
 'use client';
+import { useEffect, useRef } from 'react';
 import type { Draft } from '../model/draft';
 import s from './constructor.module.css';
 import { useDismiss } from './useDismiss';
+import { useFocusTrap } from './useFocusTrap';
 
 /** Вопрос при открытии, если от прошлого раза остался черновик. */
 export function DraftPrompt({ draft, linkedName, onNew, onContinue }: {
@@ -12,10 +14,20 @@ export function DraftPrompt({ draft, linkedName, onNew, onContinue }: {
   onContinue: () => void;
 }) {
   const { leaving, dismiss } = useDismiss();
+  const dialog = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialog, true);
+  // Escape — «Продолжить»: сохранённая работа остаётся; «Начать новый» стирает её, поэтому только кнопкой.
+  const proceed = useRef(onContinue);
+  proceed.current = onContinue;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') dismiss(() => proceed.current()); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [dismiss]);
   const when = new Date(draft.savedAt).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   return (
     <div className={s.modalBg} data-leaving={leaving || undefined}>
-      <div className={s.modal} role="dialog" aria-label="Продолжить дизайн?">
+      <div ref={dialog} className={s.modal} role="dialog" aria-modal="true" aria-label="Продолжить дизайн?">
         <h3>Продолжить дизайн?</h3>
         <p className={s.muted}>Мы&nbsp;сохранили твой дизайн в&nbsp;этом браузере ({when}).</p>
         {linkedName && <p className={s.muted}>«Начать новый» откроет «{linkedName}» с&nbsp;выбранными размерами.</p>}

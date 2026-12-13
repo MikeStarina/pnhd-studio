@@ -6,7 +6,9 @@ import { createStore, delMany, get, keys, setMany } from 'idb-keyval';
  * Картинки позиций «свой принт» в IndexedDB: превью, файлы печати и исходники весят мегабайты —
  * в localStorage (≈5 МБ на всё) они не помещаются. Ключ — `<id позиции>/<имя>`.
  */
-const store = () => createStore('pnhd-cart-designs', 'assets');
+let assets: ReturnType<typeof createStore> | undefined;
+/** Одно хранилище на страницу, создаётся при первом обращении: на сервере модуль импортируется, а IndexedDB там нет. */
+const store = () => (assets ??= createStore('pnhd-cart-designs', 'assets'));
 
 /**
  * Храним байты и тип, а не Blob: WebKit (Safari в части режимов) не кладёт Blob в IndexedDB — запись падает.
@@ -56,10 +58,11 @@ export function useAssetUrl(key: string | undefined): string | null {
     let made: string | null = null;
     let alive = true;
     getAsset(key).then((blob) => {
-      if (!alive || !blob) return;
-      made = URL.createObjectURL(blob);
+      if (!alive) return;
+      // Картинки по новому ключу нет: прежний адрес уже освобождён, показывать его нельзя.
+      made = blob ? URL.createObjectURL(blob) : null;
       setUrl(made);
-    }).catch(() => setUrl(null));
+    }).catch(() => alive && setUrl(null));
     return () => {
       alive = false;
       if (made) URL.revokeObjectURL(made);

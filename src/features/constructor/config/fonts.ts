@@ -37,6 +37,8 @@ export const fontDef = (family: string) => FONTS.find((f) => f.family === family
 
 /** Цвета текста — быстрый выбор; свой цвет задаётся отдельным полем. */
 export const TEXT_COLORS = [
-  '#ffffff', '#111111', '#d32f2f', '#ff7a00', '#ffd400', '#99ff00',
-  '#1faa59', '#00b8d9', '#1f4fd8', '#7a3cff', '#ff4fa3', '#8a8a8a',
+  { hex: '#ffffff', name: 'Белый' }, { hex: '#111111', name: 'Чёрный' }, { hex: '#d32f2f', name: 'Красный' },
+  { hex: '#ff7a00', name: 'Оранжевый' }, { hex: '#ffd400', name: 'Жёлтый' }, { hex: '#99ff00', name: 'Салатовый' },
+  { hex: '#1faa59', name: 'Зелёный' }, { hex: '#00b8d9', name: 'Бирюзовый' }, { hex: '#1f4fd8', name: 'Синий' },
+  { hex: '#7a3cff', name: 'Фиолетовый' }, { hex: '#ff4fa3', name: 'Розовый' }, { hex: '#8a8a8a', name: 'Серый' },
 ];

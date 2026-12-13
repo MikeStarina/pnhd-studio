@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { Group, Image as KImage, Layer, Line, Path, Rect, Stage, Transformer } from 'react-konva';
+import { Group, Image as KImage, Layer, Line, Path, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import { appearNode } from './appear';
 import { FRAME, SHAPES } from '../config/garment-shapes';
@@ -41,6 +41,8 @@ export interface DesignStageHandle {
   exportPrint: () => { dataUrl: string; dpi: number; size: PrintSize; art: string | null; texts: PrintText[] } | null;
   /** Ждёт, пока холст покажет текущую сторону целиком: мокап и все картинки слоёв загружены. */
   whenReady: (timeoutMs?: number) => Promise<void>;
+  /** Видимый слой, картинка которого не загрузилась (на любой стороне, которую холст уже показывал); null — таких нет. */
+  failedImage: () => string | null;
   /** Выровнять слой в зоне печати (одним шагом истории). */
   align: (id: string, mode: AlignMode) => void;
   /** Поставить слой или готовый принт (id группы) на стандартное место нанесения; одним шагом истории. */
@@ -89,7 +91,7 @@ const LIME = '#b4fb53';
 const INK = '#000000';
 
 /** apiRef — обычный проп, а не ref: next/dynamic не пробрасывает ref в ленивый компонент. */
-export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = false, insetBottom = 0, onCrop }: {
+export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = false, insetBottom = 0, onCrop, onImageError }: {
   apiRef: RefObject<DesignStageHandle>;
   /** Масштаб, которым управляет родитель (кнопки вне холста). Без него — внутреннее состояние. */
   zoom?: number;
@@ -102,6 +104,8 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   insetBottom?: number;
   /** Открыть кадрирование картинки (id слоя) — кнопка в рамке выделения. */
   onCrop?: (id: string) => void;
+  /** Картинка слоя не загрузилась (сеть, устаревший адрес): сообщается один раз на слой. */
+  onImageError?: (id: string) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -813,6 +817,16 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
     tr.getLayer()?.batchDraw();
   });
 
+  /** Слои, картинка которых не загрузилась: без неё холст к снимку не готов и уже не будет. */
+  const failedImages = useRef(new Set<string>());
+  const failedImage = () => useConstructor.getState().layers.find((l) => !l.hidden && failedImages.current.has(l.id))?.id ?? null;
+  const onImageState = (id: string, failed: boolean) => {
+    if (!failed) { failedImages.current.delete(id); return; }
+    if (failedImages.current.has(id)) return;
+    failedImages.current.add(id);
+    onImageError?.(id);
+  };
+
   // Готов ли холст к снимку: показана сторона из стора, её мокап и картинки всех слоёв загружены.
   const isReady = useRef<() => boolean>(() => false);
   isReady.current = () => {
@@ -942,11 +956,13 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
         // Не rAF: в фоновой вкладке он не срабатывает.
         const check = () => {
           if (isReady.current()) return resolve();
+          if (failedImage()) return reject(new Error('image_failed'));
           if (Date.now() - started > timeoutMs) return reject(new Error('canvas_not_ready'));
           setTimeout(check, 40);
         };
         setTimeout(check, 0);
       }),
+    failedImage,
     setTurnEnabled: (on) => { turnEnabled.current = on; if (!on) { setTurn(null); setFade(null); settleAppear(); } },
     align: (id, mode) => move(id, (origin, rect) => area && alignLayer(mode, origin, rect, { w: area.w, h: area.h }, hasOutline ? outlinePts.map(([px, py]): [number, number] => [px, py]) : null)),
     place: (id, spot) => move(id, (origin, rect) => area && pa && placeAt(origin, rect, placeRect(pa, spot, rect, { w: area.w, h: area.h }))),
@@ -1042,6 +1058,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
                         : l.kind === 'text' ? onTextTap(l.id) : undefined}
                       onChange={(p) => { if (!pinchBusy.current) updateLayer(l.id, p); }}
                       onDrag={onDrag}
+                      onImageState={(failed) => onImageState(l.id, failed)}
                     />
                   );
                 });
@@ -1143,7 +1160,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
           caption={caption}
           captionWarn={tooBig}
           extent={printExtent}
-          onCommit={(p) => selectedLayerId && updateLayer(selectedLayerId, p)}
+          onCommit={(p, history) => selectedLayerId && updateLayer(selectedLayerId, p, history)}
           onRemove={() => (selectedLayerId ? removeLayer(selectedLayerId) : activeGroup && removeGroup(activeGroup))}
           onDuplicate={() => (selectedLayerId ? duplicateLayer(selectedLayerId) : activeGroup && duplicateGroup(activeGroup))}
           onCrop={onCrop && selectedLayer?.kind === 'image' && !selectedLayer.placeholder ? () => onCrop(selectedLayer.id) : undefined}

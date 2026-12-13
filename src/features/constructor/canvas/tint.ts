@@ -11,13 +11,24 @@ import { hexToRgb } from '../model/color';
 const baseCache = new Map<string, Promise<ImageData>>();
 const tintCache = new Map<string, HTMLCanvasElement>();
 const shadeCache = new Map<string, HTMLCanvasElement>();
+/**
+ * Сколько перекрасок и исходников держим: каждая — холст или пиксели размером с мокап (около 6,6 МБ).
+ * Восемь перекрасок — все стороны изделия в двух цветах; давние вытесняются. Вытесненный холст остаётся у того,
+ * кто его уже показывает, и освобождается вместе с ним.
+ */
+const TINT_KEEP = 8;
+const BASE_KEEP = 4;
 type Tinted = { url: string; hex: string; garment: HTMLCanvasElement; shade: HTMLCanvasElement };
 /** Перекраски в работе: одновременные запросы одного мокапа и цвета ждут один расчёт, а не считают каждый свой. */
 const tintJobs = new Map<string, Promise<Tinted>>();
 
 function loadBase(url: string): Promise<ImageData> {
   let p = baseCache.get(url);
-  if (!p) {
+  if (p) {
+    // Свежий исходник — в конец очереди на вытеснение.
+    baseCache.delete(url);
+    baseCache.set(url, p);
+  } else {
     p = new Promise((resolve, reject) => {
       const img = new window.Image();
       img.crossOrigin = 'anonymous';
@@ -33,6 +44,7 @@ function loadBase(url: string): Promise<ImageData> {
       img.src = url;
     });
     baseCache.set(url, p);
+    for (const old of [...baseCache.keys()].slice(0, -BASE_KEEP)) baseCache.delete(old);
     // Ошибку загрузки не кэшируем — следующая попытка загрузит мокап заново.
     p.catch(() => baseCache.delete(url));
   }
@@ -49,8 +61,21 @@ function toCanvas(data: Uint8ClampedArray<ArrayBuffer>, w: number, h: number) {
 
 /** Готовая перекраска из кэша — без ожидания. */
 function tinted(url: string, hex: string): Tinted | null {
-  const garment = tintCache.get(`${url}|${hex}`);
-  return garment ? { url, hex, garment, shade: shadeCache.get(url)! } : null;
+  const key = `${url}|${hex}`;
+  const garment = tintCache.get(key);
+  if (!garment) return null;
+  // Нужная перекраска — в конец очереди на вытеснение.
+  tintCache.delete(key);
+  tintCache.set(key, garment);
+  return { url, hex, garment, shade: shadeCache.get(url)! };
+}
+
+/** Кладёт перекраску в кэш и вытесняет давние; маска складок мокапа живёт, пока есть хоть одна его перекраска. */
+function remember(key: string, garment: HTMLCanvasElement) {
+  tintCache.set(key, garment);
+  for (const old of [...tintCache.keys()].slice(0, -TINT_KEEP)) tintCache.delete(old);
+  const urls = new Set([...tintCache.keys()].map((k) => k.slice(0, k.lastIndexOf('|'))));
+  for (const url of [...shadeCache.keys()]) if (!urls.has(url)) shadeCache.delete(url);
 }
 
 function tint(url: string, hex: string): Promise<Tinted> {
@@ -80,7 +105,6 @@ async function paint(url: string, hex: string, key: string): Promise<Tinted> {
     out[i + 3] = src[i + 3];
   }
   const garment = toCanvas(out, base.width, base.height);
-  tintCache.set(key, garment);
 
   if (!shadeCache.has(url)) {
     const sh = new Uint8ClampedArray(src.length);
@@ -90,7 +114,9 @@ async function paint(url: string, hex: string, key: string): Promise<Tinted> {
     }
     shadeCache.set(url, toCanvas(sh, base.width, base.height));
   }
-  return { url, hex, garment, shade: shadeCache.get(url)! };
+  const shade = shadeCache.get(url)!;
+  remember(key, garment);
+  return { url, hex, garment, shade };
 }
 
 /**
