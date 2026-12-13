@@ -33,8 +33,9 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChart | null }>
   const leaving = useRef(false);
   const detailSent = useRef(false);
 
-  // Вещь одного размера (кружка, брелок, шоппер): выбирают количество, подбор размера не нужен
-  const oneSize = item.sizes.length === 1 && /one\s*size/i.test(item.sizes[0].name);
+  // Вещь одного размера без таблицы обмеров (кружка, брелок, шоппер): выбирают количество, подбирать нечего.
+  // У футболки одного размера таблица есть — ей заголовок и подбор оставляем.
+  const oneSize = !sizeChart && item.sizes.length === 1 && /one\s*size/i.test(item.sizes[0].name);
   const editing = itemCartId ? order?.find((entry) => entry.itemCartId === itemCartId) : undefined;
 
   // id — номер товара в API: под ним же конструктор отправляет покупку, иначе Метрика не сведёт просмотр с заказом
@@ -106,7 +107,7 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChart | null }>
         <h2 className={styles.label} id="sizes-label">
           {oneSize ? 'Количество' : 'Размер'}
         </h2>
-        {oneSize ? null : sizeChart ? (
+        {sizeChart ? (
           <button type="button" className={styles.chart} aria-haspopup="dialog" onClick={() => {
             setChartOpen(true);
             track('size_chart_open', { product: item.slug });
@@ -114,7 +115,7 @@ const ProductPurchase: React.FC<{ item: IProduct; sizeChart: SizeChart | null }>
             <Icon name="ruler" size="1.25em" stroke={2} />
             Подобрать размер
           </button>
-        ) : (
+        ) : oneSize ? null : (
           <Link href="/size_chart" className={styles.chart} target="_blank">
             <Icon name="ruler" size="1.25em" stroke={2} />
             Подобрать размер
