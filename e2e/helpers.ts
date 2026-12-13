@@ -126,12 +126,13 @@ export const mainButton = (page: Page, name: RegExp) => page.getByRole('button',
 
 /**
  * Открывает размеры главной кнопкой. Телефон: пока выбран слой (сразу после загрузки картинки), под изделием —
- * его настройки, а строки итога с кнопкой нет: «Назад» возвращает её, и кнопка там называется «В корзину».
+ * его настройки, а строки итога с кнопкой нет: «Назад» возвращает её, и кнопка там называется «В корзину»
+ * (при правке позиции из корзины — «Сохранить в корзине»).
  */
 export async function openSizes(page: Page) {
   const back = tool(page, 'Назад');
   if (await back.isVisible()) await back.click();
-  await mainButton(page, /Выбрать\sразмеры|^В\sкорзину/i).click({ force: true });
+  await mainButton(page, /Выбрать\sразмеры|^В\sкорзину|^Сохранить\sв\sкорзине/i).click({ force: true });
 }
 
 /**

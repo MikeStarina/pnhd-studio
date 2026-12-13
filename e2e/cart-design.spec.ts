@@ -10,15 +10,23 @@ import { acceptedNumber, addToCart, fillCheckout, isSite, openConstructor, openS
  * переживает перезагрузку, удаляется вместе со своими картинками в IndexedDB.
  */
 
-/** Главная кнопка итога. Точное имя: шаг подсказки «Положите в корзину» тоже содержит «в корзину». */
-const addButton = (page: Page) => page.getByRole('button', { name: 'В корзину', exact: true });
-
 /**
- * Телефон открывает макет на шаге «Изделие»: главная кнопка там — «К\u00a0принту» (на шаге «Принт» выбирают метод),
- * «В\u00a0корзину» и «Сохранить в\u00a0корзине» появляются после него.
+ * Главная кнопка итога. Точное имя: шаг подсказки «Положите в корзину» тоже содержит «в корзину».
+ * Телефон: кнопка строки итога открывает окно заказа, в корзину кладёт такая же кнопка окна — она последняя.
  */
-async function toPrintStep(page: Page, isMobile: boolean) {
-  if (isMobile) await page.getByRole('button', { name: 'К\u00a0принту', exact: true }).click({ timeout: 60_000 });
+const addButton = (page: Page) => page.getByRole('button', { name: 'В корзину', exact: true }).last();
+
+/** Размер из корзины перенёсся: в итоге — «1 шт по …». Телефон эту строку не показывает, там количество видно в окне заказа. */
+const sizeMoved = (page: Page, isMobile: boolean) => {
+  const line = page.getByText(/^1\sшт\sпо\s/).first();
+  return isMobile ? expect(line).toBeAttached({ timeout: 60_000 }) : expect(line).toBeVisible({ timeout: 60_000 });
+};
+
+/** Телефон: окно заказа с размерами, в нём M — одна штука. На компьютере размеры уже на экране. */
+async function openOrder(page: Page, isMobile: boolean) {
+  if (!isMobile) return;
+  await openSizes(page);
+  await expect(page.getByLabel('Количество M', { exact: true })).toHaveValue('1');
 }
 
 /** Сколько картинок позиций лежит в IndexedDB корзины. */
@@ -47,7 +55,8 @@ test('изделие с принтом попадает в корзину и п�
     for (let i = 0; i < qty; i++) await plus.click();
   }
   // Сумма в итоге «досчитывается» анимацией — берём, когда перестала меняться.
-  const sum = page.getByTestId('constructor-total');
+  // Телефон: итог есть и в строке под изделием, и в окне заказа — нужен последний.
+  const sum = page.getByTestId('constructor-total').last();
   let total = '';
   await expect.poll(async () => {
     const prev = total;
@@ -87,8 +96,9 @@ test('«Нанести принт» у товара в корзине: та же
   await expect(page).toHaveURL(/\/constructor/);
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
   // Размер из корзины перенёсся (итог — за 1 шт. с выбранным размером): можно загружать принт.
-  await expect(page.getByText(/^1\sшт\sпо\s/)).toBeVisible({ timeout: 60_000 });
+  await sizeMoved(page, isMobile);
   await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
+  await openOrder(page, isMobile);
   await addButton(page).click();
   await page.getByRole('dialog', { name: 'Добавлено в корзину' }).getByRole('button', { name: 'Перейти в корзину' }).click({ timeout: 90_000 });
   await expect(page).toHaveURL(/\/cart$/);
@@ -100,15 +110,18 @@ test('«Нанести принт» у товара в корзине: та же
 
   // Правка: макет открывается, «Сохранить в корзине» заменяет позицию, а не добавляет вторую.
   await item.getByRole('link', { name: 'Изменить принт' }).click();
-  await toPrintStep(page, isMobile);
-  await expect(page.getByRole('button', { name: 'Сохранить в корзине', exact: true })).toBeVisible({ timeout: 60_000 });
-  await page.getByRole('button', { name: 'Сохранить в корзине', exact: true }).click();
+  const save = page.getByRole('button', { name: 'Сохранить в корзине', exact: true }).last();
+  await expect(save).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
+  await save.click();
+  // Телефон: первое нажатие открыло окно заказа, сохраняет кнопка окна.
+  if (isMobile) await save.click();
   await expect(page).toHaveURL(/\/cart$/, { timeout: 90_000 });
   await expect(page.getByRole('link', { name: 'Корзина, товаров: 1' })).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'свой принт' })).toHaveCount(1);
 });
 
-test('«Нанести принт» у товара, чей размер записан в каталоге по-своему («m»): размер переезжает в конструктор', async ({ page }) => {
+test('«Нанести принт» у товара, чей размер записан в каталоге по-своему («m»): размер переезжает в конструктор', async ({ page, isMobile }) => {
   await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
   await page.goto('/shop/futbolka-regular-chernaya');
   await page.getByRole('button', { name: 'Добавить M' }).click();
@@ -135,7 +148,12 @@ test('«Нанести принт» у товара, чей размер зап�
   await page.getByRole('main').getByRole('link', { name: 'Нанести принт', exact: true }).click();
 
   await expect(page).toHaveURL(/\/constructor/);
-  await expect(page.getByText(/^1\sшт\sпо\s/)).toBeVisible({ timeout: 60_000 });
+  await sizeMoved(page, isMobile);
+  if (!isMobile) return;
+  // Телефон: окно заказа открывается только с принтом.
+  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
+  await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
+  await openOrder(page, isMobile);
 });
 
 test('«Сделать ещё вариант» оставляет макет, размеры — заново: второе нажатие кладёт вторую позицию', async ({ page }) => {
@@ -168,12 +186,11 @@ test('«Нанести принт» из корзины: перезагрузк�
   await page.getByRole('button', { name: 'В корзину' }).click();
   await page.goto('/cart');
   await page.getByRole('main').getByRole('link', { name: 'Нанести принт', exact: true }).click();
-  await expect(page.getByText(/^1\sшт\sпо\s/)).toBeVisible({ timeout: 60_000 });
+  await sizeMoved(page, isMobile);
   await uploadImage(page, 'logo.png', solidPng(700, 700, [250, 120, 0]));
   await page.waitForTimeout(1200); // черновик сохраняется через 800 мс после правки
 
   await page.reload();
-  await toPrintStep(page, isMobile);
   // Принт и размер вернулись: главная кнопка сразу «В корзину» (без принта была бы «Добавить принт»).
   const add = addButton(page);
   await expect(add).toBeVisible({ timeout: 60_000 });
@@ -183,6 +200,8 @@ test('«Нанести принт» из корзины: перезагрузк�
 
   // Нажатие мышью: Safari на macOS сам фокус на кнопку не ставит — конструктор ставит его сам, чтобы было куда вернуть.
   await add.click();
+  // Телефон: первое нажатие открыло окно заказа, в корзину кладёт кнопка окна.
+  if (isMobile) await add.click();
   const dialog = page.getByRole('dialog', { name: 'Добавлено в корзину' });
   await expect(dialog).toBeVisible({ timeout: 90_000 });
   await page.keyboard.press('Escape');
