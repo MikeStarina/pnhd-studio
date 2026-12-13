@@ -22,7 +22,7 @@ import { applyCrop, applyShape, areaAspect } from '../model/crop';
 import { coverCrop, isLetterSlot, letterBoxes, maskAspect, refitSlot } from '../model/slot';
 import { contentBox } from '../model/trim';
 import { START_MAX_CM } from '../model/placement';
-import { methodsLabel, SIDE_LABEL, SIDE_TAB, type Garment, type GarmentVariant, type ImageLayer, type PhotoShape } from '../model/types';
+import { methodsLabel, SIDE_LABEL, SIDE_TAB, SIDE_WHERE, type Garment, type GarmentVariant, type ImageLayer, type PhotoShape } from '../model/types';
 import type { DesignStageHandle } from '../canvas/DesignStage';
 import type { CartDesign } from '../cart/types';
 import { captureDesign } from '../export/captureDesign';
@@ -416,9 +416,11 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       st.applyTemplate(layers, side);
       track('template_apply', { id: tpl.id, from: 'page' });
       // Шаблон заменяет принт только на своей стороне; принт из черновика на других сторонах уйдёт в заказ вместе с ним.
+      // Об этом напоминаем, но уже показанную подсказку (например, про несохранившиеся картинки) не перебиваем.
       const kept = sidesFor(garment).filter((x) => x !== side && useConstructor.getState().layers.some((l) => l.side === x));
       if (kept.length > 0) {
-        setHint(`Принт из\u00a0прошлого раза остался: ${kept.map((x) => SIDE_LABEL[x].toLowerCase()).join(', ')}. Убери его, если он не\u00a0нужен.`);
+        const where = new Intl.ListFormat('ru', { type: 'conjunction' }).format(kept.map((x) => SIDE_WHERE[x]));
+        setHint((shown) => shown ?? `Прежний принт ${where} остался на\u00a0месте.`);
       }
     });
   }, [draftGate, garment, variant]);

@@ -340,8 +340,10 @@
     width: 100%;
   }
 
+  /* Низ прокрутки занят прижатой кнопкой: фокус с клавиатуры докручивается выше неё */
   .dialogBody {
     grid-template-columns: 1fr;
+    scroll-padding-bottom: calc(var(--more-link) + 2 * var(--card-inset));
   }
 
   .dialogStage {

@@ -101,8 +101,8 @@ function Season({ onOpen }: { onOpen: (id: string) => void }) {
         </div>
       </div>
       <div className={styles.seasonShirts} aria-hidden="true">
-        <TemplateOnGarment tpl={badge} hex={WHITE} light />
-        <TemplateOnGarment tpl={back} hex={WHITE} light />
+        <TemplateOnGarment tpl={badge} hex={WHITE} light onDark />
+        <TemplateOnGarment tpl={back} hex={WHITE} light onDark />
       </div>
     </section>
   );

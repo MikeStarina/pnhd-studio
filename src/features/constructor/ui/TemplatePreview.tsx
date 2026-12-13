@@ -117,10 +117,12 @@ let printCanvas: HTMLCanvasElement | null = null;
  * Шаблон на футболке: мокап в цвете ткани, принт в зоне печати той стороны, куда шаблон ставится (перед или спина),
  * такого же размера и на том же месте, что и в конструкторе; складки ткани ложатся поверх принта.
  */
-export function TemplateOnGarment({ tpl, hex, light, label, close = false }: {
+export function TemplateOnGarment({ tpl, hex, light, label, close = false, onDark = false }: {
   tpl: PrintTemplate; hex: string; light: boolean; label?: string;
   /** Крупно: без рукавов и низа, принт виден лучше. */
   close?: boolean;
+  /** Превью стоит на тёмном фоне: без мокапа принт рисуется светлым. */
+  onDark?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [tick, redraw] = useReducer((n: number) => n + 1, 0);
@@ -135,14 +137,14 @@ export function TemplateOnGarment({ tpl, hex, light, label, close = false }: {
   }, [tpl]);
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
-    // Пока грузится мокап другой стороны, хук отдаёт прежний: на нём принт не рисуем.
-    if (!ctx || (mockup && mockup.url !== mockupUrl)) return;
+    // Пока готовится мокап другой стороны или другого цвета, хук отдаёт прежний: на нём принт не рисуем.
+    if (!ctx || (mockup && (mockup.url !== mockupUrl || mockup.hex !== hex))) return;
     let stale = false;
     const [W, H] = [FRAME.w * GARMENT_PX, FRAME.h * GARMENT_PX];
     const pa = shape.areas[side];
     const zone = { x: pa.x * W, y: pa.y * H, w: pa.width * W, h: pa.height * H };
-    // Мокапа нет (грузится или не загрузился) — принт рисуем один, в цветах для светлого фона карточки.
-    const layers = layersForArea(tpl, pa, side, mockup ? light : true);
+    // Мокапа нет (грузится или не загрузился) — принт рисуем один, в цветах под фон превью.
+    const layers = layersForArea(tpl, pa, side, mockup ? light : !onDark);
     Promise.all(layers.map((l) => (l.kind === 'image' ? loadImage(l.src) : null))).then((imgs) => {
       if (stale) return;
       const print = printCanvas ??= document.createElement('canvas');
@@ -163,7 +165,7 @@ export function TemplateOnGarment({ tpl, hex, light, label, close = false }: {
       ctx.drawImage(print, 0, 0, FRAME.w, FRAME.h);
     }).catch(() => {});
     return () => { stale = true; };
-  }, [tpl, light, mockup, mockupUrl, side, shape, tick, close]);
+  }, [tpl, hex, light, onDark, mockup, mockupUrl, side, shape, tick, close]);
   return (
     <canvas
       ref={ref}
