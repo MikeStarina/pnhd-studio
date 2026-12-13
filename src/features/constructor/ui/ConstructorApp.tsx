@@ -87,8 +87,6 @@ const SumRow = ({ title, meta, onClick }: { title: string; meta: string; onClick
 type Tool = 'garment' | 'color' | 'layers' | 'font' | 'fill' | 'style' | 'place' | 'shape' | 'word' | 'group';
 /** Кнопка строки инструментов на телефоне: открывает свою панель (tool) или сразу выполняет действие (run). */
 type ToolItem = { key: string; label: string; icon?: IconName; swatch?: string; tool?: Tool; run?: () => void; danger?: boolean };
-/** Телефон: на столько px док заходит на поле изделия (--r-sheet в constructor.module.css) — низ поля под ним не занимаем. */
-const DOCK_OVERLAP = 32;
 const NO_PRINT_HINT = 'Сначала добавь принт: картинку, текст или\u00a0готовый принт.';
 /** Подсказка, когда «В корзину» нажали, а холст не загрузился: кнопка — на месте холста. */
 const STAGE_FAILED_HINT = 'Редактор не\u00a0загрузился. Нажми кнопку на\u00a0его месте, чтобы загрузить заново.';
@@ -220,6 +218,11 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
 
   // Панели прокручиваются сами — при смене инструмента или слоя показываем панель с начала.
   const appRef = useRef<HTMLDivElement>(null);
+  // Телефон: док заходит на поле изделия на радиус листа (--r-sheet) — низ поля под ним не занимаем.
+  const [dockOverlap, setDockOverlap] = useState(0);
+  useLayoutEffect(() => {
+    setDockOverlap(parseFloat(getComputedStyle(appRef.current!).getPropertyValue('--r-sheet')) || 0);
+  }, []);
   useEffect(() => {
     appRef.current?.querySelectorAll<HTMLElement>('[data-section]').forEach((el) => { el.scrollTop = 0; });
   }, [tool, st.selectedLayerId, st.selectedGroup]);
@@ -893,7 +896,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
               apiRef={stageRef}
               empty={{ onUpload: pickFile, dragging: dragOver }}
               zoom={zoom}
-              insetBottom={narrow && !kb ? DOCK_OVERLAP : 0}
+              insetBottom={narrow && !kb ? dockOverlap : 0}
               onZoom={setZoom}
               focus={narrow && !!st.selectedLayerId}
               onCrop={setCropId}

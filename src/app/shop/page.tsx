@@ -1,13 +1,14 @@
 import { SITE_INFO } from '@/app/constants';
 import React from 'react';
 import {Metadata} from 'next';
-import {getShopData} from '../utils/constants';
+import {getCategoriesData, getShopData} from '../utils/constants';
 import {IProduct} from '../utils/types';
 import {productMainPhotoUrl} from '../utils/product-photos';
 import {CatalogPageNavigationJsonLD} from "@/app/utils/markups";
 import CatalogPage from '@/components/catalog/catalog-page/catalog-page';
 import type {SearchParams} from '@/components/catalog/filters';
 import { ogImageHref } from '@/components/site/links';
+import { withoutCollabs } from '@/components/collab/collabs';
 
 
 export const metadata: Metadata = {
@@ -26,7 +27,9 @@ export const metadata: Metadata = {
 };
 
 const ShopPage: React.FC<{ searchParams: SearchParams }> = async ({ searchParams }) => {
-  const shopData: IProduct[] = await getShopData();
+  // Разметка — про то же, что видно в сетке: вещи коллабов в каталог для печати не входят
+  const [products, categories] = await Promise.all([getShopData(), getCategoriesData()]);
+  const shopData: IProduct[] = withoutCollabs(products, categories);
   const jsonLdCatalog = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",

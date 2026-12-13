@@ -5,18 +5,23 @@ import type { YandexRating } from '@/components/home/reviews/yandex-reviews';
 import styles from './product-trust.module.css';
 
 // Факты — с главной (hero, «Как получить заказ»): минимальный тираж, срочная печать, способы получения, бонусы
-const facts: { icon: IconName; text: React.ReactNode }[] = [
+const printFacts: { icon: IconName; text: React.ReactNode }[] = [
   { icon: 'clock', text: <>Готово от&nbsp;15&nbsp;минут</> },
   { icon: 'tshirt', text: <>Печать от&nbsp;1&nbsp;штуки</> },
+];
+const orderFacts: { icon: IconName; text: React.ReactNode }[] = [
   { icon: 'mapPin', text: <>Самовывоз или&nbsp;доставка по&nbsp;РФ</> },
   { icon: 'discount', text: <>Оплата бонусами до&nbsp;50%</> },
 ];
 
-/** Блок доверия под кнопками покупки: четыре обещания студии и ссылка на отзывы с оценкой, если Яндекс её отдал. */
-const ProductTrust: React.FC<{ rating: YandexRating | null }> = ({ rating }) => (
+/**
+ * Блок доверия под кнопками покупки: обещания студии и ссылка на отзывы с оценкой, если Яндекс её отдал.
+ * У готовой вещи (коллаб) обещаний про печать нет.
+ */
+const ProductTrust: React.FC<{ rating: YandexRating | null; ready?: boolean }> = ({ rating, ready }) => (
   <div className={styles.trust}>
     <ul className={styles.facts} aria-label="Условия заказа">
-      {facts.map(({ icon, text }, index) => (
+      {(ready ? orderFacts : [...printFacts, ...orderFacts]).map(({ icon, text }, index) => (
         <li key={index} className={styles.fact}>
           <Icon name={icon} size={24} stroke={1.5} />
           <span>{text}</span>
