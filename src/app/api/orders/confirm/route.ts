@@ -10,7 +10,8 @@ import type { ConfirmationMail, MailItem } from '../_lib/mail/types';
 
 /**
  * Письмо покупателю после оформления корзины — одно на всё оформление.
- * Изделия с принтом — из черновиков, которые сервер отложил при приёме заявок (mail/drafts.ts): от клиента только номера.
+ * Изделия с принтом — из черновиков, которые сервер отложил при приёме заявок (mail/drafts.ts): от клиента только номера,
+ * и черновик идёт в письмо, только если почта клиента совпадает с почтой заявки.
  * Позиции каталога уходят на бэкенд api.pnhd.ru, прочитать их оттуда нельзя: названия и фото берём из публичного каталога
  * по id, от клиента — только размеры, количество и суммы. Получатель — почта из заявки с принтом, если она есть.
  */
@@ -36,7 +37,8 @@ export async function POST(req: Request) {
 const sending = new Set<string>();
 
 async function confirm(body: Body, key: string) {
-  const drafts = await readDrafts(body.designs);
+  // Номера заявок идут подряд, подобрать чужой несложно: черновик берём, только если почта та же, что в заявке.
+  const drafts = (await readDrafts(body.designs)).filter(({ draft }) => draft.email.trim().toLowerCase() === body.email.toLowerCase());
   let catalogItems: MailItem[] | null;
   try {
     catalogItems = body.catalog ? await catalogMailItems(body.catalog.items) : [];
