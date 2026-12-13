@@ -100,13 +100,22 @@ const RELOAD_AFTER_FAILS = 2;
 /** Сколько ждать после ухода фокуса из поля, пока экранная клавиатура закроется (мс). */
 const KEYBOARD_CLOSE_MS = 400;
 
+/**
+ * Стартовое состояние режима: `start` собирает его (картинки читаются из хранилища — только когда оно нужно),
+ * `base` — отпечаток того, с чего режим начат (количество позиции в корзине): изменился — черновик режима устарел.
+ */
+export interface InitialState { start?: () => Promise<DraftState>; base?: string; notice?: string }
+
 export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, cartCount = 0, children }: {
   /**
    * Состояние, с которого открыть конструктор вместо черновика: правка позиции из корзины, принт на товар из корзины.
    * Вызывается один раз, когда каталог загружен; null — обычное открытие.
    */
-  initial?: (garments: Garment[]) => Promise<{ start?: DraftState; notice?: string }>;
-  /** Отдельный черновик для режима из `initial` (например, `edit:<id>`): незаконченная работа переживает перезагрузку. */
+  initial?: (garments: Garment[]) => Promise<InitialState>;
+  /**
+   * Отдельный черновик для режима из `initial` (например, `edit:<id>`): незаконченная работа переживает перезагрузку.
+   * Годится, пока `base` из `initial` тот же, что при его сохранении.
+   */
   draftScope?: string;
   /** Подпись главной кнопки вместо «В корзину» (например, при правке позиции). */
   addLabel?: string;
@@ -142,7 +151,9 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   const fileRef = useRef<HTMLInputElement>(null);
   // Масштаб холста — кнопки в панели под холстом; DesignStage сбрасывает его при смене стороны и модели.
   const [zoom, setZoom] = useState(1);
-  const [error, setError] = useState<string | null>(null);
+  /** Каталог: грузится, не загрузился (или пришёл пустым) либо готов; `catalogTry` растёт с каждой новой попыткой. */
+  const [catalogFailed, setCatalogFailed] = useState(false);
+  const [catalogTry, setCatalogTry] = useState(0);
   const [fileError, setFileError] = useState<string | null>(null);
   // Ошибка файла относится к последней попытке загрузки: выбрали слой или другую сторону — она больше не к месту.
   useEffect(() => { setFileError(null); }, [st.selectedLayerId, st.side]);
@@ -196,13 +207,20 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   }, []);
 
   useEffect(() => {
-    const ac = new AbortController();
     track('constructor_open');
     getUtm(); // запоминаем метки первого захода
-    fetchCatalog(ac.signal).then(st.setCatalog).catch((e) => !ac.signal.aborted && setError(String(e.message ?? e)));
+  }, []);
+  useEffect(() => {
+    const ac = new AbortController();
+    setCatalogFailed(false);
+    fetchCatalog(ac.signal).then(
+      // Пустой каталог — тоже сбой: выбирать не из чего, а «Загружаем…» висело бы без конца.
+      (garments) => (garments.length ? st.setCatalog(garments) : setCatalogFailed(true)),
+      () => !ac.signal.aborted && setCatalogFailed(true),
+    );
     return () => ac.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [catalogTry]);
 
   // Телефон: выбор на макете открывает его настройки — у текста шрифт, у картинки место, у готового принта всё сразу;
   // выбор сняли — панель закрывается.
@@ -292,8 +310,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     if (templatesOpen || cropId) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && orderOpen && !chartOpen) { setOrderOpen(false); return; }
-      // Esc — «Готово»: закрыть настройки слоя, даже из поля ввода (пока не открыта таблица размеров).
-      if (e.key === 'Escape' && !chartOpen && (useConstructor.getState().selectedLayerId || useConstructor.getState().selectedGroup)) {
+      // Поверх открыто окно (фото вживую, «Добавлено в корзину», очистка, черновик, заказ): клавиши — ему, макет под ним не трогаем.
+      if (chartOpen || appRef.current?.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      // Esc — «Готово»: закрыть настройки слоя, даже из поля ввода.
+      if (e.key === 'Escape' && (useConstructor.getState().selectedLayerId || useConstructor.getState().selectedGroup)) {
         (document.activeElement as HTMLElement | null)?.blur?.();
         useConstructor.getState().selectLayer(null);
         return;
@@ -319,13 +339,15 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     return () => window.removeEventListener('keydown', onKey);
   }, [chartOpen, templatesOpen, cropId, orderOpen]);
 
-  /** Макет и размеры, только что положенные в корзину (сравниваются по ссылке). */
+  /** Макет и размеры режима (`initial`), только что положенные в корзину (сравниваются по ссылке). */
   const sent = useRef<{ layers: unknown; quantities: unknown } | null>(null);
   /** Чем закончилось прошлое сохранение черновика. */
   const lastSave = useRef<SaveResult | null>(null);
   // Черновик: при открытии спрашиваем, продолжать ли; пока не ответили — ничего не сохраняем.
   const [draft, setDraft] = useState<Draft | null>(null);
   const [draftGate, setDraftGate] = useState<'wait' | 'ask' | 'open'>('wait');
+  /** Отпечаток стартового состояния режима (`initial`): сохраняется вместе с его черновиком. */
+  const draftBase = useRef<string>();
   // Изделие и цвет из адреса: выбираем так же, как если бы посетитель сам нажал их в списке.
   const [linked, setLinked] = useState(false);
   const openLinked = () => {
@@ -369,15 +391,20 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     if (initial) {
       // Пока ответа нет — эффект не повторяется: ворота переходят в 'open' только по ответу.
       setDraftGate('ask');
-      // Начатая и не положенная в корзину работа этого режима важнее стартового состояния.
-      const own = loadDraft(draftScope);
-      if (own && hasContent(own)) { restoreImages(own, draftScope).then(openDraft); return; }
-      initial(st.garments).catch(() => ({ start: undefined, notice: undefined })).then(({ start, notice }) => {
-        if (start) { st.hydrate(start); setTool(null); }
+      (async () => {
+        const { start, base, notice } = await initial(st.garments).catch((): InitialState => ({}));
+        draftBase.current = base;
+        const own = draftScope ? loadDraft(draftScope) : null;
+        // Начатая и не положенная в корзину работа этого режима важнее стартового состояния — пока оно то же:
+        // позицию с тех пор поменяли в корзине или её уже нет — черновик устарел.
+        if (own && hasContent(own) && own.base === base) return openDraft(await restoreImages(own, draftScope));
+        if (own) clearDraft(draftScope);
+        const state = await start?.().catch(() => undefined);
+        if (state) { st.hydrate(state); setTool(null); }
         else openLinked();
         if (notice) setHint(notice);
         setDraftGate('open');
-      });
+      })();
       return;
     }
     const d = loadDraft();
@@ -388,13 +415,14 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   }, [draftGate, st.garments.length]);
   useEffect(() => {
     if (draftGate !== 'open') return;
-    // Ровно то, что уже положено в корзину, в черновик не возвращаем (снимки сторон дёргают сторону и цвет).
+    // Работу режима, уже положенную в корзину, в его стёртый черновик не возвращаем (снимки сторон дёргают сторону и цвет).
     if (sent.current?.layers === st.layers && sent.current.quantities === st.quantities) return;
     // Правка позиции корзины или принт на товар из корзины пишут в свой черновик (draftScope), общий не трогают.
     if (initial && !draftScope) return;
     const t = setTimeout(async () => {
       const r = await saveDraft({
         garmentId: st.garmentId, variantId: st.variantId, side: st.side, method: st.method, quantities: st.quantities, layers: st.layers,
+        ...(initial ? { base: draftBase.current } : {}),
       }, initial ? draftScope : undefined);
       // Говорим один раз, когда сохранение перестало получаться, а не после каждой правки.
       if (r === lastSave.current) return;
@@ -717,9 +745,16 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       // Ушедшие в корзину размеры обнуляются: иначе следующий вариант положил бы эти модели второй раз.
       if (!initial) for (const g of [garment, ...others]) for (const v of g.variants) useConstructor.getState().clearSizes(v.productId);
       setOrderOpen(false);
-      // Работа режима ушла в корзину — её черновик больше не нужен.
-      sent.current = { layers: st.layers, quantities: useConstructor.getState().quantities };
-      if (initial && draftScope) clearDraft(draftScope);
+      const now = useConstructor.getState();
+      if (initial) {
+        // Работа режима ушла в корзину — её черновик больше не нужен.
+        sent.current = { layers: st.layers, quantities: now.quantities };
+        if (draftScope) clearDraft(draftScope);
+      } else {
+        // Сразу, не дожидаясь паузы автосохранения: со страницы уходят в корзину, а в черновике остались бы
+        // размеры, которые уже в ней, — «Продолжить» предложил бы положить их второй раз.
+        await saveDraft({ ...back, method: now.method, quantities: now.quantities, layers: now.layers });
+      }
     } catch (e) {
       console.error('[constructor] add to cart failed', e);
       setHint(SAVE_FAILED_HINT);
@@ -829,6 +864,12 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       <button type="button" onClick={st.redo} disabled={!redoable} aria-label="Повторить" title="Повторить (Ctrl+Shift+Z)"><HistoryIcon redo /></button>
     </div>
   );
+  const catalogState = st.garments.length ? null : catalogFailed ? (
+    <div className={s.catalogError} role="alert">
+      <p className={s.err}>Каталог не&nbsp;загрузился. Проверь интернет и&nbsp;попробуй ещё раз.</p>
+      <button type="button" className={s.btn} onClick={() => setCatalogTry((n) => n + 1)}>Загрузить заново</button>
+    </div>
+  ) : <p className={s.muted}>Загружаем каталог…</p>;
   const weakWarn = weak && garment && weakQuality !== 'ok' && (
     <p className={weakQuality === 'low' ? s.warnLow : s.warn} role="status" data-testid="quality-warn">
       {/* Картинка может лежать не на той стороне, что открыта: называем сторону, если их несколько. */}
@@ -847,8 +888,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       {!narrow && (
         <section ref={leftRef} className={`${s.panel} ${s.left}`} data-section="garment">
           <h2 className={s.h}><span className={s.hNum} aria-hidden>1</span>Вещь</h2>
-          {error && <p className={s.err}>{error}</p>}
-          {!st.garments.length && !error && <p className={s.muted}>Загружаем каталог…</p>}
+          {catalogState}
           <GarmentPicker garments={st.garments} garmentId={st.garmentId} onSelect={st.selectGarment} linked={linked}>
             {variant && (
               <div ref={sizesRef} className={s.sizesBlock} data-section="sizes">
@@ -882,7 +922,13 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
           className={dragOver ? s.stageDrop : s.stage}
           onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragOver(true); } }}
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false); }}
-          onDrop={(e) => { e.preventDefault(); setDragOver(false); onFile(e.dataTransfer.files?.[0]); }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            // Брошенный файл — новый слой: место под фото могло остаться от выбора файла, закрытого без выбора.
+            replaceId.current = null;
+            onFile(e.dataTransfer.files?.[0]);
+          }}
         >
           {DesignStage ? (
             <DesignStage
@@ -944,8 +990,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
             <div className={s.toolPanel} data-tool={openTool} data-section="tool">
               {openTool === 'garment' && (
                 <>
-                  {error && <p className={s.err}>{error}</p>}
-                  {!st.garments.length && !error && <p className={s.muted}>Загружаем каталог…</p>}
+                  {catalogState}
                   <GarmentPicker garments={st.garments} garmentId={st.garmentId} onSelect={st.selectGarment} linked={linked} />
                 </>
               )}
