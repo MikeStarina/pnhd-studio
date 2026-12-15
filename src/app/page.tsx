@@ -19,6 +19,7 @@ import SheetCut from '@/components/home/sheet-cut/sheet-cut';
 import CollabTeaser from '@/components/home/collab-teaser/collab-teaser';
 import { getPromoBarData } from '@/app/utils/constants';
 import { ogImageHref } from '@/components/site/links';
+import { SEASON_WORDS } from '@/components/site/season/season';
 
 const callLine = ['Закажи одежду', 'С\u00a0любым принтом', 'Пинхэд'];
 
@@ -53,7 +54,7 @@ const HomePage = async () => {
     <Business />
     <Faq />
     <About />
-    <Marquee items={callLine} tone="lime" label="Призыв" />
+    <Marquee items={callLine} seasonal={SEASON_WORDS} tone="lime" label="Призыв" />
     <MarkupScript jsonLd={WebSiteJsonLD} />
     <MarkupScript jsonLd={LocalBusinessJsonLD} />
     <MarkupScript jsonLd={WebPageJsonLD} />

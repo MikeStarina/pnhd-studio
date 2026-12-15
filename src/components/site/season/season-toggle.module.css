@@ -1,0 +1,67 @@
+/* Круглая кнопка как «Позвонить» и корзина. Вне окна сезона её нет */
+.toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  transition:
+    background-color var(--duration) var(--ease),
+    transform var(--duration-press) var(--ease);
+}
+
+:global(html[data-season-window]) .toggle {
+  display: inline-flex;
+}
+
+.toggle:hover {
+  background: var(--color-stage);
+}
+
+.toggle:active {
+  transform: scale(0.94);
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* Включено — салатовая, как метка корзины; звезда поворачивается на поллуча */
+.toggle[aria-pressed='true'] {
+  background: var(--color-lime);
+}
+
+.toggle[aria-pressed='true']:hover {
+  background: var(--color-lime-hover);
+}
+
+.star {
+  width: 22px;
+  height: 22px;
+  transition: transform var(--duration-slow) var(--ease-out-soft);
+}
+
+.toggle[aria-pressed='true'] .star {
+  transform: rotate(22deg);
+}
+
+/* Касание пальцем: зона нажатия не меньше --tap-target, как у соседних кнопок шапки */
+@media (max-width: 1279px), (hover: none) {
+  .toggle {
+    position: relative;
+  }
+
+  .toggle::after {
+    content: '';
+    position: absolute;
+    inset: calc(max(0px, var(--tap-target) - 100%) / -2) 0;
+  }
+}

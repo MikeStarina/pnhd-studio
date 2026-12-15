@@ -90,6 +90,87 @@
   pointer-events: none;
 }
 
+/* Новый год: звезда за моделью мерцает и чуть поворачивается, рядом три маленькие звёздочки (огоньки ёлки) */
+:global(html[data-season]) .star {
+  animation: star-twinkle var(--duration-twinkle) ease-in-out infinite alternate;
+}
+
+@keyframes star-twinkle {
+  to {
+    opacity: 0.72;
+    transform: translate(-50%, -50%) rotate(-6deg) scale(1.03);
+  }
+}
+
+.sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sparkle {
+  position: absolute;
+  width: 9%;
+  height: auto;
+  transform: translate(-50%, -50%);
+  animation: sparkle var(--duration-twinkle) ease-in-out infinite alternate;
+}
+
+.sparkle:nth-child(1) {
+  left: 78%;
+  top: 16%;
+}
+
+.sparkle:nth-child(2) {
+  left: 88%;
+  top: 44%;
+  width: 6%;
+  animation-delay: calc(var(--duration-twinkle) * -0.6);
+}
+
+.sparkle:nth-child(3) {
+  left: 70%;
+  top: 34%;
+  width: 4.5%;
+  animation-delay: calc(var(--duration-twinkle) * -1.2);
+}
+
+@keyframes sparkle {
+  from {
+    opacity: 0.25;
+    transform: translate(-50%, -50%) scale(0.7) rotate(0deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(20deg);
+  }
+}
+
+/* «В подарок» — синяя плашка в правом верхнем углу фото, в пару к белой «N моделей» */
+.gift {
+  position: absolute;
+  top: var(--tile-chip-inset);
+  right: var(--tile-chip-inset);
+  display: flex;
+  align-items: center;
+  min-height: var(--tile-dot);
+  padding: var(--tile-chip-pad) var(--tile-chip-inset);
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  background: var(--color-blue);
+  color: var(--color-white);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.big .gift {
+  font-size: var(--text-xs);
+}
+
 /* «N моделей» — белая плашка в левом верхнем углу фото */
 .models {
   position: absolute;
@@ -227,6 +308,11 @@
   .arrow {
     transition: none;
   }
+
+  :global(html[data-season]) .star,
+  .sparkle {
+    animation: none;
+  }
 }
 
 .empty {
@@ -305,6 +391,11 @@
   .big .photo {
     aspect-ratio: 536 / 572;
     --star-width: 152%;
+  }
+
+  /* В узкой плитке «В подарок» не помещается рядом с «N моделей» — остаётся только на крупной */
+  .tile:not(.big) .gift {
+    display: none;
   }
 
   /* Узкая плитка: сверху место под плашку «N моделей», вещь не уходит под неё */

@@ -261,3 +261,8 @@ blockquote {
 :root:has([data-promo-bar]) {
   --promo-bar-space: var(--promo-bar-height);
 }
+
+/* Сезонное оформление (src/components/site/season): блоки с data-seasonal видны, только пока на <html> стоит data-season */
+html:not([data-season]) [data-seasonal] {
+  display: none !important;
+}

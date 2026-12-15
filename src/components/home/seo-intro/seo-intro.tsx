@@ -4,6 +4,7 @@ import Section from '../section/section';
 import SectionHead from '../section-head/section-head';
 import Facts, { type Fact } from '../facts/facts';
 import Marquee from '../marquee/marquee';
+import { SEASON_WORDS } from '@/components/site/season/season';
 import styles from './seo-intro.module.css';
 
 const methodsLine = ['Принт', 'Вышивка', 'DTF', 'DTG', 'Шелкография'];
@@ -39,7 +40,7 @@ const SeoIntro: React.FC = () => (
     id="studio"
     labelledBy="seo-intro-title"
     fitScreen
-    strip={<Marquee items={methodsLine} tone="black" label="Что мы делаем" />}
+    strip={<Marquee items={methodsLine} seasonal={SEASON_WORDS} tone="black" label="Что мы делаем" />}
   >
     <SectionHead
       titleId="seo-intro-title"

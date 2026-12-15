@@ -7,6 +7,7 @@ import { Icon } from '@/features/constructor/ui/icons';
 import { siteContacts, siteNav } from '../contacts';
 import { businessSiteHref, constructorHref } from '../links';
 import { catalogMenu, methodsMenu, type NavLink } from '../nav-menu';
+import SeasonToggle from '../season/season-toggle';
 import styles from './site-header.module.css';
 
 /** Порядковый номер пункта меню: по нему CSS задаёт задержку появления (пункты выезжают друг за другом). */
@@ -168,6 +169,7 @@ const SiteHeader: React.FC = () => {
           </nav>
 
           <div className={styles.actions}>
+            <SeasonToggle />
             {/* Номер — скрытым текстом: коллтрекинг подменяет его на странице по источнику и городу */}
             <a href={siteContacts.phoneHref} className={styles.call} title={siteContacts.phone}>
               <Icon name="call" size={20} />
