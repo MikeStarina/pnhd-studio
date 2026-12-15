@@ -13,22 +13,4 @@ export const SEASON_OFF_KEY = 'season-off-newyear-2026';
 /** Слова сезона для бегущих строк главной */
 export const SEASON_WORDS = ['Подарки к\u00a0Новому году'];
 
-/**
- * Ставит метки сезона на <html>; SEASON_JS — то же самое строкой для <head>, до первой отрисовки.
- * Второй вызов — после гидратации: если React перерисовал страницу с нуля (расхождение с HTML сервера), он создаёт
- * <html> заново и метки из <head> пропадают.
- */
-export const applySeason = () => {
-  const now = Date.now();
-  if (now < from || now >= to) return;
-  const html = document.documentElement;
-  html.setAttribute('data-season-window', '');
-  try {
-    if (localStorage.getItem(SEASON_OFF_KEY) === '1') return;
-  } catch {
-    // Хранилище закрыто — выбора нет, оформление включено
-  }
-  html.setAttribute('data-season', SEASON);
-};
-
 export const SEASON_JS = `(function(){var n=Date.now();if(n<${from}||n>=${to})return;var h=document.documentElement,off=false;h.setAttribute('data-season-window','');try{off=localStorage.getItem('${SEASON_OFF_KEY}')==='1'}catch(e){}if(!off)h.setAttribute('data-season','${SEASON}')})();`;

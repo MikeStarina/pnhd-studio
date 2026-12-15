@@ -10,7 +10,6 @@ import Script from "next/script";
 import { SITE_INFO } from "@/app/constants";
 import CookieNotice from "@/components/site/cookie-notice/cookie-notice";
 import { ANALYTICS_OFF_KEY, ANALYTICS_QUIET_JS, METRIKA_ID } from "@/components/site/analytics";
-import { STAFF_HINT_KEY } from "@/components/shared-components/auth/admin-area";
 import AnalyticsGate from "@/components/site/analytics-gate";
 import { SiteGoals } from "@/components/site/site-goals";
 import ContactButton from "@/components/site/contact-button/contact-button";
@@ -23,8 +22,8 @@ import { promoActive } from "@/features/constructor/config/promo";
 import SiteFooter from "@/components/site/site-footer/site-footer";
 import { ogImageHref } from "@/components/site/links";
 import AnchorLinks from "@/components/site/anchor-links/anchor-links";
-import { SEASON_JS } from "@/components/site/season/season";
-import SeasonInit from "@/components/site/season/season-init";
+import { HEAD_MARKS_JS } from "@/components/site/head-marks/head-marks-js";
+import HeadMarks from "@/components/site/head-marks/head-marks";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -41,8 +40,9 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(SITE_INFO.domain),
     // Страница со своим openGraph заменяет этот целиком, поэтому siteName прописан и в страницах.
     openGraph: { type: "website", siteName: SITE_INFO.name, images: ogImageHref },
-    // Safari на iPhone сам делает ссылками цифры, похожие на телефон (реквизиты в подвале). Это меняет страницу до React,
-    // гидратация не сходится, и React перерисовывает всё с нуля — с потерей меток на <html>. Телефоны студии и так ссылки.
+    // Safari на iPhone сам делает ссылками то, что похоже на телефон, адрес или почту (реквизиты в подвале). Это меняет
+    // страницу до React, гидратация не сходится, и React перерисовывает всё с нуля. Телефоны и почта на сайте — ссылки,
+    // к адресу есть ссылки на карты.
     formatDetection: { telephone: false, address: false, email: false },
     verification: {
       yandex: "35381404e7bfd3a4",
@@ -60,13 +60,8 @@ export default async function RootLayout({
   return (
     <html lang="ru" suppressHydrationWarning>
       <head>
-        {/* До первой отрисовки: скрытие блоков (если скрипт появления не запустился за 3 с — показывает всё) и метки сезона */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html:
-              `document.documentElement.classList.add('js-reveal');try{if(localStorage.getItem('${STAFF_HINT_KEY}')==='1')document.documentElement.setAttribute('data-staff','')}catch(e){}setTimeout(function(){if(!window.__revealReady)document.documentElement.classList.add('reveal-all')},3000);${SEASON_JS}`,
-          }}
-        />
+        {/* До первой отрисовки: метки на <html> (см. head-marks-js) */}
+        <script dangerouslySetInnerHTML={{ __html: HEAD_MARKS_JS }} />
       </head>
       <ReduxProvider>
         <body>
@@ -78,8 +73,8 @@ export default async function RootLayout({
           <CookieNotice />
           <SiteGoals />
           <AnalyticsGate />
+          <HeadMarks />
           <RevealObserver />
-          <SeasonInit />
           <AnchorLinks />
           <AuthInit />
           <PromoBar initiallyActive={promoActive()} setting={promoBar} />
