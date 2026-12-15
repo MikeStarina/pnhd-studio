@@ -1,0 +1,52 @@
+.snow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Каждая третья звезда — салатовая, остальные белые и полупрозрачные */
+.flake {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  width: var(--size);
+  height: var(--size);
+  color: var(--color-white);
+  opacity: 0.5;
+  animation: fall var(--duration-snowfall) linear infinite;
+  animation-delay: calc(var(--duration-snowfall) * var(--delay) * -1);
+}
+
+.flake:nth-child(3n) {
+  color: var(--color-lime);
+  opacity: 0.8;
+}
+
+.flake[data-slow] {
+  animation-duration: calc(var(--duration-snowfall) * 1.4);
+  animation-delay: calc(var(--duration-snowfall) * 1.4 * var(--delay) * -1);
+}
+
+@keyframes fall {
+  from {
+    transform: translate(0, -40px) rotate(0deg);
+  }
+
+  50% {
+    transform: translate(12px, calc(var(--snow-depth, 600px) / 2)) rotate(90deg);
+  }
+
+  to {
+    transform: translate(0, var(--snow-depth, 600px)) rotate(180deg);
+  }
+}
+
+/* Без движения звёзды стоят россыпью по блоку */
+@media (prefers-reduced-motion: reduce) {
+  .flake {
+    animation: none;
+    top: calc(var(--delay) * 90%);
+  }
+}

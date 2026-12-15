@@ -6,6 +6,7 @@ import { Icon } from '@/features/constructor/ui/icons';
 import SocialLink from '../social-link';
 import { siteContacts } from '../contacts';
 import { constructorHref, contactsHref, requisitesHref } from '../links';
+import SeasonSnow from '../season/season-snow';
 import styles from './site-footer.module.css';
 
 /** Две колонки по четыре: CSS раскладывает по столбцам, поэтому порядок здесь — сверху вниз, потом вправо */
@@ -99,6 +100,7 @@ const SiteFooter: React.FC<{ year: number }> = ({ year }) => {
 
   return (
     <footer className={styles.footer} data-surface="dark" data-source="footer">
+      <SeasonSnow />
       <div className={styles.inner}>
         <div className={styles.top} data-reveal-group>
           <nav className={styles.column} aria-label="Навигация в подвале">

@@ -1,9 +1,13 @@
 /* Подвал — чёрная полоса от края до края окна; содержимое — на сетке страницы */
 .footer {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   margin-top: var(--section-gap);
   background: var(--color-ink);
   color: var(--color-white);
+  /* Новогодний «снег» за содержимым: проходит всю высоту подвала */
+  --snow-depth: 640px;
 }
 
 /* Страницы из секций во всю ширину (главная) сами задают отступы — подвал встаёт вплотную */
