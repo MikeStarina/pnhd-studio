@@ -155,8 +155,8 @@
 /* Новогодняя наклейка на углу мини-конструктора: салатовая, с поворотом, как наклейки на вещах */
 .seasonSticker {
   position: absolute;
-  top: -14px;
-  right: -10px;
+  top: var(--season-sticker-offset);
+  right: var(--season-sticker-offset);
   z-index: 1;
   margin: 0;
   padding: 10px 16px;
@@ -170,7 +170,7 @@
   line-height: 1.1;
   text-transform: uppercase;
   white-space: nowrap;
-  transform: rotate(6deg);
+  transform: rotate(var(--season-sticker-turn));
 }
 
 /* Размер — от высоты карточки, угол — правый верхний: при любой ширине карточки росчерк не дотягивается до текста внизу */

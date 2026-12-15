@@ -171,7 +171,7 @@ const SiteHeader: React.FC = () => {
           </nav>
 
           <div className={styles.actions}>
-            <SeasonToggle />
+            <SeasonToggle variant="icon" />
             {/* Номер — скрытым текстом: коллтрекинг подменяет его на странице по источнику и городу */}
             <a href={siteContacts.phoneHref} className={styles.call} title={siteContacts.phone}>
               <Icon name="call" size={20} />
@@ -270,6 +270,7 @@ const SiteHeader: React.FC = () => {
           <span>
             {siteContacts.city}, {siteContacts.hours.toLowerCase()}
           </span>
+          <SeasonToggle variant="menu" />
         </div>
       </div>
     </>

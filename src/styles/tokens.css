@@ -216,6 +216,7 @@
   /* Тень вырезанной вещи или фигуры (плитки каталога на главной): для filter: drop-shadow — повторяет контур.
      Две тени: близкая плотная сажает вещь на фон, дальняя мягкая — объём. Оттенок — от фона плитки:
      на сером — нейтральный, на салатовом — тёмно-зелёный, на синем — тёмно-синий */
+  --shadow-season-hat: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.25));
   --shadow-cutout: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.16)) drop-shadow(14px 22px 28px rgba(0, 0, 0, 0.18));
   --shadow-cutout-lime: drop-shadow(0 6px 10px rgba(46, 82, 0, 0.22)) drop-shadow(18px 28px 36px rgba(46, 82, 0, 0.28));
   --shadow-cutout-blue: drop-shadow(0 6px 10px rgba(8, 6, 90, 0.35)) drop-shadow(14px 22px 28px rgba(8, 6, 90, 0.4));
@@ -341,6 +342,11 @@
   --duration-snowfall: 14s;
   /* Огоньки в шапке загораются по одной: шаг задержки между лампочками */
   --season-bulb-stagger: 30ms;
+  /* Новогоднее оформление: свечение огоньков, поворот звезды на кнопке, наклейка на первом экране, тень колпака */
+  --season-bulb-glow: 10px;
+  --season-toggle-turn: 22deg;
+  --season-sticker-turn: 6deg;
+  --season-sticker-offset: -12px;
   /* Один круг бегущей строки */
   --marquee-duration: 40s;
   /* Меню-бургер: выезд, уход (быстрее) и шаг задержки между пунктами */

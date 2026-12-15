@@ -17,7 +17,7 @@
   border: 1px solid var(--color-ink-10);
   box-sizing: border-box;
   background: var(--color-lime);
-  box-shadow: 0 0 10px var(--color-lime);
+  box-shadow: 0 0 var(--season-bulb-glow) var(--color-lime);
   animation: blink var(--duration-twinkle) ease-in-out infinite alternate;
   transition: scale var(--duration-spring) var(--ease-spring) calc(var(--i) * var(--season-bulb-stagger));
 }
@@ -33,7 +33,7 @@
   transform: translateY(3px);
   background: var(--color-blue);
   border-color: transparent;
-  box-shadow: 0 0 10px var(--color-blue);
+  box-shadow: 0 0 var(--season-bulb-glow) var(--color-blue);
   animation-delay: calc(var(--duration-twinkle) * -1);
 }
 

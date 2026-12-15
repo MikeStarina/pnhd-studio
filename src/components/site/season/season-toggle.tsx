@@ -1,33 +1,43 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { SEASON, SEASON_OFF_KEY } from './season';
 import styles from './season-toggle.module.css';
 
-/** Кнопка в шапке: включает и выключает новогоднее оформление. Видна, только пока открыто окно сезона (CSS). */
-const SeasonToggle: React.FC = () => {
-  const [on, setOn] = useState(true);
-  useEffect(() => setOn(document.documentElement.hasAttribute('data-season')), []);
+/** Включено ли оформление — по метке на <html>, которую скрипт ставит до первой отрисовки; кнопки в шапке и в меню видят одно и то же */
+const subscribe = (onChange: () => void) => {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-season'] });
+  return () => observer.disconnect();
+};
+const isOn = () => document.documentElement.hasAttribute('data-season');
 
-  const toggle = () => {
-    const next = !on;
-    setOn(next);
-    if (next) document.documentElement.setAttribute('data-season', SEASON);
-    else document.documentElement.removeAttribute('data-season');
-    try {
-      if (next) localStorage.removeItem(SEASON_OFF_KEY);
-      else localStorage.setItem(SEASON_OFF_KEY, '1');
-    } catch {
-      // Без хранилища выбор живёт до перезагрузки страницы
-    }
-  };
+const toggle = () => {
+  const next = !isOn();
+  if (next) document.documentElement.setAttribute('data-season', SEASON);
+  else document.documentElement.removeAttribute('data-season');
+  try {
+    if (next) localStorage.removeItem(SEASON_OFF_KEY);
+    else localStorage.setItem(SEASON_OFF_KEY, '1');
+  } catch {
+    // Без хранилища выбор живёт до перезагрузки страницы
+  }
+};
+
+/**
+ * Кнопка новогоднего оформления. Видна, только пока открыто окно сезона (CSS).
+ * icon — круглая кнопка в шапке (от 400 px); menu — строка в меню-бургере (до 399 px, где в шапке нет места).
+ * Цвет и поворот звезды — от метки на <html>, а не от состояния React: так кнопка верна с первого кадра.
+ */
+const SeasonToggle: React.FC<{ variant: 'icon' | 'menu' }> = ({ variant }) => {
+  const on = useSyncExternalStore(subscribe, isOn, () => true);
 
   return (
     <button
       type="button"
-      className={styles.toggle}
+      className={variant === 'icon' ? styles.toggle : styles.menuToggle}
       aria-pressed={on}
-      aria-label="Новогоднее оформление"
-      title={on ? 'Выключить новогоднее оформление' : 'Включить новогоднее оформление'}
+      aria-label={variant === 'icon' ? 'Новогоднее оформление' : undefined}
+      title={variant === 'icon' ? (on ? 'Выключить новогоднее оформление' : 'Включить новогоднее оформление') : undefined}
       onClick={toggle}
     >
       {/* Звезда из линий-«иголок» бренда, как в углах секций */}
@@ -40,6 +50,7 @@ const SeasonToggle: React.FC = () => {
           vectorEffect="non-scaling-stroke"
         />
       </svg>
+      {variant === 'menu' && 'Новогоднее оформление'}
     </button>
   );
 };

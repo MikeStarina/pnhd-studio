@@ -137,15 +137,27 @@
   pointer-events: none;
 }
 
-/* Новый год: звезда за моделью мерцает и чуть поворачивается, рядом три маленькие звёздочки (огоньки ёлки) */
-:global(html[data-season]) .star {
+/* Новый год: звезда за моделью мерцает и чуть поворачивается, рядом три маленькие звёздочки (огоньки ёлки).
+   Мерцание идёт всегда, а его размах --star-twinkle плавно растёт и гаснет с сезоном: без резкого скачка при выключении */
+@property --star-twinkle {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.star {
   animation: star-twinkle var(--duration-twinkle) ease-in-out infinite alternate;
+  transition: --star-twinkle var(--duration-enter) var(--ease-out-soft);
+}
+
+:global(html[data-season]) .star {
+  --star-twinkle: 1;
 }
 
 @keyframes star-twinkle {
   to {
-    opacity: 0.72;
-    transform: translate(-50%, -50%) rotate(-6deg) scale(1.03);
+    opacity: calc(1 - 0.28 * var(--star-twinkle));
+    transform: translate(-50%, -50%) rotate(calc(-10.69deg + 4.69deg * var(--star-twinkle))) scale(calc(1 + 0.03 * var(--star-twinkle)));
   }
 }
 
@@ -356,7 +368,7 @@
     transition: none;
   }
 
-  :global(html[data-season]) .star,
+  .star,
   .sparkle {
     animation: none;
   }
@@ -410,6 +422,13 @@
 
 .longsleeve .img {
   filter: var(--shadow-cutout-blue);
+}
+
+/* Четыре колонки до 1199 px: маленькая плитка уже двух плашек — «В подарок» только на крупной */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .tile:not(.big) .gift {
+    display: none;
+  }
 }
 
 /* Планшет и телефон: две колонки, футболки и полоса «Весь каталог» — на всю ширину; таблетку у заголовка прячет сама шапка секции */

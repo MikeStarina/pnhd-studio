@@ -7,7 +7,8 @@
 export const SEASON = 'newyear';
 const from = Date.parse('2026-12-15T00:00:00+03:00');
 const to = Date.parse('2027-01-11T00:00:00+03:00');
-export const SEASON_OFF_KEY = 'season-off';
+// Ключ с годом: выбор «выключено» не переходит на следующий сезон
+export const SEASON_OFF_KEY = 'season-off-newyear-2026';
 
 /** Слова сезона для бегущих строк главной */
 export const SEASON_WORDS = ['Подарки к\u00a0Новому году'];
