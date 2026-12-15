@@ -4,6 +4,7 @@
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  --season-hidden-scale: 1;
 }
 
 /* Каждая третья звезда — салатовая, остальные белые и полупрозрачные */

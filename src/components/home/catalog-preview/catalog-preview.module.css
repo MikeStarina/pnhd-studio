@@ -86,7 +86,12 @@
   container-type: size;
 }
 
-/* В сезон модель ниже на 10 % плитки: колпак помещается в плитку целиком */
+/* В сезон модель ниже на 10 % плитки: колпак помещается в плитку целиком. При включении и выключении модель плавно сдвигается,
+   а колпак при включении заново падает на голову (анимация перезапускается, когда колпак снова показан) */
+.tshirt .frame {
+  transition: inset var(--duration-slow) var(--ease-out-soft);
+}
+
 :global(html[data-season]) .tshirt .frame {
   inset: -4% 0 -37%;
 }
@@ -107,7 +112,7 @@
   }
 
   .tile[data-reveal-done]:not([data-reveal]) .hat {
-    animation: hat-drop var(--duration-spring) var(--ease-spring) both;
+    animation: hat-drop var(--duration-spring) var(--ease-spring) backwards;
   }
 }
 

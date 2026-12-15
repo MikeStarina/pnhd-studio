@@ -7,6 +7,7 @@
   display: flex;
   justify-content: space-between;
   pointer-events: none;
+  --season-hidden-scale: 1;
 }
 
 .bulb {
@@ -18,6 +19,14 @@
   background: var(--color-lime);
   box-shadow: 0 0 10px var(--color-lime);
   animation: blink var(--duration-twinkle) ease-in-out infinite alternate;
+  transition: scale var(--duration-spring) var(--ease-spring) calc(var(--i) * var(--season-bulb-stagger));
+}
+
+/* Ряд проявился — лампочки загораются по одной слева направо */
+@starting-style {
+  .bulb {
+    scale: 0;
+  }
 }
 
 .bulb:nth-child(2n) {

@@ -339,6 +339,8 @@
   --duration-twinkle: 2400ms;
   /* Новогодний «снег» из звёзд: один проход звезды сверху вниз */
   --duration-snowfall: 14s;
+  /* Огоньки в шапке загораются по одной: шаг задержки между лампочками */
+  --season-bulb-stagger: 30ms;
   /* Один круг бегущей строки */
   --marquee-duration: 40s;
   /* Меню-бургер: выезд, уход (быстрее) и шаг задержки между пунктами */
@@ -480,6 +482,7 @@
     --duration-menu-in: 0ms;
     --duration-menu-out: 0ms;
     --menu-stagger: 0ms;
+    --season-bulb-stagger: 0ms;
     --duration-spring: 0ms;
     --duration-panel: 0ms;
     --duration-reveal-part: 0ms;
