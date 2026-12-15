@@ -16,6 +16,7 @@
 /* Логотип слева, меню по центру, трубка, корзина и «Нанести принт» справа.
    Справа отступ такой, чтобы круглые кнопки стояли концентрично скруглению капсулы */
 .bar {
+  position: relative;
   box-sizing: border-box;
   display: grid;
   grid-template-columns: auto 1fr auto;

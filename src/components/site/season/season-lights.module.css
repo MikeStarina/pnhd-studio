@@ -1,0 +1,63 @@
+/* Лампочки висят под нижним краем капсулы, через одну чуть ниже — как провисший провод */
+.lights {
+  position: absolute;
+  right: 48px;
+  bottom: -6px;
+  left: 48px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  --season-hidden-scale: 1;
+}
+
+.bulb {
+  width: 8px;
+  height: 11px;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  border: 1px solid var(--color-ink-10);
+  box-sizing: border-box;
+  background: var(--color-lime);
+  box-shadow: 0 0 var(--season-bulb-glow) var(--color-lime);
+  animation: blink var(--duration-twinkle) ease-in-out infinite alternate;
+  transition: scale var(--duration-spring) var(--ease-spring) calc(var(--i) * var(--season-bulb-stagger));
+}
+
+/* Ряд проявился — лампочки загораются по одной слева направо */
+@starting-style {
+  .bulb {
+    scale: 0;
+  }
+}
+
+.bulb:nth-child(2n) {
+  transform: translateY(3px);
+  background: var(--color-blue);
+  border-color: transparent;
+  box-shadow: 0 0 var(--season-bulb-glow) var(--color-blue);
+  animation-delay: calc(var(--duration-twinkle) * -1);
+}
+
+@keyframes blink {
+  from {
+    opacity: 0.35;
+    box-shadow: none;
+  }
+}
+
+/* Телефон: капсула уже — лампочек меньше */
+@media (max-width: 599px) {
+  .lights {
+    right: 32px;
+    left: 32px;
+  }
+
+  .bulb:nth-child(n + 15) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bulb {
+    animation: none;
+  }
+}

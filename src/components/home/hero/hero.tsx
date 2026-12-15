@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Icon } from '@/features/constructor/ui/icons';
 import { constructorHref } from '../../site/links';
 import MoreLink from '../more-link/more-link';
+import SeasonSnow from '../../site/season/season-snow';
 import styles from './hero.module.css';
 
 /** Вещи мини-конструктора: мокап из конструктора и белый вариант из каталога, с которым он откроется. */
@@ -35,6 +36,7 @@ const Hero: React.FC = () => {
           </h1>
 
           <aside className={styles.about}>
+            <SeasonSnow />
             <img src="/home/scribble-asterisk.svg" alt="" className={styles.aboutScribble} />
             <Link href="/#about" className={styles.aboutPill}>
               Производство с&nbsp;2015&nbsp;года
@@ -48,6 +50,9 @@ const Hero: React.FC = () => {
 
         <div className={styles.bottom} data-reveal-group>
           <div className={styles.mini}>
+            <p className={styles.seasonSticker} data-seasonal>
+              Подарок к&nbsp;Новому году
+            </p>
             <div className={styles.miniChips} role="radiogroup" aria-label="Вещь для принта">
               {picks.map((item) => (
                 <button

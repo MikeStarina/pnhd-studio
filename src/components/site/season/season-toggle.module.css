@@ -1,0 +1,109 @@
+/* Круглая кнопка как «Позвонить» и корзина. Вне окна сезона её нет, до 399 px — тоже: в шапке не хватает места */
+.toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  transition:
+    background-color var(--duration) var(--ease),
+    transform var(--duration-press) var(--ease);
+}
+
+@media (min-width: 400px) {
+  :global(html[data-season-window]) .toggle {
+    display: inline-flex;
+  }
+}
+
+.toggle:hover {
+  background: var(--color-stage);
+}
+
+.toggle:active {
+  transform: scale(0.94);
+}
+
+.toggle:focus-visible,
+.menuToggle:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* Включено — салатовая, как метка корзины */
+:global(html[data-season]) .toggle {
+  background: var(--color-lime);
+}
+
+:global(html[data-season]) .toggle:hover {
+  background: var(--color-lime-hover);
+}
+
+.star {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  transition: transform var(--duration-slow) var(--ease-out-soft);
+}
+
+/* Включено — звезда повёрнута на поллуча */
+:global(html[data-season]) .star {
+  transform: rotate(var(--season-toggle-turn));
+}
+
+/* Строка в меню-бургере: как контакты меню, звезда в салатовом кружке, когда включено */
+.menuToggle {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-m);
+  cursor: pointer;
+}
+
+@media (max-width: 399px) {
+  :global(html[data-season-window]) .menuToggle {
+    display: inline-flex;
+  }
+}
+
+.menuToggle .star {
+  box-sizing: border-box;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 9px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  transition:
+    transform var(--duration-slow) var(--ease-out-soft),
+    background-color var(--duration) var(--ease);
+}
+
+:global(html[data-season]) .menuToggle .star {
+  background: var(--color-lime);
+}
+
+/* Касание пальцем: зона нажатия не меньше --tap-target, как у соседних кнопок шапки */
+@media (max-width: 1279px), (hover: none) {
+  .toggle {
+    position: relative;
+  }
+
+  .toggle::after {
+    content: '';
+    position: absolute;
+    inset: calc(max(0px, var(--tap-target) - 100%) / -2) 0;
+  }
+}

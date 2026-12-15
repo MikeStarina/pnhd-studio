@@ -261,3 +261,30 @@ blockquote {
 :root:has([data-promo-bar]) {
   --promo-bar-space: var(--promo-bar-height);
 }
+
+/* Сезонное оформление (src/components/site/season): блоки с data-seasonal видны, только пока на <html> стоит data-season.
+   Появляются при загрузке и по кнопке в шапке: прозрачность и масштаб на пружине; уходят быстрее, display гаснет в конце ухода.
+   Блок, которому масштаб не к лицу (слой снега, ряд огоньков), задаёт --season-hidden-scale: 1 */
+[data-seasonal] {
+  transition:
+    opacity var(--duration-enter) var(--ease-out-soft),
+    scale var(--duration-spring) var(--ease-spring),
+    display var(--duration-spring) allow-discrete;
+}
+
+html:not([data-season]) [data-seasonal] {
+  display: none !important;
+  opacity: 0;
+  scale: var(--season-hidden-scale, 0.85);
+  transition:
+    opacity var(--duration-exit) var(--ease-in),
+    scale var(--duration-exit) var(--ease-in),
+    display var(--duration-exit) allow-discrete;
+}
+
+@starting-style {
+  html[data-season] [data-seasonal] {
+    opacity: 0;
+    scale: var(--season-hidden-scale, 0.85);
+  }
+}

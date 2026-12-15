@@ -23,6 +23,7 @@ import { promoActive } from "@/features/constructor/config/promo";
 import SiteFooter from "@/components/site/site-footer/site-footer";
 import { ogImageHref } from "@/components/site/links";
 import AnchorLinks from "@/components/site/anchor-links/anchor-links";
+import { SEASON_JS } from "@/components/site/season/season";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -55,11 +56,11 @@ export default async function RootLayout({
   return (
     <html lang="ru" suppressHydrationWarning>
       <head>
-        {/* Включает скрытие блоков до первой отрисовки; если скрипт появления не запустился за 3 с — показывает всё */}
+        {/* До первой отрисовки: скрытие блоков (если скрипт появления не запустился за 3 с — показывает всё) и метки сезона */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              `document.documentElement.classList.add('js-reveal');try{if(localStorage.getItem('${STAFF_HINT_KEY}')==='1')document.documentElement.setAttribute('data-staff','')}catch(e){}setTimeout(function(){if(!window.__revealReady)document.documentElement.classList.add('reveal-all')},3000);`,
+              `document.documentElement.classList.add('js-reveal');try{if(localStorage.getItem('${STAFF_HINT_KEY}')==='1')document.documentElement.setAttribute('data-staff','')}catch(e){}setTimeout(function(){if(!window.__revealReady)document.documentElement.classList.add('reveal-all')},3000);${SEASON_JS}`,
           }}
         />
       </head>

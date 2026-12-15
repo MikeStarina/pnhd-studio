@@ -80,6 +80,53 @@
   filter: var(--shadow-cutout-lime);
 }
 
+/* Колпак на модели. Фото вписано в рамку по высоте и прижато к верху (ширина рамки всегда больше),
+   поэтому место и размер колпака заданы в долях высоты рамки (cqh) и одинаковы на любой ширине */
+.tshirt .frame {
+  container-type: size;
+}
+
+/* В сезон модель ниже на 10 % плитки: колпак помещается в плитку целиком. При включении и выключении модель плавно сдвигается,
+   а колпак при включении заново падает на голову (анимация перезапускается, когда колпак снова показан) */
+.tshirt .frame {
+  transition: inset var(--duration-slow) var(--ease-out-soft);
+}
+
+:global(html[data-season]) .tshirt .frame {
+  inset: -4% 0 -37%;
+}
+
+.hat {
+  top: 6.6cqh;
+  left: 50%;
+  width: 18cqh;
+  transform: translateX(-46%) rotate(-8deg);
+  transform-origin: 50% 85%;
+}
+
+/* Колпак падает на голову с отскоком, когда плитка закончила появляться при прокрутке:
+   site/reveal держит data-reveal, пока идёт переход плитки, и снимает его в конце (data-reveal-done остаётся) */
+@media (prefers-reduced-motion: no-preference) {
+  :global(.js-reveal:not(.reveal-all)) .tile[data-reveal] .hat {
+    opacity: 0;
+  }
+
+  .tile[data-reveal-done]:not([data-reveal]) .hat {
+    animation: hat-drop var(--duration-spring) var(--ease-spring) backwards;
+  }
+}
+
+@keyframes hat-drop {
+  from {
+    opacity: 0;
+    transform: translateX(-46%) translateY(-70%) rotate(-28deg);
+  }
+
+  25% {
+    opacity: 1;
+  }
+}
+
 .star {
   position: absolute;
   left: 11%;
@@ -88,6 +135,99 @@
   height: auto;
   transform: translate(-50%, -50%) rotate(-10.69deg);
   pointer-events: none;
+}
+
+/* Новый год: звезда за моделью мерцает и чуть поворачивается, рядом три маленькие звёздочки (огоньки ёлки).
+   Мерцание идёт всегда, а его размах --star-twinkle плавно растёт и гаснет с сезоном: без резкого скачка при выключении */
+@property --star-twinkle {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.star {
+  animation: star-twinkle var(--duration-twinkle) ease-in-out infinite alternate;
+  transition: --star-twinkle var(--duration-enter) var(--ease-out-soft);
+}
+
+:global(html[data-season]) .star {
+  --star-twinkle: 1;
+}
+
+@keyframes star-twinkle {
+  to {
+    opacity: calc(1 - 0.28 * var(--star-twinkle));
+    transform: translate(-50%, -50%) rotate(calc(-10.69deg + 4.69deg * var(--star-twinkle))) scale(calc(1 + 0.03 * var(--star-twinkle)));
+  }
+}
+
+.sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sparkle {
+  position: absolute;
+  width: 9%;
+  height: auto;
+  transform: translate(-50%, -50%);
+  animation: sparkle var(--duration-twinkle) ease-in-out infinite alternate;
+}
+
+.sparkle:nth-child(1) {
+  left: 78%;
+  top: 16%;
+}
+
+.sparkle:nth-child(2) {
+  left: 88%;
+  top: 44%;
+  width: 6%;
+  animation-delay: calc(var(--duration-twinkle) * -0.6);
+}
+
+.sparkle:nth-child(3) {
+  left: 70%;
+  top: 34%;
+  width: 4.5%;
+  animation-delay: calc(var(--duration-twinkle) * -1.2);
+}
+
+@keyframes sparkle {
+  from {
+    opacity: 0.25;
+    transform: translate(-50%, -50%) scale(0.7) rotate(0deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(20deg);
+  }
+}
+
+/* «В подарок» — синяя плашка в правом верхнем углу фото, в пару к белой «N моделей» */
+.gift {
+  position: absolute;
+  top: var(--tile-chip-inset);
+  right: var(--tile-chip-inset);
+  display: flex;
+  align-items: center;
+  min-height: var(--tile-dot);
+  padding: var(--tile-chip-pad) var(--tile-chip-inset);
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  background: var(--color-blue);
+  color: var(--color-white);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.big .gift {
+  font-size: var(--text-xs);
 }
 
 /* «N моделей» — белая плашка в левом верхнем углу фото */
@@ -227,6 +367,11 @@
   .arrow {
     transition: none;
   }
+
+  .star,
+  .sparkle {
+    animation: none;
+  }
 }
 
 .empty {
@@ -279,6 +424,13 @@
   filter: var(--shadow-cutout-blue);
 }
 
+/* Четыре колонки до 1199 px: маленькая плитка уже двух плашек — «В подарок» только на крупной */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .tile:not(.big) .gift {
+    display: none;
+  }
+}
+
 /* Планшет и телефон: две колонки, футболки и полоса «Весь каталог» — на всю ширину; таблетку у заголовка прячет сама шапка секции */
 @media (max-width: 1023px) {
   .bento {
@@ -305,6 +457,11 @@
   .big .photo {
     aspect-ratio: 536 / 572;
     --star-width: 152%;
+  }
+
+  /* В узкой плитке «В подарок» не помещается рядом с «N моделей» — остаётся только на крупной */
+  .tile:not(.big) .gift {
+    display: none;
   }
 
   /* Узкая плитка: сверху место под плашку «N моделей», вещь не уходит под неё */

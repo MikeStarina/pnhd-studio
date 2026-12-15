@@ -7,6 +7,8 @@ import { Icon } from '@/features/constructor/ui/icons';
 import { siteContacts, siteNav } from '../contacts';
 import { businessSiteHref, constructorHref } from '../links';
 import { catalogMenu, methodsMenu, type NavLink } from '../nav-menu';
+import SeasonToggle from '../season/season-toggle';
+import SeasonLights from '../season/season-lights';
 import styles from './site-header.module.css';
 
 /** Порядковый номер пункта меню: по нему CSS задаёт задержку появления (пункты выезжают друг за другом). */
@@ -127,6 +129,7 @@ const SiteHeader: React.FC = () => {
     <>
       <header ref={header} className={styles.header} data-source="header">
         <div className={styles.bar}>
+          <SeasonLights />
           <Link href="/" className={styles.logo} aria-label="Пинхэд Студия — на главную">
             <img src="/brand/logo-ru.svg" alt="" width={192} height={28} />
           </Link>
@@ -168,6 +171,7 @@ const SiteHeader: React.FC = () => {
           </nav>
 
           <div className={styles.actions}>
+            <SeasonToggle variant="icon" />
             {/* Номер — скрытым текстом: коллтрекинг подменяет его на странице по источнику и городу */}
             <a href={siteContacts.phoneHref} className={styles.call} title={siteContacts.phone}>
               <Icon name="call" size={20} />
@@ -266,6 +270,7 @@ const SiteHeader: React.FC = () => {
           <span>
             {siteContacts.city}, {siteContacts.hours.toLowerCase()}
           </span>
+          <SeasonToggle variant="menu" />
         </div>
       </div>
     </>

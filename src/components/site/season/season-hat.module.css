@@ -1,0 +1,22 @@
+.hat {
+  position: absolute;
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+  filter: var(--shadow-season-hat);
+}
+
+.cone {
+  fill: var(--color-season-red);
+}
+
+/* Тень на изгибе колпака */
+.fold {
+  fill: var(--color-season-red-dark);
+}
+
+.fur {
+  fill: var(--color-white);
+  stroke: var(--color-ink-10);
+  stroke-width: 2;
+}

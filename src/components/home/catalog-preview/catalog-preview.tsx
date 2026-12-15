@@ -8,6 +8,7 @@ import { modelsWord, rub, sortForShop } from '@/components/catalog/data';
 import Section from '../section/section';
 import SectionHead from '../section-head/section-head';
 import MoreLink from '../more-link/more-link';
+import SeasonHat from '@/components/site/season/season-hat';
 import styles from './catalog-preview.module.css';
 
 /** Плитки по порядку: футболки — крупная слева, остальные — сетка 2×2 справа. Фото — вырезки из макета, число моделей и цена — из каталога */
@@ -51,6 +52,13 @@ const CatalogPreview: React.FC = async () => {
                     {tile.type === 'tshirt' && (
                       <Image src="/home/catalog/star-burst.svg" alt="" width={814} height={783} className={styles.star} />
                     )}
+                    {tile.type === 'tshirt' && (
+                      <span className={styles.sparkles} data-seasonal aria-hidden="true">
+                        {[0, 1, 2].map((i) => (
+                          <Image key={i} src="/home/catalog/star-burst.svg" alt="" width={814} height={783} className={styles.sparkle} />
+                        ))}
+                      </span>
+                    )}
                     <span className={styles.frame}>
                       <Image
                         src={tile.photo}
@@ -59,6 +67,10 @@ const CatalogPreview: React.FC = async () => {
                         sizes={tile.type === 'tshirt' ? '(max-width: 1023px) 100vw, 45vw' : '(max-width: 1023px) 50vw, 23vw'}
                         className={styles.img}
                       />
+                      {tile.type === 'tshirt' && <SeasonHat className={styles.hat} />}
+                    </span>
+                    <span className={styles.gift} data-seasonal>
+                      В&nbsp;подарок
                     </span>
                     <span className={styles.models}>
                       {tile.products.length}&nbsp;{modelsWord(tile.products.length)}
