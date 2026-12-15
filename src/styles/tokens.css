@@ -6,6 +6,9 @@
   --color-lime: #b4fb53;
   --color-blue: #1d19ea;
   --color-orange: #ff9e42;
+  /* Новогодний колпак (src/components/site/season): единственный красный на сайте, только в сезон */
+  --color-season-red: #e0262b;
+  --color-season-red-dark: #b5161c;
   /* Наведение на салатовую кнопку (на тёмном фоне) */
   --color-lime-hover: #8aea00;
   /* Низ салатового градиента карточки конструктора на первом экране */

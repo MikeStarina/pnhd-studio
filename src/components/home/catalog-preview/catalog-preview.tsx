@@ -8,6 +8,7 @@ import { modelsWord, rub, sortForShop } from '@/components/catalog/data';
 import Section from '../section/section';
 import SectionHead from '../section-head/section-head';
 import MoreLink from '../more-link/more-link';
+import SeasonHat from '@/components/site/season/season-hat';
 import styles from './catalog-preview.module.css';
 
 /** Плитки по порядку: футболки — крупная слева, остальные — сетка 2×2 справа. Фото — вырезки из макета, число моделей и цена — из каталога */
@@ -66,6 +67,7 @@ const CatalogPreview: React.FC = async () => {
                         sizes={tile.type === 'tshirt' ? '(max-width: 1023px) 100vw, 45vw' : '(max-width: 1023px) 50vw, 23vw'}
                         className={styles.img}
                       />
+                      {tile.type === 'tshirt' && <SeasonHat className={styles.hat} />}
                     </span>
                     <span className={styles.gift} data-seasonal>
                       В&nbsp;подарок

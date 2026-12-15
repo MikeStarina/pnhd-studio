@@ -80,6 +80,48 @@
   filter: var(--shadow-cutout-lime);
 }
 
+/* Колпак на модели. Фото вписано в рамку по высоте и прижато к верху (ширина рамки всегда больше),
+   поэтому место и размер колпака заданы в долях высоты рамки (cqh) и одинаковы на любой ширине */
+.tshirt .frame {
+  container-type: size;
+}
+
+/* В сезон модель ниже на 10 % плитки: колпак помещается в плитку целиком */
+:global(html[data-season]) .tshirt .frame {
+  inset: -4% 0 -37%;
+}
+
+.hat {
+  top: 6.6cqh;
+  left: 50%;
+  width: 18cqh;
+  transform: translateX(-46%) rotate(-8deg);
+  transform-origin: 50% 85%;
+}
+
+/* Колпак падает на голову с отскоком, когда плитка закончила появляться при прокрутке:
+   site/reveal держит data-reveal, пока идёт переход плитки, и снимает его в конце (data-reveal-done остаётся) */
+@media (prefers-reduced-motion: no-preference) {
+  :global(.js-reveal:not(.reveal-all)) .tile[data-reveal] .hat {
+    opacity: 0;
+  }
+
+  .tile[data-reveal-done]:not([data-reveal]) .hat {
+    animation: hat-drop var(--duration-spring) var(--ease-spring) both;
+  }
+}
+
+@keyframes hat-drop {
+  from {
+    opacity: 0;
+    transform: translateX(-46%) translateY(-70%) rotate(-28deg);
+  }
+
+  25% {
+    opacity: 1;
+  }
+}
+
 .star {
   position: absolute;
   left: 11%;
