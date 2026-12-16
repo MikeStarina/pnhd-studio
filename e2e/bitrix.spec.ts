@@ -236,6 +236,27 @@ test('принт крупнее самого большого формата: в
   expect(text).toMatch(/<b>⚠️ Проверить<\/b><br>Перед: принт крупнее формата A3\+ — цену подтвердить с клиентом<br><br><b>Позиция<\/b>/);
 });
 
+test('нечёткая картинка: в «Проверить» — разрешение стороны и выбор клиента с оформления', async ({ page }) => {
+  test.skip(!process.env.BITRIX_STUB_LOG, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');
+
+  await page.route(/mc\.yandex\.ru/, (r) => r.abort());
+  await openConstructor(page);
+  await uploadImage(page, 'small.png', solidPng(200, 200, [230, 20, 20]));
+  await addToCart(page, { M: 1 });
+  await fillCheckout(page);
+  await page.getByRole('group', { name: 'Как печатать нечёткую картинку' }).getByText(/^Студия поможет с\sфайлом$/).click();
+  const number = await acceptedNumber(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks\?from=checkout$/, { timeout: 60_000 });
+  const n = await number();
+  await delivered(n);
+
+  const calls = (await readFile(process.env.BITRIX_STUB_LOG!, 'utf8')).trim().split('\n')
+    .map((l) => JSON.parse(l) as { method: string; body: { fields: Record<string, unknown> } });
+  const text = String(calls.find((c) => c.method === 'crm.deal.add' && c.body.fields.UF_CRM_1700558521016 === n)!.body.fields.COMMENTS);
+  expect(text).toMatch(/<b>⚠️ Проверить<\/b><br>Перед: картинка \d+ dpi, принт выйдет нечётким<br>Клиент просит помочь с макетом — связаться до печати<br><br>/);
+});
+
 test('файлы заявки идут в сделку тремя комментариями: файлы клиента, одна картинка макетов, PDF печати; без JSON и PNG печати', async ({ page }) => {
   const log = process.env.BITRIX_STUB_LOG;
   test.skip(!log, 'нужна заглушка Битрикса: npx playwright test -c playwright.bitrix.config.ts');

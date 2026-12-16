@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { openConstructor, solidPng, uploadImage } from './helpers';
+import { addToCart, fillCheckout, openConstructor, solidPng, uploadImage } from './helpers';
 
 const LOW = 'Файл маленький для такого размера';
 const SOFT = 'Разрешение чуть ниже идеального';
@@ -49,4 +49,31 @@ test('крупная картинка: предупреждения нет', asy
   await expect(page.getByTestId('quality-warn')).toHaveCount(0);
   await expect(page.getByText(LOW)).toHaveCount(0);
   await expect(page.getByText(SOFT)).toHaveCount(0);
+});
+
+test('оформление: при нечёткой картинке нужно выбрать, как печатать, без выбора заказ не уходит', async ({ page }) => {
+  await openConstructor(page);
+  await uploadImage(page, 'small.png', solidPng(200, 200, [230, 20, 20]));
+  await addToCart(page, { M: 1 });
+  await fillCheckout(page);
+
+  const group = page.getByRole('group', { name: 'Как печатать нечёткую картинку' });
+  await expect(group).toContainText(/принта:\sперед\s—\s\d+\sdpi,/);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(group.getByText('Выбери, как печатать')).toBeVisible();
+  await expect(page).toHaveURL(/\/checkout$/);
+
+  await group.getByText(/^Печатать как\sесть$/).click();
+  await expect(group.getByLabel(/Печатать как\sесть/)).toBeChecked();
+  await expect(group.getByText('Выбери, как печатать')).toHaveCount(0);
+});
+
+test('оформление: крупная картинка — выбора, как печатать, нет', async ({ page }) => {
+  await openConstructor(page);
+  await uploadImage(page, 'large.png', solidPng(4000, 4000, [20, 160, 20]));
+  await addToCart(page, { M: 1 });
+  await fillCheckout(page);
+
+  await expect(page.getByLabel(/согласие\sна\sобработку/)).toBeChecked();
+  await expect(page.getByRole('group', { name: 'Как печатать нечёткую картинку' })).toHaveCount(0);
 });

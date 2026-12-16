@@ -134,6 +134,22 @@
   color: var(--color-error);
 }
 
+/* Вопрос внутри шага: своя подпись капсом, подсказка и варианты, без рамки и отступов fieldset */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group > legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+
 /* Выбор способа получения: две карточки-радиокнопки, выбранная — чёрная рамка и салатовая точка */
 .choices {
   display: grid;

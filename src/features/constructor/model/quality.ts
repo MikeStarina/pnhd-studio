@@ -19,6 +19,9 @@ export type PrintQuality = 'low' | 'soft' | 'ok';
 
 export const qualityOf = (dpi: number): PrintQuality => (dpi < MIN_DPI ? 'low' : dpi < SOFT_DPI ? 'soft' : 'ok');
 
+/** Что клиент выбрал на оформлении для картинки ниже MIN_DPI: студия поможет с файлом или печатать как есть. */
+export type LowQualityChoice = 'help' | 'as_is';
+
 /** Тексты предупреждений о качестве; dpi показываем в скобках. */
 export const qualityMessage = (q: Exclude<PrintQuality, 'ok'>, dpi: number): string =>
   q === 'low'

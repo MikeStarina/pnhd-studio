@@ -5,7 +5,8 @@ import { useAppSelector, useAppDispatch } from '@/redux/redux-hooks';
 import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
 import { clearSavedCart } from '@/redux/cart-persist';
 import { useDesignPrices } from '@/features/constructor/cart/useDesignPrice';
-import { buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders } from '@/features/constructor/cart/sendDesign';
+import { blurrySides, buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders } from '@/features/constructor/cart/sendDesign';
+import type { LowQualityChoice } from '@/features/constructor/model/quality';
 import { flushFailures, reportFailure, type Failure, type FailureStage } from './failure-report';
 import { deleteDesignAssets, getAsset } from '@/features/constructor/cart/assets';
 import type { CartDesign } from '@/features/constructor/cart/types';
@@ -177,6 +178,7 @@ const FIELD_IDS: Record<keyof TCheckoutErrors, string> = {
   point: 'checkout-point',
   feedback: 'checkout-feedback',
   printFiles: 'checkout-print-files',
+  lowQuality: 'checkout-low-quality',
   promo: 'checkout-promo',
   agree: 'checkout-agree',
 };
@@ -184,8 +186,11 @@ const FIELD_IDS: Record<keyof TCheckoutErrors, string> = {
 /**
  * feedback: null — отзыв не нужен (нет изделия по акции), строка — обязателен.
  * printFiles: null — файлы не нужны (нет изделия с принтом), иначе хотя бы один обязателен.
+ * lowQuality: undefined — нечётких картинок нет, null — есть, а выбора нет.
  */
-const validate = (cart: TCartState, agree: boolean, feedback: string | null, printFiles: File[] | null): TCheckoutErrors => {
+const validate = (
+  cart: TCartState, agree: boolean, feedback: string | null, printFiles: File[] | null, lowQuality: LowQualityChoice | null | undefined,
+): TCheckoutErrors => {
   const { userData, isDelivery, deliveryParams } = cart;
   // Доставку СДЭК считаем по товарам каталога; без них её рассчитает менеджер.
   const waitingPrice = isDelivery && Boolean(cart.order?.length) && deliveryParams.validDeliveryPoint
@@ -209,6 +214,7 @@ const validate = (cart: TCartState, agree: boolean, feedback: string | null, pri
     ...(waitingPrice ? { point: 'Дождись расчёта доставки' } : {}),
     ...(feedback === null || feedback.trim() ? {} : { feedback: PROMO_TEXT.commentError }),
     ...(printFiles === null || printFiles.length ? {} : { printFiles: 'Приложи файлы для\u00a0печати' }),
+    ...(lowQuality === null ? { lowQuality: 'Выбери, как печатать' } : {}),
     // Код в поле без «Применить» скидки не даёт: молча оформить заказ без неё нельзя.
     ...(cart.user_promocode.trim() && !cart.validPromoCode.name ? { promo: 'Нажми «Применить» или\u00a0очисти поле' } : {}),
     ...(agree ? {} : { agree: 'Отметь согласие на\u00a0обработку персональных данных, иначе заказ не\u00a0отправить' }),
@@ -237,6 +243,12 @@ const designContacts = (cart: TCartState, catalogOrderId: string | undefined, fe
   };
 };
 
+/** Варианты для картинки ниже 150 dpi: первый — то, что советуем. Цену правки не называем — её скажет менеджер. */
+const LOW_QUALITY_CHOICES: Array<{ value: LowQualityChoice; title: string; note: string }> = [
+  { value: 'help', title: 'Студия поможет с\u00a0файлом', note: 'Менеджер свяжется и\u00a0подскажет, как сделать картинку чётче' },
+  { value: 'as_is', title: 'Печатать как\u00a0есть', note: 'Принт выйдет менее чётким, чем на\u00a0экране' },
+];
+
 const CheckoutPage: React.FC = () => {
   const dispatch = useAppDispatch();
   const cart = useAppSelector((store) => store.cart);
@@ -252,6 +264,9 @@ const CheckoutPage: React.FC = () => {
   const [agree, setAgree] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [printFiles, setPrintFiles] = useState<File[]>([]);
+  const [lowQuality, setLowQuality] = useState<LowQualityChoice | null>(null);
+  const blurry = designs.flatMap((design) => blurrySides(design).map(({ side, dpi }) =>
+    `${designs.length > 1 ? `${design.garment.name}, ` : ''}${SIDE_LABEL[side].toLowerCase()}\u00a0— ${dpi}\u00a0dpi`));
   // Акция: изделие из конструктора дешевле — отзыв о конструкторе обязателен (config/promo.ts).
   const feedbackNeeded = designs.some((design) => promoAppliesTo(design.garment.type));
   const [errors, setErrors] = useState<TCheckoutErrors>({});
@@ -300,7 +315,7 @@ const CheckoutPage: React.FC = () => {
 
   const send = async () => {
     if (sending.current) return;
-    const found = validate(cart, agree, feedbackNeeded ? feedback : null, designs.length ? printFiles : null);
+    const found = validate(cart, agree, feedbackNeeded ? feedback : null, designs.length ? printFiles : null, blurry.length ? lowQuality : undefined);
     setErrors(found);
     const first = (Object.keys(FIELD_IDS) as Array<keyof TCheckoutErrors>).find((key) => found[key]);
     if (first) {
@@ -360,7 +375,7 @@ const CheckoutPage: React.FC = () => {
         const withFiles = waiting[0].id === designs[0].id;
         const built = await buildDesignOrder(
           waiting, designContacts(cart, done.catalog, feedback, !withFiles && printFiles.length ? done.designs.get(designs[0].id) : undefined), number,
-          withFiles ? printFiles : [], validPromoCode.name,
+          withFiles ? printFiles : [], validPromoCode.name, blurry.length && lowQuality ? lowQuality : undefined,
         );
         stage = 'send';
         const accepted = await sendDesignOrder(built);
@@ -521,6 +536,41 @@ const CheckoutPage: React.FC = () => {
                   files={printFiles} onChange={setPrintFiles} disabled={busy}
                   inputId={FIELD_IDS.printFiles} error={errors.printFiles}
                 />
+                {blurry.length > 0 && (
+                  <fieldset
+                    className={form.group}
+                    aria-describedby={errors.lowQuality ? 'checkout-low-quality-hint checkout-low-quality-error' : 'checkout-low-quality-hint'}
+                  >
+                    <legend className={form.label}>Как печатать нечёткую картинку</legend>
+                    <p id="checkout-low-quality-hint" className={form.hint}>
+                      Картинка мелкая для размера принта: {blurry.join('; ')}, а&nbsp;для чёткой печати нужно от&nbsp;150&nbsp;dpi.
+                      Можно приложить файл крупнее в&nbsp;поле выше.
+                    </p>
+                    <div className={form.choices}>
+                      {LOW_QUALITY_CHOICES.map((choice, i) => (
+                        <label key={choice.value} className={form.choice}>
+                          <input
+                            type="radio" name="low-quality" className={form.radio}
+                            id={i ? undefined : FIELD_IDS.lowQuality}
+                            checked={lowQuality === choice.value}
+                            onChange={() => {
+                              setLowQuality(choice.value);
+                              setErrors(({ lowQuality: _, ...rest }) => rest);
+                            }}
+                          />
+                          <span className={form.dot} aria-hidden="true" />
+                          <span className={form.choiceText}>
+                            <span className={form.choiceTitle}>{choice.title}</span>
+                            <span className={form.choiceNote}>{choice.note}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                    {errors.lowQuality && (
+                      <p id="checkout-low-quality-error" className={form.error}>{errors.lowQuality}</p>
+                    )}
+                  </fieldset>
+                )}
               </fieldset>
             )}
           </div>
