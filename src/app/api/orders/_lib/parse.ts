@@ -12,6 +12,7 @@ import { printPdf } from './print-pdf';
 import { findOrder } from './store';
 import { telegramNick } from '@/app/utils/telegram';
 import { isOrderNote } from '@/features/constructor/config/order-notes';
+import { MIN_DPI } from '@/features/constructor/model/quality';
 
 /** Проверенная заявка: всё, что пришло от клиента, обрезано и приведено к типам. */
 export interface Order {
@@ -171,6 +172,13 @@ const FILE_RULES: Array<{ key: RegExp; types: string[]; maxMb: number; kind: Fil
 const rub = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
 /** Цвета в каталоге со строчной буквы («черный»), в начале строки — с заглавной. */
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Строка для менеджера под нечёткими картинками: что клиент выбрал на оформлении. none — заявка без выбора (старая вкладка). */
+const LOW_QUALITY_NOTE = {
+  help: 'Клиент просит помочь с макетом — связаться до печати',
+  as_is: 'Клиент выбрал печатать как есть, о нечёткости предупреждён',
+  none: 'Клиент не выбрал, как печатать, — уточнить до печати',
+} as const;
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const obj = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -437,9 +445,18 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
   const { total, totals, promocode, promocodeWarning } = await applyPromocode(
     str(raw.promocode, 40), pricedItems.map((p) => ({ total: p.total, type: p.garmentType })),
   );
+  // Разрешение считает конструктор у клиента: это подсказка менеджеру, а не проверка, поэтому заказ не отклоняем.
+  const blurry = pricedItems.flatMap((p) => p.sides.flatMap((x) => {
+    const dpi = p.sourceDpi[x.side];
+    return dpi !== undefined && dpi < MIN_DPI
+      ? [`${multi ? `${p.garmentName}: ` : ''}${cap(SIDE_NAME[x.side])}: картинка ${dpi} dpi, принт выйдет нечётким`]
+      : [];
+  }));
+  const choice = raw.lowQuality === 'help' || raw.lowQuality === 'as_is' ? raw.lowQuality : 'none';
   const warnings = [
     ...pricedItems.flatMap((p) => p.sides.filter((x) => x.oversize).map((x) =>
       `${multi ? `${p.garmentName}: ` : ''}${cap(SIDE_NAME[x.side])}: принт крупнее формата ${x.format} — цену подтвердить с клиентом`)),
+    ...(blurry.length ? [...blurry, LOW_QUALITY_NOTE[choice]] : []),
     ...(promocodeWarning ? [promocodeWarning] : []),
   ];
   const items = pricedItems.map((p, k): OrderItem => ({

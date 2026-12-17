@@ -5,7 +5,7 @@ import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
 import { formatPhone } from '@/components/site/phone';
 import form from '../form/form.module.css';
 
-export type TCheckoutErrors = Partial<Record<'name' | 'surname' | 'phone' | 'email' | 'telegram' | 'city' | 'point' | 'feedback' | 'printFiles' | 'promo' | 'agree', string>>;
+export type TCheckoutErrors = Partial<Record<'name' | 'surname' | 'phone' | 'email' | 'telegram' | 'city' | 'point' | 'feedback' | 'printFiles' | 'lowQuality' | 'promo' | 'agree', string>>;
 
 const FIELDS = [
   { key: 'name', label: 'Имя', type: 'text', autoComplete: 'given-name', placeholder: 'Как\u00a0к\u00a0тебе обращаться' },

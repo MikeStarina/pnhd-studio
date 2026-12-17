@@ -4,9 +4,9 @@ import { getUtm } from '../analytics/utm';
 import { fetchCatalog } from '../api/catalog';
 import { printAreaFor } from '../config/print-areas';
 import { calcPrice, priceVariants } from '../model/pricing';
-import { imageDpi } from '../model/quality';
+import { imageDpi, MIN_DPI, type LowQualityChoice } from '../model/quality';
 import { visibleLayers } from '../model/visibility';
-import type { Garment, OrderContacts, Side } from '../model/types';
+import type { OrderContacts, Side } from '../model/types';
 import { buildOrderPdf, type OrderPdfData } from '../pdf/orderPdf';
 import { getAsset } from './assets';
 import type { CartDesign } from './types';
@@ -23,9 +23,11 @@ const ENDPOINT = '/api/orders';
  * `number` — номер заявки (issueNumber): он печатается в PDF, и по нему сервер узнаёт повтор той же заявки.
  * `printFiles` — файлы для печати, которые клиент приложил на оформлении.
  * `promocode` — код с оформления: сервер проверит его сам и снизит сумму заявки.
+ * `lowQuality` — выбор клиента, если картинка ниже MIN_DPI (blurrySides): менеджер увидит его в «Проверить».
  */
 export async function buildDesignOrder(
   designs: CartDesign[], contacts: OrderContacts, number: string, printFiles: File[] = [], promocode = '',
+  lowQuality?: LowQualityChoice,
 ): Promise<{ number: string; form: FormData }> {
   const catalog = await fetchCatalog();
   const parts = designs.map((design) => {
@@ -91,20 +93,18 @@ export async function buildDesignOrder(
     garment: { id: garment.id, name: garment.name },
     method: design.method,
     lines: price.lines.map((l) => ({ productId: l.productId, color: l.color, sizes: Object.fromEntries(l.sizes) })),
-    printSizes: (price.lines[0]?.sides ?? []).map(({ side, wCm, hCm }) => ({ side, wCm, hCm, ...sourceDpi(design, garment, side) })),
+    printSizes: (price.lines[0]?.sides ?? []).map(({ side, wCm, hCm }) => {
+      const dpi = sideDpi(design, side);
+      return { side, wCm, hCm, ...(dpi === null ? {} : { sourceDpi: dpi }) };
+    }),
   });
-  // Самое слабое разрешение растровых картинок клиента на стороне: файл печати его не показывает — он всегда в полном dpi.
-  const sourceDpi = (design: CartDesign, garment: Garment, side: Side) => {
-    const values = visibleLayers(design.layers).flatMap((l) =>
-      l.kind === 'image' && l.side === side && !l.isVector && !l.placeholder ? [imageDpi(l, printAreaFor(garment, side).widthCm)] : []);
-    return values.length ? { sourceDpi: Math.min(...values) } : {};
-  };
   form.append('order', JSON.stringify({
     number,
     ...itemOf(parts[0]),
     ...(parts.length > 1 ? { items: parts.slice(1).map(itemOf) } : {}),
     contacts,
     ...(promocode ? { promocode } : {}),
+    ...(lowQuality ? { lowQuality } : {}),
     utm: getUtm(),
     clientId: await getClientId(),
     source: readEntry().source,
@@ -112,6 +112,20 @@ export async function buildDesignOrder(
   }));
   return { number, form };
 }
+
+/** Самое слабое разрешение растровых картинок клиента на стороне: файл печати его не показывает — он всегда в полном dpi. */
+function sideDpi(design: CartDesign, side: Side): number | null {
+  const values = visibleLayers(design.layers).flatMap((l) =>
+    l.kind === 'image' && l.side === side && !l.isVector && !l.placeholder ? [imageDpi(l, printAreaFor(design.garment, side).widthCm)] : []);
+  return values.length ? Math.min(...values) : null;
+}
+
+/** Стороны изделия, где картинка ниже MIN_DPI: на оформлении клиент выбирает, как их печатать. */
+export const blurrySides = (design: CartDesign): Array<{ side: Side; dpi: number }> =>
+  design.sides.flatMap((side) => {
+    const dpi = sideDpi(design, side);
+    return dpi !== null && dpi < MIN_DPI ? [{ side, dpi }] : [];
+  });
 
 /** Сервер не принял заявку или не выдал номер по лимиту частоты (api/orders/_lib/limit.ts): `retryAfter` — через сколько секунд можно снова. */
 export class TooManyOrders extends Error {

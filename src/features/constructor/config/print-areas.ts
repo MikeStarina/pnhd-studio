@@ -38,7 +38,7 @@ export function sidesFor(garment: Garment | null): Side[] {
 }
 
 /** Зона печати модели: с мокапа, если он есть, иначе — общая по типу изделия. */
-export function printAreaFor(garment: Garment, side: Side): PrintArea {
+export function printAreaFor(garment: Pick<Garment, 'type' | 'shapeId'>, side: Side): PrintArea {
   const own = garment.shapeId ? SHAPES[garment.shapeId].areas[side] : undefined;
   if (own) return own;
   return PRINT_AREAS[garment.type][side === 'back' ? 'back' : 'front'];
