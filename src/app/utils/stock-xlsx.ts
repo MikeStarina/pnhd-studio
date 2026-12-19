@@ -1,18 +1,25 @@
 import type { CellValue, Worksheet } from "exceljs";
 import { IProduct, IStockRow } from "@/app/utils/types";
 import { MAX_STOCK_ROWS } from "@/app/utils/stock-csv";
-import { PRODUCT_TYPE_LABELS } from "@/app/utils/product-standard";
+import {
+  buildProductName,
+  isStandardColor,
+  parseProductName,
+  PRODUCT_TYPE_LABELS,
+} from "@/app/utils/product-standard";
+import { normalizeColorKey } from "@/app/utils/product-colors";
 
 /**
  * Остатки в Excel — «шахматка»: строка на товар, размеры в столбцах.
  * Скрытый столбец A держит slug, строка шапки отмечена в нём словом «slug»: по ним файл и читается обратно.
  * Детские размеры (по возрасту) — на отдельном листе со своими столбцами.
- * Перед размерами — сведения о товаре; загрузка их пока не читает, а столбцы размеров находит по шапке:
- * так читаются и файлы, скачанные до появления новых столбцов.
+ * Перед размерами — сведения о товаре. Тип, цвет, артикул и порядок загрузка читает и сверяет с карточкой
+ * по slug; столбцы находит по шапке, поэтому читаются и файлы, скачанные до появления новых столбцов.
  */
 const SLUG_COL = 1;
 const HEADER = ["slug", "Товар", "Тип", "Цвет", "Артикул", "Код 1С", "Порядок"];
 const INFO_LABELS = new Set(HEADER.slice(1));
+const INFO_FIELDS: Record<string, ProductInfoField> = { Тип: "type", Цвет: "color", Артикул: "internal_id", Порядок: "order" };
 const FIRST_SIZE_COL = HEADER.length + 1;
 const TOTAL = "Всего";
 
@@ -251,7 +258,7 @@ const HOW_TO = [
   "1. Впиши новые цифры в белые клетки: это остаток в штуках.",
   "2. Серая клетка — у товара нет такого размера. Новый размер добавь в карточке товара в админке, потом скачай файл заново.",
   "3. Пустая белая клетка остаток не меняет. Чтобы размер закончился, впиши 0.",
-  "4. Название, тип, цвет, артикул, код 1С и порядок файл пока не загружает: их меняют в карточке товара. Новые товары тоже заводят в админке.",
+  "4. Тип, цвет, артикул и порядок тоже можно поменять в файле. Пустая клетка их не меняет. Название пересчитается само, если его не правили вручную. Код 1С и название файл не загружает: их меняют в карточке товара. Новые товары заводят в админке.",
   "5. Сохрани файл как .xlsx и загрузи: Админка → Товары → «Загрузить остатки». Сначала покажем, что изменится, потом нажмёшь «Применить».",
   "",
   "Цвета",
@@ -314,10 +321,88 @@ export const isOldExcel = (buffer: ArrayBuffer) => startsWith(buffer, [0xd0, 0xc
 const MAX_QTY_LENGTH = 30;
 const MAX_SIZE_LENGTH = 50;
 
+export type ProductInfoField = "type" | "color" | "internal_id" | "order" | "name";
+
+/** Правка карточки из файла: from и to — для показа, value уходит в PATCH. */
+export type ProductInfoChange = {
+  id: string;
+  slug: string;
+  name: string;
+  field: ProductInfoField;
+  label: string;
+  from: string;
+  to: string;
+  value: string | number;
+};
+
+export type ProductInfoError = { where: string; slug: string; message: string };
+
 /** where — место остатка в файле для таблицы ошибок; у CSV его нет, там номер строки. */
 export type StockFileResult =
-  | { ok: true; rows: IStockRow[]; where?: Map<number, string> }
+  | {
+      ok: true;
+      rows: IStockRow[];
+      where?: Map<number, string>;
+      info?: ProductInfoChange[];
+      infoErrors?: ProductInfoError[];
+    }
   | { ok: false; message: string };
+
+const typeKey = (text: string) =>
+  Object.entries(PRODUCT_TYPE_LABELS).find(
+    ([key, label]) => key === text || label.toLowerCase() === text.toLowerCase(),
+  )?.[0];
+
+/**
+ * Сверяет сведения строки с карточкой. Пустая клетка — без изменений. Название пересобирается так же,
+ * как в карточке: только если оно совпадает с собранным из типа, модели и цвета (его не правили вручную).
+ */
+const productInfo = (
+  product: IProduct,
+  cells: { label: string; field: ProductInfoField; text: string; where: string }[],
+): { changes: ProductInfoChange[]; errors: ProductInfoError[] } => {
+  const base = { id: product._id, slug: product.slug, name: product.name || product.slug };
+  const changes: ProductInfoChange[] = [];
+  const errors: ProductInfoError[] = [];
+  const next = { type: product.type ?? "", color: product.color ?? "" };
+
+  cells
+    .filter(({ text }) => text !== "")
+    .forEach(({ label, field, text, where }) => {
+      if (field === "type") {
+        const key = typeKey(text);
+        if (!key) return errors.push({ where, slug: product.slug, message: `Такого типа нет: «${text}»` });
+        if (key === product.type) return;
+        next.type = key;
+        const from = PRODUCT_TYPE_LABELS[product.type] ?? product.type ?? "";
+        return changes.push({ ...base, field, label, from, to: PRODUCT_TYPE_LABELS[key], value: key });
+      }
+      if (field === "color") {
+        if (normalizeColorKey(text) === normalizeColorKey(product.color)) return;
+        const color = isStandardColor(text) ? normalizeColorKey(text) : text;
+        next.color = color;
+        return changes.push({ ...base, field, label, from: product.color ?? "", to: color, value: color });
+      }
+      if (field === "order") {
+        const order = Number(text.replace(",", "."));
+        if (!Number.isInteger(order)) return errors.push({ where, slug: product.slug, message: "Порядок — целое число" });
+        if (order === (product.order ?? 0)) return;
+        return changes.push({ ...base, field, label, from: String(product.order ?? 0), to: String(order), value: order });
+      }
+      if (text === (product.internal_id ?? "")) return;
+      changes.push({ ...base, field, label, from: product.internal_id ?? "", to: text, value: text });
+    });
+
+  const parts = parseProductName(product.name ?? "", product.type ?? "");
+  const autoName =
+    parts.model.trim() !== "" &&
+    product.name === buildProductName({ ...parts, type: product.type ?? "", color: product.color ?? "" });
+  const name = buildProductName({ ...parts, ...next });
+  if (autoName && name !== product.name) {
+    changes.push({ ...base, field: "name", label: "Название", from: product.name, to: name, value: name });
+  }
+  return { changes, errors };
+};
 
 /**
  * Читает шахматку: на каждом листе — строки ниже шапки со slug в скрытом столбце.
@@ -335,17 +420,24 @@ export const parseStockXlsx = async (buffer: ArrayBuffer, products: IProduct[]):
   const bySlug = new Map(products.map((p) => [p.slug, p]));
   const rows: IStockRow[] = [];
   const where = new Map<number, string>();
+  const info: ProductInfoChange[] = [];
+  const infoErrors: ProductInfoError[] = [];
   let sheetsFound = 0;
 
   book.worksheets.forEach((sheet) => {
     let sizes: { col: number; label: string }[] | undefined;
+    let fields: { col: number; label: string; field: ProductInfoField }[] = [];
     sheet.eachRow((row) => {
       const slug = cellText(row.getCell(SLUG_COL).value);
       if (slug === "slug") {
         sheetsFound += 1;
         sizes = [];
+        fields = [];
         let col = SLUG_COL + 1;
-        while (col <= row.cellCount && INFO_LABELS.has(cellText(row.getCell(col).value))) col += 1;
+        for (; col <= row.cellCount && INFO_LABELS.has(cellText(row.getCell(col).value)); col += 1) {
+          const label = cellText(row.getCell(col).value);
+          if (label in INFO_FIELDS) fields.push({ col, label, field: INFO_FIELDS[label] });
+        }
         for (; col <= row.cellCount; col += 1) {
           const label = cellText(row.getCell(col).value);
           if (!label || label === TOTAL) break;
@@ -354,7 +446,21 @@ export const parseStockXlsx = async (buffer: ArrayBuffer, products: IProduct[]):
         return;
       }
       if (!sizes || !slug) return;
-      const own = sizeColumns(bySlug.get(slug)?.sizes);
+      const product = bySlug.get(slug);
+      if (product) {
+        const found = productInfo(
+          product,
+          fields.map(({ col, label, field }) => ({
+            label,
+            field,
+            text: cellText(row.getCell(col).value),
+            where: `${sheet.name}, строка ${row.number}, ${label}`,
+          })),
+        );
+        info.push(...found.changes);
+        infoErrors.push(...found.errors);
+      }
+      const own = sizeColumns(product?.sizes);
       sizes.forEach(({ col, label }) => {
         const qty = cellText(row.getCell(col).value).replace(/\s/g, "").slice(0, MAX_QTY_LENGTH);
         if (qty === "") return;
@@ -376,9 +482,9 @@ export const parseStockXlsx = async (buffer: ArrayBuffer, products: IProduct[]):
       message: "В файле нет листа с остатками. Скачай остатки заново и меняй только цифры в белых клетках.",
     };
   }
-  if (rows.length === 0) return { ok: false, message: "В файле нет ни одного остатка." };
+  if (rows.length === 0 && info.length === 0 && infoErrors.length === 0) return { ok: false, message: "В файле нет ни одного остатка." };
   if (rows.length > MAX_STOCK_ROWS) {
     return { ok: false, message: `В файле больше ${MAX_STOCK_ROWS} остатков. Раздели его на несколько частей.` };
   }
-  return { ok: true, rows, where };
+  return { ok: true, rows, where, info, infoErrors };
 };

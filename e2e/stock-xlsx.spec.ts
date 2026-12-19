@@ -270,3 +270,64 @@ test('остатки: файл, скачанный до новых столбц�
     ['futbolka-test-white', 'M', '6'],
   ]);
 });
+
+test('остатки: тип, цвет, артикул и порядок из файла меняют карточку товара по скрытому коду', async ({ page, baseURL }, testInfo) => {
+  const origin = baseURL!;
+  await mockAdmin(page, origin);
+
+  const book = await downloadStock(page);
+  const sheet = book.getWorksheet('Остатки')!;
+  findCell(sheet, 'futbolka-test-white', 'Тип').value = 'худи';
+  findCell(sheet, 'futbolka-test-white', 'Цвет').value = 'Черный';
+  findCell(sheet, 'futbolka-test-white', 'Артикул').value = 99;
+  findCell(sheet, 'futbolka-test-white', 'Порядок').value = 5;
+  findCell(sheet, 'futbolka-test-pink', 'Цвет').value = 'розовый';
+  findCell(sheet, 'hudi-test', 'Артикул').value = null;
+  const clean = testInfo.outputPath('clean.xlsx');
+  await writeFile(clean, Buffer.from(await book.xlsx.writeBuffer()));
+
+  findCell(sheet, 'shopper-test', 'Тип').value = 'Самокат';
+  findCell(sheet, 'hudi-test', 'Порядок').value = 'первый';
+  const broken = testInfo.outputPath('broken.xlsx');
+  await writeFile(broken, Buffer.from(await book.xlsx.writeBuffer()));
+
+  const stockCalls: boolean[] = [];
+  await page.route('**/api/products/stock-import', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors(origin) });
+    const body = route.request().postDataJSON();
+    stockCalls.push(body.dryRun);
+    return json(route, origin, { data: { applied: !body.dryRun, changes: [], unchanged: body.rows.length, errors: [] } });
+  });
+  const patches: { url: string; body: unknown }[] = [];
+  await page.route(/\/api\/products\/p\d$/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors(origin) });
+    patches.push({ url: route.request().url(), body: route.request().postDataJSON() });
+    return json(route, origin, { data: {} });
+  });
+
+  await page.goto('/profile/products/stock');
+  await page.locator('input[type="file"]').setInputFiles(broken);
+  await expect(page.getByRole('cell', { name: 'Остатки, строка 10, Тип' })).toBeVisible();
+  await expect(page.getByText('Такого типа нет: «Самокат»')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Остатки, строка 8, Порядок' })).toBeVisible();
+  await expect(page.getByText('Порядок — целое число')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Применить' })).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Выбрать другой файл' }).click();
+  await page.locator('input[type="file"]').setInputFiles(clean);
+  const info = page.getByRole('group', { name: 'Сведения о товарах' });
+  await expect(info.getByRole('row')).toHaveText([
+    /Товар.*Что.*Было.*Станет/,
+    /Футболка TEST белая.*Тип.*Футболка.*Худи/,
+    /Футболка TEST белая.*Цвет.*белый.*черный/,
+    /Футболка TEST белая.*Артикул.*0012.*99/,
+    /Футболка TEST белая.*Порядок.*10.*5/,
+    /Футболка TEST белая.*Название.*Футболка TEST белая.*Худи TEST черный/,
+  ]);
+  await page.getByRole('button', { name: 'Применить' }).click();
+  await expect(page.getByText(/Готово: обновлено 5\sполей/)).toBeVisible();
+  expect(patches).toEqual([
+    { url: expect.stringMatching(/\/api\/products\/p1$/), body: { type: 'hoodie', color: 'черный', internal_id: '99', order: 5, name: 'Худи TEST черный' } },
+  ]);
+  expect(stockCalls).toEqual([true, true]);
+});
