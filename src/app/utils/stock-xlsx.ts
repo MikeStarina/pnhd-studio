@@ -21,6 +21,7 @@ const HEADER = ["slug", "Товар", "Тип", "Цвет", "Артикул", "�
 const INFO_LABELS = new Set(HEADER.slice(1));
 const INFO_FIELDS: Record<string, ProductInfoField> = { Тип: "type", Цвет: "color", Артикул: "internal_id", Порядок: "order" };
 const FIRST_SIZE_COL = HEADER.length + 1;
+const ARTICLE_COL = HEADER.indexOf("Артикул") + 1;
 const TOTAL = "Всего";
 
 const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL", "5XL", "ONE SIZE"];
@@ -222,6 +223,8 @@ const fillStockSheet = (sheet: Worksheet, products: IProduct[], title: string) =
             row.getCell(col).border = box;
             row.getCell(col).font = { color: { argb: col === 2 ? COLOR.ink : COLOR.muted } };
           }
+          // Текст, а не число: иначе Excel превратит вписанный артикул «0019» в 19.
+          row.getCell(ARTICLE_COL).numFmt = "@";
         });
     });
 

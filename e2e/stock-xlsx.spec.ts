@@ -277,6 +277,9 @@ test('остатки: тип, цвет, артикул и порядок из ф
 
   const book = await downloadStock(page);
   const sheet = book.getWorksheet('Остатки')!;
+  // Текстовый формат: иначе Excel превратит вписанный артикул 0019 в число 19.
+  expect(findCell(sheet, 'futbolka-test-white', 'Артикул').numFmt).toBe('@');
+  expect(findCell(sheet, 'hudi-test', 'Артикул').numFmt).toBe('@');
   findCell(sheet, 'futbolka-test-white', 'Тип').value = 'худи';
   findCell(sheet, 'futbolka-test-white', 'Цвет').value = 'Черный';
   findCell(sheet, 'futbolka-test-white', 'Артикул').value = 99;
