@@ -309,6 +309,23 @@ export const api = createApi({
             ]
           : [{ type: "Products", id: "LIST" }],
     }),
+    /** Список админки: со скрытыми с сайта товарами. */
+    getAdminProducts: builder.query<{ data: IProduct[] }, void>({
+      query: () => ({
+        url: "/api/products/admin",
+        method: "GET",
+      }),
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.data.map(({ _id }) => ({
+                type: "Products" as const,
+                id: _id,
+              })),
+              { type: "Products", id: "LIST" },
+            ]
+          : [{ type: "Products", id: "LIST" }],
+    }),
     importProductStock: builder.mutation<
       { data: IStockImportResult },
       { rows: IStockRow[]; dryRun: boolean }
@@ -785,6 +802,7 @@ export const {
   useRequestChangePasswordMutation,
   useChangePasswordMutation,
   useGetProductsQuery,
+  useGetAdminProductsQuery,
   useGetProductByIdQuery,
   useCreateProductMutation,
   useUpdateProductMutation,

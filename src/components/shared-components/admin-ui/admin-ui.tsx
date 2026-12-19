@@ -143,6 +143,8 @@ const cellClass = {
   muted: styles.cellMuted,
   thumb: styles.cellThumb,
   actions: styles.cellActions,
+  /** Кнопки столбиком: для широких таблиц, где строка в ряд не помещается на 1280 */
+  actionsStacked: styles.cellActions,
 };
 
 export const AdminCell: React.FC<{
@@ -152,7 +154,11 @@ export const AdminCell: React.FC<{
   children?: React.ReactNode;
 }> = ({ label, kind = "plain", children }) => (
   <td data-label={label} className={cellClass[kind]}>
-    {kind === "actions" ? <div className={styles.actions}>{children}</div> : children}
+    {kind === "actions" || kind === "actionsStacked" ? (
+      <div className={kind === "actions" ? styles.actions : `${styles.actions} ${styles.actionsStacked}`}>{children}</div>
+    ) : (
+      children
+    )}
   </td>
 );
 

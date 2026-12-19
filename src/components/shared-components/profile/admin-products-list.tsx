@@ -3,8 +3,9 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   useDeleteProductMutation,
+  useGetAdminProductsQuery,
   useGetCategoriesQuery,
-  useGetProductsQuery,
+  useUpdateProductMutation,
 } from "@/api/api";
 import { stockFileName, stockWorkbook } from "@/app/utils/stock-xlsx";
 import { productPhotoSources } from "@/app/utils/product-photos";
@@ -20,6 +21,7 @@ import {
   AdminNotice,
   AdminTable,
 } from "@/components/shared-components/admin-ui/admin-ui";
+import { SwitchField } from "@/components/shared-components/admin-ui/fields";
 import { IProduct } from "@/app/utils/types";
 import { toCategoryArray } from "@/app/utils/product-categories";
 import { ImageComponent } from "@/components/pages-components/shop-page/product-photos/imageComponent";
@@ -34,10 +36,25 @@ const categoryLabels = (
     .join(", ");
 
 const AdminProductsList: React.FC = () => {
-  const { data, isLoading, error, refetch } = useGetProductsQuery();
+  const { data, isLoading, error, refetch } = useGetAdminProductsQuery();
   const { data: categoriesData } = useGetCategoriesQuery();
   const [deleteProduct, { isLoading: isDeleting, error: deleteError }] =
     useDeleteProductMutation();
+  const [updateProduct, { error: visibilityError }] = useUpdateProductMutation();
+  // Переключатель встаёт в новое положение сразу, не дожидаясь, пока список перезагрузится.
+  const [visibilityPending, setVisibilityPending] = useState<Record<string, boolean>>({});
+
+  const visibilityHandler = async (product: IProduct, isVisible: boolean) => {
+    setVisibilityPending((prev) => ({ ...prev, [product._id]: isVisible }));
+    try {
+      await updateProduct({ id: product._id, body: { isVisible } }).unwrap();
+      await revalidateShopData(product.slug);
+    } catch {
+      /* error from mutation state */
+    } finally {
+      setVisibilityPending(({ [product._id]: _done, ...rest }) => rest);
+    }
+  };
 
   const products = useMemo(() => {
     const list = [...(data?.data ?? [])];
@@ -112,7 +129,7 @@ const AdminProductsList: React.FC = () => {
       <AdminHead
         title="Товары"
         count={isLoading || error ? undefined : products.length}
-        lead="Каталог магазина. Порядок задаёт выдачу: меньше число&nbsp;— раньше на&nbsp;сайте."
+        lead="Каталог магазина. Порядок задаёт выдачу: меньше число&nbsp;— раньше на&nbsp;сайте. Выключенный товар покупатели не&nbsp;видят, в&nbsp;админке он остаётся."
         actions={
           products.length > 0 ? (
             <>
@@ -125,6 +142,7 @@ const AdminProductsList: React.FC = () => {
 
       {exportError && <AdminNotice tone="error">{exportError}</AdminNotice>}
       {deleteError && <AdminNotice tone="error">{getErrorMessage(deleteError)}</AdminNotice>}
+      {visibilityError && <AdminNotice tone="error">{getErrorMessage(visibilityError)}</AdminNotice>}
 
       {isLoading ? (
         <AdminLoading label="Загружаем товары" />
@@ -138,7 +156,7 @@ const AdminProductsList: React.FC = () => {
         />
       ) : (
         <AdminTable
-          columns={["", "Название", "Порядок", "Тип", "Категория", "Цвет", "Артикул", "Цена", ""]}
+          columns={["", "Название", "На сайте", "Порядок", "Тип", "Категория", "Цвет", "Артикул", "Цена", ""]}
         >
           {products.map((product) => (
             <ListItem
@@ -147,6 +165,9 @@ const AdminProductsList: React.FC = () => {
               categoryMap={categoryMap}
               isDeleting={isDeleting}
               deleteHandler={deleteHandler}
+              visible={visibilityPending[product._id] ?? product.isVisible !== false}
+              visibilityBusy={product._id in visibilityPending}
+              visibilityHandler={visibilityHandler}
             />
           ))}
         </AdminTable>
@@ -160,6 +181,9 @@ interface IListItemProps {
   categoryMap: Map<string, string>;
   isDeleting: boolean;
   deleteHandler: (product: IProduct) => void;
+  visible: boolean;
+  visibilityBusy: boolean;
+  visibilityHandler: (product: IProduct, isVisible: boolean) => void;
 }
 
 const ListItem: React.FC<IListItemProps> = ({
@@ -167,6 +191,9 @@ const ListItem: React.FC<IListItemProps> = ({
   categoryMap,
   isDeleting,
   deleteHandler,
+  visible,
+  visibilityBusy,
+  visibilityHandler,
 }) => {
   const photo = useMemo(() => productPhotoSources(product, 0), [product]);
   const href = `/profile/products/${product._id}`;
@@ -178,6 +205,15 @@ const ListItem: React.FC<IListItemProps> = ({
       <AdminCell kind="main">
         <Link href={href}>{product.name}</Link>
       </AdminCell>
+      <AdminCell label="На сайте">
+        <SwitchField
+          label={`Показывать «${product.name}» на сайте`}
+          labelHidden
+          checked={visible}
+          disabled={visibilityBusy}
+          onChange={(checked) => visibilityHandler(product, checked)}
+        />
+      </AdminCell>
       <AdminCell label="Порядок" kind="muted">
         {product.order ?? 0}
       </AdminCell>
@@ -188,7 +224,7 @@ const ListItem: React.FC<IListItemProps> = ({
         {product.internal_id ?? ""}
       </AdminCell>
       <AdminCell label="Цена">{product.price}&nbsp;₽</AdminCell>
-      <AdminCell kind="actions">
+      <AdminCell kind="actionsStacked">
         <AdminButton variant="secondary" href={href}>
           Изменить
         </AdminButton>

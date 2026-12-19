@@ -1,15 +1,19 @@
 import type { CellValue, Worksheet } from "exceljs";
 import { IProduct, IStockRow } from "@/app/utils/types";
 import { MAX_STOCK_ROWS } from "@/app/utils/stock-csv";
+import { PRODUCT_TYPE_LABELS } from "@/app/utils/product-standard";
 
 /**
  * Остатки в Excel — «шахматка»: строка на товар, размеры в столбцах.
  * Скрытый столбец A держит slug, строка шапки отмечена в нём словом «slug»: по ним файл и читается обратно.
  * Детские размеры (по возрасту) — на отдельном листе со своими столбцами.
+ * Перед размерами — сведения о товаре; загрузка их пока не читает, а столбцы размеров находит по шапке:
+ * так читаются и файлы, скачанные до появления новых столбцов.
  */
 const SLUG_COL = 1;
-const FIRST_SIZE_COL = 5;
-const HEADER = ["slug", "Товар", "Цвет", "Код 1С"];
+const HEADER = ["slug", "Товар", "Тип", "Цвет", "Артикул", "Код 1С", "Порядок"];
+const INFO_LABELS = new Set(HEADER.slice(1));
+const FIRST_SIZE_COL = HEADER.length + 1;
 const TOTAL = "Всего";
 
 const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL", "5XL", "ONE SIZE"];
@@ -112,8 +116,11 @@ const fillStockSheet = (sheet: Worksheet, products: IProduct[], title: string) =
   sheet.columns = [
     { width: 4, hidden: true },
     { width: 36 },
+    { width: 11 },
     { width: 14 },
+    { width: 11 },
     { width: 14 },
+    { width: 9 },
     ...sizes.map(() => ({ width: wideHeaders ? 12 : 8 })),
     { width: 9 },
   ];
@@ -159,7 +166,15 @@ const fillStockSheet = (sheet: Worksheet, products: IProduct[], title: string) =
         .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "ru"))
         .forEach((p) => {
           const own = sizeColumns(p.sizes);
-          const row = sheet.addRow([p.slug, p.name || null, p.color || null, p.oneCCode || null]);
+          const row = sheet.addRow([
+            p.slug,
+            p.name || null,
+            PRODUCT_TYPE_LABELS[p.type] ?? (p.type || null),
+            p.color || null,
+            p.internal_id || null,
+            p.oneCCode || null,
+            p.order ?? 0,
+          ]);
           sizes.forEach(([key], index) => {
             const cell = row.getCell(FIRST_SIZE_COL + index);
             cell.border = box;
@@ -196,10 +211,10 @@ const fillStockSheet = (sheet: Worksheet, products: IProduct[], title: string) =
           total.font = { bold: true };
           total.alignment = { horizontal: "center" };
           total.border = box;
-          [2, 3, 4].forEach((col) => {
+          for (let col = 2; col < FIRST_SIZE_COL; col += 1) {
             row.getCell(col).border = box;
             row.getCell(col).font = { color: { argb: col === 2 ? COLOR.ink : COLOR.muted } };
-          });
+          }
         });
     });
 
@@ -236,7 +251,7 @@ const HOW_TO = [
   "1. Впиши новые цифры в белые клетки: это остаток в штуках.",
   "2. Серая клетка — у товара нет такого размера. Новый размер добавь в карточке товара в админке, потом скачай файл заново.",
   "3. Пустая белая клетка остаток не меняет. Чтобы размер закончился, впиши 0.",
-  "4. Название, цвет и код 1С файл не загружает: их меняют в карточке товара. Новые товары тоже заводят в админке.",
+  "4. Название, тип, цвет, артикул, код 1С и порядок файл пока не загружает: их меняют в карточке товара. Новые товары тоже заводят в админке.",
   "5. Сохрани файл как .xlsx и загрузи: Админка → Товары → «Загрузить остатки». Сначала покажем, что изменится, потом нажмёшь «Применить».",
   "",
   "Цвета",
@@ -329,7 +344,9 @@ export const parseStockXlsx = async (buffer: ArrayBuffer, products: IProduct[]):
       if (slug === "slug") {
         sheetsFound += 1;
         sizes = [];
-        for (let col = FIRST_SIZE_COL; col <= row.cellCount; col += 1) {
+        let col = SLUG_COL + 1;
+        while (col <= row.cellCount && INFO_LABELS.has(cellText(row.getCell(col).value))) col += 1;
+        for (; col <= row.cellCount; col += 1) {
           const label = cellText(row.getCell(col).value);
           if (!label || label === TOTAL) break;
           sizes.push({ col, label });

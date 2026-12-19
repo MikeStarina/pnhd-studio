@@ -13,7 +13,7 @@ const PRODUCTS = [
   { _id: 'p3', slug: 'shopper-test', type: 'totebag', name: 'Шоппер TEST', color: 'хаки', oneCCode: 'НФ-3', sizes: [{ name: 'ONE SIZE', qty: 6 }] },
   { _id: 'p2', slug: 'futbolka-test-pink', type: 'tshirt', name: 'Футболка TEST розовая', color: 'Розовый', sizes: [{ name: 'M', qty: 10 }, { name: '2Xl', qty: 0 }] },
   { _id: 'p4', slug: 'hudi-test', type: 'hoodie', name: 'Худи TEST', color: 'черный', sizes: [{ name: 'XS', qty: 1 }, { name: 'XL', qty: 2 }] },
-  { _id: 'p1', slug: 'futbolka-test-white', type: 'tshirt', name: 'Футболка TEST белая', color: 'белый', oneCCode: 'НФ-1', sizes: [{ name: 'L', qty: 5 }, { name: 'M', qty: 7 }, { name: 'S', qty: 3 }] },
+  { _id: 'p1', slug: 'futbolka-test-white', type: 'tshirt', name: 'Футболка TEST белая', color: 'белый', oneCCode: 'НФ-1', internal_id: '0012', order: 10, sizes: [{ name: 'L', qty: 5 }, { name: 'M', qty: 7 }, { name: 'S', qty: 3 }] },
 ].map((p) => ({ category: [], tags: [], photos: [], price: 1000, ...p }));
 
 const cors = (origin: string) => ({
@@ -30,7 +30,7 @@ const mockAdmin = async (page: Page, origin: string, products: unknown[] = PRODU
   await page.route('**/api/auth/me', (route) =>
     json(route, origin, { user: { _id: 'e2e', email: 'e2e@example.com', name: 'E2E', role: 'admin' } }),
   );
-  await page.route(/\/api\/products$/, (route) =>
+  await page.route(/\/api\/products(\/admin)?$/, (route) =>
     route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors(origin) }) : json(route, origin, { data: products }),
   );
 };
@@ -90,19 +90,19 @@ test('остатки: Excel-шахматка с детским листом, п�
   expect(book.worksheets.map((sheet) => sheet.name)).toEqual(['Остатки', 'Детские', 'Как пользоваться']);
 
   expect(sheetTable(book.getWorksheet('Остатки')!)).toEqual([
-    { slug: 'slug', cells: ['Товар', 'Цвет', 'Код 1С', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'ONE SIZE', 'Всего'] },
+    { slug: 'slug', cells: ['Товар', 'Тип', 'Цвет', 'Артикул', 'Код 1С', 'Порядок', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'ONE SIZE', 'Всего'] },
     { slug: null, cells: ['Футболки'] },
-    { slug: 'futbolka-test-white', cells: ['Футболка TEST белая', 'белый', 'НФ-1', null, 3, 7, 5, null, null, null, 15] },
-    { slug: 'futbolka-test-pink', cells: ['Футболка TEST розовая', 'Розовый', null, null, null, 10, null, null, 0, null, 10] },
+    { slug: 'futbolka-test-white', cells: ['Футболка TEST белая', 'Футболка', 'белый', '0012', 'НФ-1', 10, null, 3, 7, 5, null, null, null, 15] },
+    { slug: 'futbolka-test-pink', cells: ['Футболка TEST розовая', 'Футболка', 'Розовый', null, null, 0, null, null, 10, null, null, 0, null, 10] },
     { slug: null, cells: ['Худи'] },
-    { slug: 'hudi-test', cells: ['Худи TEST', 'черный', null, 1, null, null, null, 2, null, null, 3] },
+    { slug: 'hudi-test', cells: ['Худи TEST', 'Худи', 'черный', null, null, 0, 1, null, null, null, 2, null, null, 3] },
     { slug: null, cells: ['Шопперы'] },
-    { slug: 'shopper-test', cells: ['Шоппер TEST', 'хаки', 'НФ-3', null, null, null, null, null, null, 6, 6] },
+    { slug: 'shopper-test', cells: ['Шоппер TEST', 'Шоппер', 'хаки', null, 'НФ-3', 0, null, null, null, null, null, null, 6, 6] },
   ]);
   expect(sheetTable(book.getWorksheet('Детские')!)).toEqual([
-    { slug: 'slug', cells: ['Товар', 'Цвет', 'Код 1С', '3-4 года 92-98 см', '10-12 лет 128-134 см', 'Всего'] },
+    { slug: 'slug', cells: ['Товар', 'Тип', 'Цвет', 'Артикул', 'Код 1С', 'Порядок', '3-4 года 92-98 см', '10-12 лет 128-134 см', 'Всего'] },
     { slug: null, cells: ['Футболки'] },
-    { slug: 'kids-test', cells: ['Футболка KIDS TEST', 'черный', null, 2, 3, 5] },
+    { slug: 'kids-test', cells: ['Футболка KIDS TEST', 'Футболка', 'черный', null, null, 0, 2, 3, 5] },
   ]);
 
   findCell(book.getWorksheet('Остатки')!, 'futbolka-test-white', 'M').value = 4;
@@ -178,11 +178,11 @@ test('остатки: размеры-синонимы у одного товар
   const book = await downloadStock(page);
   const sheet = book.getWorksheet('Остатки')!;
   expect(sheetTable(sheet)).toEqual([
-    { slug: 'slug', cells: ['Товар', 'Цвет', 'Код 1С', 'M', 'XXL', '2XL', 'Всего'] },
+    { slug: 'slug', cells: ['Товар', 'Тип', 'Цвет', 'Артикул', 'Код 1С', 'Порядок', 'M', 'XXL', '2XL', 'Всего'] },
     { slug: null, cells: ['Футболки'] },
-    { slug: 'dup-test', cells: ['Футболка DUP', 'белый', null, 1, 4, 9, 14] },
+    { slug: 'dup-test', cells: ['Футболка DUP', 'Футболка', 'белый', null, null, 0, 1, 4, 9, 14] },
     { slug: null, cells: ['Худи'] },
-    { slug: 'noname-test', cells: [null, 'черный', null, 2, null, null, 2] },
+    { slug: 'noname-test', cells: [null, 'Худи', 'черный', null, null, 0, 2, null, null, 2] },
   ]);
 
   findCell(sheet, 'dup-test', 'XXL').value = 5;
@@ -224,17 +224,17 @@ test('остатки: товар без размеров не ломает фа�
   const book = await downloadStock(page);
   expect(book.worksheets.map((sheet) => sheet.name)).toEqual(['Остатки', 'Детские', 'Как пользоваться']);
   expect(sheetTable(book.getWorksheet('Остатки')!)).toEqual([
-    { slug: 'slug', cells: ['Товар', 'Цвет', 'Код 1С', 'Всего'] },
+    { slug: 'slug', cells: ['Товар', 'Тип', 'Цвет', 'Артикул', 'Код 1С', 'Порядок', 'Всего'] },
     { slug: null, cells: ['Футболки'] },
-    { slug: 'nosize-test', cells: ['Без размеров', 'белый', null, 0] },
+    { slug: 'nosize-test', cells: ['Без размеров', 'Футболка', 'белый', null, null, 0, 0] },
   ]);
-  expect(book.getWorksheet('Остатки')!.getCell('E5').value).toBe(0);
+  expect(book.getWorksheet('Остатки')!.getCell('H5').value).toBe(0);
   const file = testInfo.outputPath('stock.xlsx');
   await writeFile(file, Buffer.from(await book.xlsx.writeBuffer()));
 
   await page.goto('/profile/products/stock');
-  await page.unroute(/\/api\/products$/);
-  await page.route(/\/api\/products$/, async (route) => {
+  await page.unroute(/\/api\/products(\/admin)?$/);
+  await page.route(/\/api\/products\/admin$/, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await route.abort();
   });
@@ -242,4 +242,31 @@ test('остатки: товар без размеров не ломает фа�
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
   await expect(page.getByText(/Нет связи с.сервером/)).toBeVisible();
   await expect(page.locator('input[type="file"]')).toHaveCount(1);
+});
+
+test('остатки: файл, скачанный до новых столбцов, загружается как раньше', async ({ page, baseURL }, testInfo) => {
+  const origin = baseURL!;
+  await mockAdmin(page, origin);
+
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet('Остатки');
+  sheet.getRow(3).values = ['slug', 'Товар', 'Цвет', 'Код 1С', 'S', 'M', 'Всего'];
+  sheet.getRow(4).values = [null, 'Футболки'];
+  sheet.getRow(5).values = ['futbolka-test-white', 'Футболка TEST белая', 'белый', 'НФ-1', 2, 6, 8];
+  const file = testInfo.outputPath('old.xlsx');
+  await writeFile(file, Buffer.from(await book.xlsx.writeBuffer()));
+
+  let sent: { slug: string; size: string; qty: string }[] = [];
+  await page.route('**/api/products/stock-import', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors(origin) });
+    sent = route.request().postDataJSON().rows;
+    return json(route, origin, { data: { applied: false, changes: [], unchanged: 2, errors: [] } });
+  });
+  await page.goto('/profile/products/stock');
+  await page.locator('input[type="file"]').setInputFiles(file);
+
+  await expect.poll(() => sent.map(({ slug, size, qty }) => [slug, size, qty])).toEqual([
+    ['futbolka-test-white', 'S', '2'],
+    ['futbolka-test-white', 'M', '6'],
+  ]);
 });

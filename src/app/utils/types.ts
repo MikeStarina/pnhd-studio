@@ -26,6 +26,8 @@ export interface IProduct {
   tags: string[];
   isSale?: boolean;
   isForPrinting: boolean;
+  /** false — товар скрыт с сайта и виден только в админке; у старых записей поля нет — значит, показан */
+  isVisible?: boolean;
   image_url: string;
   galleryPhotos: string[];
   /** Full CDN URLs, ordered; photos[0] is the main photo. */

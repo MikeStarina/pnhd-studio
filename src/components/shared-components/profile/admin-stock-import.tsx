@@ -1,6 +1,6 @@
 "use client";
 import React, { useRef, useState } from "react";
-import { useGetProductsQuery, useImportProductStockMutation } from "@/api/api";
+import { useGetAdminProductsQuery, useImportProductStockMutation } from "@/api/api";
 import { parseStockCsv } from "@/app/utils/stock-csv";
 import { isOldExcel, isXlsx, parseStockXlsx, StockFileResult } from "@/app/utils/stock-xlsx";
 import { revalidateShopData } from "@/app/utils/server-actions";
@@ -36,7 +36,7 @@ type Step =
 
 const AdminStockImport: React.FC = () => {
   const [importStock] = useImportProductStockMutation();
-  const products = useGetProductsQuery();
+  const products = useGetAdminProductsQuery();
   const [step, setStep] = useState<Step>({ name: "pick" });
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<IStockRow[]>([]);
