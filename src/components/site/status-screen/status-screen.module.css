@@ -146,6 +146,12 @@
   color: var(--color-white);
 }
 
+.primary:disabled,
+.secondary:disabled {
+  opacity: var(--busy-opacity);
+  cursor: progress;
+}
+
 .primary:focus-visible,
 .secondary:focus-visible {
   outline: 2px solid var(--color-lime);
@@ -153,11 +159,11 @@
 }
 
 @media (hover: hover) {
-  .primary:hover {
+  .primary:hover:not(:disabled) {
     background: var(--color-white);
   }
 
-  .secondary:hover {
+  .secondary:hover:not(:disabled) {
     border-color: var(--color-white);
   }
 }

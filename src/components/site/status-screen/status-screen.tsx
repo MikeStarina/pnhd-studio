@@ -7,7 +7,7 @@ import { Icon } from '@/features/constructor/ui/icons';
 import MoreLink from '@/components/home/more-link/more-link';
 import styles from './status-screen.module.css';
 
-type Action = { label: string; href: string } | { label: string; onClick: () => void };
+type Action = { label: string; href: string } | { label: string; onClick: () => void; /** Запрос идёт: кнопка занята и повторное нажатие не срабатывает */ busy?: boolean };
 
 /**
  * Экран-состояние на всю страницу: «Спасибо за заказ», ошибка, 404.
@@ -20,7 +20,8 @@ type Action = { label: string; href: string } | { label: string; onClick: () => 
  * иначе экран виден сразу и здесь ничего не анимируется.
  */
 const StatusScreen: React.FC<{
-  tone: 'success' | 'problem';
+  /** `neutral` — без знака: ожидание и спокойные итоги (проверка оплаты, возврат) */
+  tone: 'success' | 'problem' | 'neutral';
   title: React.ReactNode;
   text: React.ReactNode;
   note?: React.ReactNode;
@@ -67,7 +68,7 @@ const StatusScreen: React.FC<{
   return (
     <section className={styles.page}>
       <div ref={card} className={styles.card}>
-        {!progress && (
+        {!progress && tone !== 'neutral' && (
           <span className={styles.badge} data-badge aria-hidden="true" data-tone={tone}>
             <Icon name={tone === 'success' ? 'checkMark' : 'alert'} size={32} stroke={2} />
           </span>
@@ -91,7 +92,7 @@ const StatusScreen: React.FC<{
             const className = i === 0 ? styles.primary : styles.secondary;
             if (!('href' in action))
               return (
-                <button key={action.label} type="button" onClick={action.onClick} className={className}>
+                <button key={action.label} type="button" onClick={action.onClick} className={className} disabled={action.busy} aria-busy={action.busy}>
                   {action.label}
                 </button>
               );
