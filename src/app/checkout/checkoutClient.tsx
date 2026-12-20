@@ -460,8 +460,8 @@ const CheckoutPage: React.FC = () => {
     // Корзину стираем только в хранилище: сброс Redux показал бы «В корзине пока пусто», пока грузится «Спасибо».
     clearSavedCart();
     if (payNow) {
-      // Номера принятых частей: заявки с принтом и заказ каталога (по номеру, а без него — по id).
-      const start = await startPayment([...new Set([...done.designs.values(), ...(done.catalog ? [done.catalogNumber ?? done.catalog] : [])])]);
+      // Принятые части: заявки с принтом — по номеру, заказ каталога — по id (номер бэкенд может отбросить, id есть всегда).
+      const start = await startPayment([...new Set([...done.designs.values(), ...(done.catalog ? [done.catalog] : [])])]);
       if (start.kind === 'bank') {
         leftForBank.current = true;
         return window.location.assign(start.url);

@@ -68,7 +68,7 @@ test.describe('оформление', () => {
     await expect(page.getByText('После оформления откроется оплата через СБП')).toBeVisible();
     await page.getByRole('button', { name: 'Оформить и оплатить' }).click();
     await expect(page).toHaveURL('https://bank.test/pay/abc', { timeout: 60_000 });
-    expect(posts).toEqual([{ orders: ['ST-7001'] }]);
+    expect(posts).toEqual([{ orders: ['cat-900'] }]);
     // Корзина очищена, как после обычного оформления.
     await page.goto('/cart');
     await expect(page.getByRole('link', { name: /Корзина,\sтоваров:\s[1-9]/ })).toHaveCount(0);
