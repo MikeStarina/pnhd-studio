@@ -42,9 +42,56 @@ test('подсказку не заметили: первая отправка о
   await expect(email).toHaveAccessibleDescription(/ivan@mail\.ru.*ещё\sраз$/);
   expect(orders).toHaveLength(0);
 
+  await page.waitForTimeout(1000); // раньше секунды повтор считается двойным нажатием
   await page.getByRole('button', { name: 'Оформить заказ' }).click();
   await expect(page).toHaveURL(/\/thanks\?from=checkout$/, { timeout: 60_000 });
   expect(orders.map((order) => order.owner_email)).toEqual(['ivan@mail.com']);
+});
+
+test('двойное нажатие не подтверждает адрес с опечаткой и не меняет его, следующее — подтверждает', async ({ page }) => {
+  const orders = await checkoutWithItem(page);
+  const email = page.getByLabel('Почта');
+  const submit = page.getByRole('button', { name: 'Оформить заказ' });
+  for (const [typed, submitTwice] of [
+    ['ivan@gmail.con', async () => { await email.press('Enter'); await email.press('Enter'); }],
+    ['ivan@mail.com', () => submit.dblclick()],
+  ] as const) {
+    await email.fill(typed);
+    await submitTwice();
+    await expect(page.getByText('Если всё верно, нажми «Оформить заказ» ещё раз')).toBeVisible();
+    await page.waitForTimeout(1000);
+    await expect(email).toHaveValue(typed);
+    expect(orders).toHaveLength(0);
+  }
+
+  await submit.click();
+  await expect(page).toHaveURL(/\/thanks\?from=checkout$/, { timeout: 60_000 });
+  expect(orders.map((order) => order.owner_email)).toEqual(['ivan@mail.com']);
+});
+
+test('в домене забыта точка: подсказка остаётся рядом с ошибкой, исправление убирает обе', async ({ page }) => {
+  const orders = await checkoutWithItem(page);
+  const email = page.getByLabel('Почта');
+  const error = page.getByText('Проверь адрес почты');
+  const fix = page.getByRole('button', { name: 'ivan@gmail.com', exact: true });
+  for (const submit of [() => email.press('Enter'), () => page.getByRole('button', { name: 'Оформить заказ' }).click()]) {
+    await email.fill('ivan@gmailcom');
+    await submit();
+    await expect(error).toBeVisible();
+    await expect(fix).toBeVisible();
+    await expect(email).toHaveAccessibleDescription(/^Проверь адрес почты Может быть, ivan@gmail\.com/);
+  }
+  // Ошибка держится до следующей отправки, но подсказку для нового адреса не прячет.
+  await email.fill('ivan@gmail.con');
+  await email.blur();
+  await fix.click();
+  await expect(email).toHaveValue('ivan@gmail.com');
+  await expect(error).toHaveCount(0);
+  await expect(page.getByText('Может быть,')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks\?from=checkout$/, { timeout: 60_000 });
+  expect(orders.map((order) => order.owner_email)).toEqual(['ivan@gmail.com']);
 });
 
 test('подсказка есть у похожих на опечатку адресов и не мешает настоящим', async ({ page }) => {
