@@ -28,6 +28,7 @@ import { rub } from '@/components/catalog/data';
 import { Icon } from '@/features/constructor/ui/icons';
 import { PrintFilesField } from '@/features/constructor/ui/PrintFilesField';
 import { telegramNick } from '../utils/telegram';
+import { emailSuggestion } from '../utils/email';
 import { readRoistatVisitId } from '@/components/shared-components/telegram-link/telegram-link';
 import { trackPurchase } from '@/components/site/analytics';
 import type { TCartState } from '@/redux/cart-slice/cart.slice';
@@ -270,6 +271,8 @@ const CheckoutPage: React.FC = () => {
   // Акция: изделие из конструктора дешевле — отзыв о конструкторе обязателен (config/promo.ts).
   const feedbackNeeded = designs.some((design) => promoAppliesTo(design.garment.type));
   const [errors, setErrors] = useState<TCheckoutErrors>({});
+  // Почта, из-за которой отправку уже остановили подсказкой об опечатке. Нажали ещё раз с ней же — адрес верный.
+  const [doubtedEmail, setDoubtedEmail] = useState<string | null>(null);
   const [failed, setFailed] = useState<'none' | 'all' | 'designs'>('none');
   const [reason, setReason] = useState<TFailReason>('network');
   // Через сколько минут сервер снова примет заявку (при reason === 'rate').
@@ -320,6 +323,11 @@ const CheckoutPage: React.FC = () => {
     const first = (Object.keys(FIELD_IDS) as Array<keyof TCheckoutErrors>).find((key) => found[key]);
     if (first) {
       document.getElementById(FIELD_IDS[first])?.focus();
+      return;
+    }
+    if (emailSuggestion(cart.userData.email) && doubtedEmail !== cart.userData.email) {
+      setDoubtedEmail(cart.userData.email);
+      document.getElementById(FIELD_IDS.email)?.focus();
       return;
     }
     sending.current = true;
@@ -493,7 +501,7 @@ const CheckoutPage: React.FC = () => {
           }}
         >
           <div className={styles.main} data-reveal-group>
-            <MainUserData errors={errors} disabled={busy} />
+            <MainUserData errors={errors} emailDoubt={doubtedEmail === cart.userData.email} disabled={busy} />
             <DeliveryData errors={errors} disabled={busy} />
             {feedbackNeeded && (
               <fieldset className={form.section} disabled={busy}>

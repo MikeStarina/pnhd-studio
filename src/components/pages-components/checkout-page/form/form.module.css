@@ -134,6 +134,43 @@
   color: var(--color-error);
 }
 
+/* Подсказка об опечатке: цвет текста, а не ошибки — адрес может быть и верным. Исправленный адрес — кнопка */
+.suggest {
+  margin: 4px 0 0;
+  font-size: var(--text-s);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.fix {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--weight-bold);
+  color: var(--color-ink);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Зона касания до --tap-target: сама строка ниже */
+.fix::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  height: var(--tap-target);
+  transform: translateY(-50%);
+}
+
+.fix:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
 /* Вопрос внутри шага: своя подпись капсом, подсказка и варианты, без рамки и отступов fieldset */
 .group {
   display: flex;
@@ -289,7 +326,8 @@
     animation: appear var(--duration-enter) var(--ease-out-soft);
   }
 
-  .error {
+  .error,
+  .suggest {
     animation: appear var(--duration-slow) var(--ease-out-soft);
   }
 }

@@ -1,8 +1,9 @@
 'use client';
-import React from 'react';
+import React, { useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/redux/redux-hooks';
 import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
 import { formatPhone } from '@/components/site/phone';
+import { emailSuggestion } from '@/app/utils/email';
 import form from '../form/form.module.css';
 
 export type TCheckoutErrors = Partial<Record<'name' | 'surname' | 'phone' | 'email' | 'telegram' | 'city' | 'point' | 'feedback' | 'printFiles' | 'lowQuality' | 'promo' | 'agree', string>>;
@@ -18,10 +19,14 @@ const FIELDS = [
 /**
  * Контакты покупателя. Телефон в состоянии хранится как «+79991234567»: так его ждёт сборка заказа
  * (`checkoutOrderObjectCreateFunc` отрезает «+»), а в поле показывается с пробелами и скобками.
+ * Почта с опечаткой в домене — подсказка с исправленным адресом; emailDoubt — из-за неё остановлена отправка заказа.
  */
-const MainUserData: React.FC<{ errors: TCheckoutErrors; disabled: boolean }> = ({ errors, disabled }) => {
+const MainUserData: React.FC<{ errors: TCheckoutErrors; emailDoubt: boolean; disabled: boolean }> = ({ errors, emailDoubt, disabled }) => {
   const dispatch = useAppDispatch();
   const userData = useAppSelector((store) => store.cart.userData);
+  // Пока адрес набирают, он всегда похож на опечатку: подсказка ждёт ухода из поля.
+  const [emailTyping, setEmailTyping] = useState(false);
+  const suggestion = !emailTyping || emailDoubt ? emailSuggestion(userData.email) : null;
 
   const change = (key: (typeof FIELDS)[number]['key'], value: string) => {
     const digits = formatPhone(value).replace(/\D/g, '');
@@ -39,6 +44,7 @@ const MainUserData: React.FC<{ errors: TCheckoutErrors; disabled: boolean }> = (
           const id = `checkout-${field.key}`;
           const error = errors[field.key];
           const value = field.key === 'phone' ? formatPhone(userData.phone) : userData[field.key];
+          const hint = field.key === 'email' && !error ? suggestion : null;
           return (
             <div className={form.field} key={field.key}>
               <label htmlFor={id} className={form.label}>
@@ -55,10 +61,31 @@ const MainUserData: React.FC<{ errors: TCheckoutErrors; disabled: boolean }> = (
                 autoCapitalize={field.key === 'telegram' ? 'none' : undefined}
                 spellCheck={field.key === 'telegram' ? false : undefined}
                 value={value}
-                onChange={(event) => change(field.key, event.target.value)}
+                onChange={(event) => {
+                  if (field.key === 'email') setEmailTyping(true);
+                  change(field.key, event.target.value);
+                }}
+                onBlur={field.key === 'email' ? () => setEmailTyping(false) : undefined}
                 aria-invalid={Boolean(error)}
-                aria-describedby={error ? `${id}-error` : undefined}
+                aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
               />
+              {hint && (
+                <p id={`${id}-hint`} className={form.suggest} role="status">
+                  Может быть,{' '}
+                  <button
+                    type="button"
+                    className={form.fix}
+                    onClick={(event) => {
+                      change('email', hint);
+                      // Кнопка исчезает вместе с подсказкой. С клавиатуры фокус возвращаем в поле, а касанию клавиатуру не открываем.
+                      if (event.detail === 0) document.getElementById(id)?.focus();
+                    }}
+                  >
+                    {hint}
+                  </button>
+                  ?{emailDoubt && ' Если всё верно, нажми «Оформить заказ» ещё\u00a0раз'}
+                </p>
+              )}
               {error && (
                 <p id={`${id}-error`} className={form.error}>
                   {error}
