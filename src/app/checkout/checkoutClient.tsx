@@ -28,6 +28,7 @@ import { rub } from '@/components/catalog/data';
 import { Icon } from '@/features/constructor/ui/icons';
 import { PrintFilesField } from '@/features/constructor/ui/PrintFilesField';
 import { telegramNick } from '../utils/telegram';
+import { emailSuggestion } from '../utils/email';
 import { readRoistatVisitId } from '@/components/shared-components/telegram-link/telegram-link';
 import { trackPurchase } from '@/components/site/analytics';
 import type { TCartState } from '@/redux/cart-slice/cart.slice';
@@ -166,6 +167,8 @@ const minutesLabel = (n: number) => {
 
 /** Бэкенд каталога хранит «Фамилия Имя» одной строкой до 40 знаков; длиннее — заказ не сохранится. */
 const OWNER_NAME_MAX = 40;
+/** Подсказку об опечатке за это время не прочесть: нажатие раньше — вторая половина двойного, а не ответ на подсказку. */
+const DOUBT_READ_MS = 1000;
 
 // Порядок — как поля на странице: фокус уходит на первое неверное.
 const FIELD_IDS: Record<keyof TCheckoutErrors, string> = {
@@ -270,6 +273,8 @@ const CheckoutPage: React.FC = () => {
   // Акция: изделие из конструктора дешевле — отзыв о конструкторе обязателен (config/promo.ts).
   const feedbackNeeded = designs.some((design) => promoAppliesTo(design.garment.type));
   const [errors, setErrors] = useState<TCheckoutErrors>({});
+  // Почта, из-за которой отправку уже остановили подсказкой об опечатке. Нажали ещё раз с ней же — адрес верный.
+  const [doubted, setDoubted] = useState<{ email: string; at: number } | null>(null);
   const [failed, setFailed] = useState<'none' | 'all' | 'designs'>('none');
   const [reason, setReason] = useState<TFailReason>('network');
   // Через сколько минут сервер снова примет заявку (при reason === 'rate').
@@ -320,6 +325,11 @@ const CheckoutPage: React.FC = () => {
     const first = (Object.keys(FIELD_IDS) as Array<keyof TCheckoutErrors>).find((key) => found[key]);
     if (first) {
       document.getElementById(FIELD_IDS[first])?.focus();
+      return;
+    }
+    if (emailSuggestion(cart.userData.email) && doubted?.email !== cart.userData.email) {
+      setDoubted({ email: cart.userData.email, at: performance.now() });
+      document.getElementById(FIELD_IDS.email)?.focus();
       return;
     }
     sending.current = true;
@@ -487,13 +497,22 @@ const CheckoutPage: React.FC = () => {
           className={styles.layout}
           noValidate
           aria-busy={busy}
+          onClickCapture={(event) => {
+            // Остановка прокручивает страницу к почте: второе касание попало бы в подсказку и сменило адрес. Enter — тоже click.
+            if (!doubted || performance.now() - doubted.at >= DOUBT_READ_MS) return;
+            event.preventDefault();
+            event.stopPropagation();
+          }}
           onSubmit={(event) => {
             event.preventDefault();
             send();
           }}
         >
           <div className={styles.main} data-reveal-group>
-            <MainUserData errors={errors} disabled={busy} />
+            <MainUserData
+              errors={errors} emailDoubt={doubted?.email === cart.userData.email} disabled={busy}
+              onEmailFix={() => setErrors(({ email: _, ...rest }) => rest)}
+            />
             <DeliveryData errors={errors} disabled={busy} />
             {feedbackNeeded && (
               <fieldset className={form.section} disabled={busy}>
