@@ -422,6 +422,11 @@ th[aria-sort="descending"] .sortButton {
   gap: 8px;
 }
 
+.actionsStacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+
 .thumb {
   display: block;
   width: 56px;
@@ -876,6 +881,71 @@ th[aria-sort="descending"] .sortButton {
   color: var(--color-ink-64);
 }
 
+/* Переключатель «вкл/выкл»: как галочка — выключен контуром, включён заливкой; кружок едет вправо */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap-target);
+  font-size: var(--text-m);
+  cursor: pointer;
+}
+
+.switchTrack {
+  --switch-gap: 3px;
+  --switch-knob: calc(var(--check-size) - 2 * var(--switch-gap));
+  flex: none;
+  position: relative;
+  width: calc(var(--check-size) * 2 - 4px);
+  height: var(--check-size);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 var(--border-control) var(--color-ink);
+  transition: background var(--duration) var(--ease);
+}
+
+.switchTrack::after {
+  content: "";
+  position: absolute;
+  top: var(--switch-gap);
+  left: var(--switch-gap);
+  width: var(--switch-knob);
+  height: var(--switch-knob);
+  border-radius: 50%;
+  background: var(--color-ink);
+  transition: translate var(--duration) var(--ease-spring), background var(--duration) var(--ease);
+}
+
+.checkInput:checked + .switchTrack {
+  background: var(--color-ink);
+}
+
+.checkInput:checked + .switchTrack::after {
+  translate: calc(var(--check-size) - 4px) 0;
+  background: var(--color-white);
+}
+
+.checkInput:focus-visible + .switchTrack {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.checkInput:disabled + .switchTrack {
+  opacity: var(--disabled-opacity);
+}
+
+.switch:has(:disabled) {
+  cursor: default;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .checks {
   display: flex;
   flex-wrap: wrap;
@@ -1157,6 +1227,11 @@ th[aria-sort="descending"] .sortButton {
 
   .actions > * {
     flex: 1 1 auto;
+  }
+
+  /* В карточке на телефоне места хватает: кнопки снова в ряд */
+  .actionsStacked {
+    flex-direction: row;
   }
 
   .thumb {

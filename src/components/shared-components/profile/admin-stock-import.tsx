@@ -1,8 +1,15 @@
 "use client";
 import React, { useRef, useState } from "react";
-import { useGetProductsQuery, useImportProductStockMutation } from "@/api/api";
+import { useGetAdminProductsQuery, useImportProductStockMutation, useUpdateProductMutation } from "@/api/api";
 import { parseStockCsv } from "@/app/utils/stock-csv";
-import { isOldExcel, isXlsx, parseStockXlsx, StockFileResult } from "@/app/utils/stock-xlsx";
+import {
+  isOldExcel,
+  isXlsx,
+  parseStockXlsx,
+  ProductInfoChange,
+  ProductInfoError,
+  StockFileResult,
+} from "@/app/utils/stock-xlsx";
 import { revalidateShopData } from "@/app/utils/server-actions";
 import { IStockImportResult, IStockRow } from "@/app/utils/types";
 import { getErrorMessage } from "@/components/shared-components/auth/auth-utils";
@@ -34,13 +41,18 @@ type Step =
   | { name: "applying"; result: IStockImportResult }
   | { name: "done"; result: IStockImportResult };
 
+const NO_STOCK: IStockImportResult = { applied: false, changes: [], unchanged: 0, errors: [] };
+
 const AdminStockImport: React.FC = () => {
   const [importStock] = useImportProductStockMutation();
-  const products = useGetProductsQuery();
+  const [updateProduct] = useUpdateProductMutation();
+  const products = useGetAdminProductsQuery();
   const [step, setStep] = useState<Step>({ name: "pick" });
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<IStockRow[]>([]);
   const [where, setWhere] = useState<Map<number, string>>(new Map());
+  const [info, setInfo] = useState<ProductInfoChange[]>([]);
+  const [infoErrors, setInfoErrors] = useState<ProductInfoError[]>([]);
   const [message, setMessage] = useState("");
   const busy = useRef(false);
 
@@ -48,11 +60,15 @@ const AdminStockImport: React.FC = () => {
     setStep({ name: "pick" });
     setRows([]);
     setWhere(new Map());
+    setInfo([]);
+    setInfoErrors([]);
     setFileName("");
     setMessage("");
   };
 
+  /** Файл может менять только сведения о товарах: тогда остатки на сервер не отправляем. */
   const verify = async (nextRows: IStockRow[]) => {
+    if (nextRows.length === 0) return setStep({ name: "review", result: NO_STOCK });
     const { data } = await importStock({ rows: nextRows, dryRun: true }).unwrap();
     setStep({ name: "review", result: data });
   };
@@ -96,12 +112,16 @@ const AdminStockImport: React.FC = () => {
       if (!parsed.ok) {
         setRows([]);
         setWhere(new Map());
+        setInfo([]);
+        setInfoErrors([]);
         setMessage(parsed.message);
         setStep({ name: "pick" });
         return;
       }
       setRows(parsed.rows);
       setWhere(parsed.where ?? new Map());
+      setInfo(parsed.info ?? []);
+      setInfoErrors(parsed.infoErrors ?? []);
       await verify(parsed.rows);
     });
   };
@@ -112,15 +132,20 @@ const AdminStockImport: React.FC = () => {
     setMessage("");
     setStep({ name: "applying", result });
     try {
-      const { data } = await importStock({ rows, dryRun: false }).unwrap();
-      if (!data.applied) {
+      const data = result.changes.length > 0 ? (await importStock({ rows, dryRun: false }).unwrap()).data : NO_STOCK;
+      if (result.changes.length > 0 && !data.applied) {
         // Остатки изменились, пока файл проверяли: показываем новую сверку.
         setStep({ name: "review", result: data });
         return;
       }
+      // По одному запросу на товар. Повторная загрузка того же файла безопасна: уже записанное не попадёт в сверку.
+      const bodies = new Map<string, Record<string, string | number>>();
+      info.forEach((change) => bodies.set(change.id, { ...bodies.get(change.id), [change.field]: change.value }));
+      for (const [id, body] of bodies) await updateProduct({ id, body }).unwrap();
       setStep({ name: "done", result: data });
-      // Остатки уже записаны: сбой сброса кэша страниц не должен выглядеть как сбой загрузки.
-      await revalidateShopData(data.changes.map((change) => change.slug)).catch(() => undefined);
+      // Всё уже записано: сбой сброса кэша страниц не должен выглядеть как сбой загрузки.
+      const slugs = [...data.changes.map((change) => change.slug), ...info.map((change) => change.slug)];
+      await revalidateShopData([...new Set(slugs)]).catch(() => undefined);
     } catch (error) {
       setMessage(getErrorMessage(error));
       setStep({ name: "review", result });
@@ -133,7 +158,7 @@ const AdminStockImport: React.FC = () => {
     <AdminHead
       title="Загрузка остатков"
       back={{ href: "/profile/products", label: "Товары" }}
-      lead="Скачай остатки на&nbsp;странице «Товары», впиши новые цифры в&nbsp;белые клетки и&nbsp;загрузи файл обратно. Сначала покажем, что изменится, и&nbsp;только потом применим."
+      lead="Скачай остатки на&nbsp;странице «Товары», впиши новые цифры в&nbsp;белые клетки и&nbsp;загрузи файл обратно. Тип, цвет, артикул и&nbsp;порядок тоже меняются через файл. Сначала покажем, что изменится, и&nbsp;только потом применим."
     />
   );
 
@@ -166,7 +191,16 @@ const AdminStockImport: React.FC = () => {
   const { result } = step;
   const applying = step.name === "applying";
   const done = step.name === "done";
-  const hasErrors = result.errors.length > 0;
+  const errorCount = result.errors.length + infoErrors.length;
+  const hasErrors = errorCount > 0;
+  const nothingToApply = result.changes.length === 0 && info.length === 0;
+  const counted = [
+    result.changes.length > 0 &&
+      `${result.changes.length}\u00a0${plural(result.changes.length, ["размер", "размера", "размеров"])}`,
+    info.length > 0 && `${info.length}\u00a0${plural(info.length, ["поле", "поля", "полей"])}`,
+  ]
+    .filter(Boolean)
+    .join(" и\u00a0");
 
   return (
     <>
@@ -175,21 +209,18 @@ const AdminStockImport: React.FC = () => {
       {message && <AdminNotice tone="error">{message}</AdminNotice>}
       {done && (
         <AdminNotice tone="success">
-          Готово: обновлено {result.changes.length}{" "}
-          {plural(result.changes.length, ["размер", "размера", "размеров"])}. Сайт скоро покажет новые остатки.
+          Готово: обновлено {counted}. Сайт скоро покажет изменения.
         </AdminNotice>
       )}
       {!done && hasErrors && (
         <AdminNotice tone="error">
-          В&nbsp;файле {result.errors.length}{" "}
-          {plural(result.errors.length, ["ошибка", "ошибки", "ошибок"])}. Пока они есть, остатки не&nbsp;применятся: поправь файл и&nbsp;загрузи его заново.
+          В&nbsp;файле {errorCount} {plural(errorCount, ["ошибка", "ошибки", "ошибок"])}. Пока они есть, изменения не&nbsp;применятся: поправь файл и&nbsp;загрузи его заново.
         </AdminNotice>
       )}
-      {!done && !hasErrors && result.changes.length > 0 && (
+      {!done && !hasErrors && !nothingToApply && (
         <AdminNotice tone="info">
-          Файл {fileName}: изменится {result.changes.length}{" "}
-          {plural(result.changes.length, ["размер", "размера", "размеров"])}
-          {result.unchanged > 0 && `, без\u00a0изменений ${result.unchanged}`}. Проверь список и&nbsp;нажми
+          Файл {fileName}: изменится {counted}
+          {result.unchanged > 0 && `, остатков без\u00a0изменений ${result.unchanged}`}. Проверь список и&nbsp;нажми
           «Применить».
         </AdminNotice>
       )}
@@ -213,6 +244,34 @@ const AdminStockImport: React.FC = () => {
                 </AdminCell>
               </tr>
             ))}
+            {infoErrors.map((error) => (
+              <tr key={error.where}>
+                <AdminCell label="Где" kind="muted">
+                  {error.where}
+                </AdminCell>
+                <AdminCell label="Товар">
+                  {products.data?.data.find((p) => p.slug === error.slug)?.name ?? error.slug}
+                </AdminCell>
+                <AdminCell label="Что не так">{error.message}</AdminCell>
+              </tr>
+            ))}
+          </AdminTable>
+        </AdminSection>
+      )}
+
+      {info.length > 0 && (
+        <AdminSection title="Сведения о&nbsp;товарах">
+          <AdminTable columns={["Товар", "Что", "Было", "Станет"]}>
+            {info.map((change) => (
+              <tr key={`${change.id}-${change.field}`}>
+                <AdminCell kind="main">{change.name}</AdminCell>
+                <AdminCell label="Что">{change.label}</AdminCell>
+                <AdminCell label="Было" kind="muted">
+                  {change.from || "не задано"}
+                </AdminCell>
+                <AdminCell label="Станет">{change.to}</AdminCell>
+              </tr>
+            ))}
           </AdminTable>
         </AdminSection>
       )}
@@ -233,7 +292,8 @@ const AdminStockImport: React.FC = () => {
           </AdminTable>
         </AdminSection>
       ) : (
-        !hasErrors && (
+        !hasErrors &&
+        nothingToApply && (
           <AdminEmpty
             title="Менять нечего"
             text="Остатки в&nbsp;файле совпадают с&nbsp;теми, что уже на&nbsp;сайте."
@@ -252,7 +312,7 @@ const AdminStockImport: React.FC = () => {
         ) : (
           <>
             <AdminButton
-              disabled={applying || hasErrors || result.changes.length === 0}
+              disabled={applying || hasErrors || nothingToApply}
               onClick={() => apply(result)}
             >
               {applying ? "Применяем…" : "Применить"}

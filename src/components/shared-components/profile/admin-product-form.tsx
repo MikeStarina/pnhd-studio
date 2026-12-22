@@ -15,7 +15,7 @@ import { IProduct, TProductInput } from "@/app/utils/types";
 import { toCategoryArray } from "@/app/utils/product-categories";
 import { toTagArray } from "@/app/utils/product-tags";
 import { normalizeColorKey, resolveColorHex } from "@/app/utils/product-colors";
-import { normalizeSizeKey } from "@/app/utils/product-sizes";
+import { compareSizeKeys, normalizeSizeKey } from "@/app/utils/product-sizes";
 import {
   PRODUCT_TYPE_LABELS,
   STANDARD_COLORS,
@@ -56,6 +56,12 @@ const CUSTOM_SIZE = "__custom";
 
 type SizeRow = { name: string; qty: string; custom: boolean };
 
+/** Размерный ряд — от меньшего к большему, как на карточке товара; пустые строки остаются внизу. */
+const sortSizeRows = (rows: SizeRow[]): SizeRow[] => [
+  ...rows.filter((row) => row.name.trim()).sort((a, b) => compareSizeKeys(normalizeSizeKey(a.name), normalizeSizeKey(b.name))),
+  ...rows.filter((row) => !row.name.trim()),
+];
+
 type FormState = {
   slug: string;
   name: string;
@@ -79,6 +85,7 @@ type FormState = {
   category: string[];
   tags: string[];
   isForPrinting: boolean;
+  isVisible: boolean;
   image_url: string;
   galleryPhotos: string[];
   photos: string[];
@@ -115,6 +122,7 @@ const emptyForm = (): FormState => ({
   category: [],
   tags: [],
   isForPrinting: true,
+  isVisible: true,
   image_url: "",
   galleryPhotos: [],
   photos: [],
@@ -153,6 +161,7 @@ const productToForm = (product: IProduct): FormState => ({
   category: toCategoryArray(product.category),
   tags: toTagArray(product.tags),
   isForPrinting: product.isForPrinting !== false,
+  isVisible: product.isVisible !== false,
   image_url: product.image_url ?? "",
   galleryPhotos: product.galleryPhotos?.length
     ? [...product.galleryPhotos]
@@ -163,7 +172,7 @@ const productToForm = (product: IProduct): FormState => ({
   editor_lsleeve_view: product.editor_lsleeve_view ?? "",
   editor_rsleeve_view: product.editor_rsleeve_view ?? "",
   sizes: product.sizes?.length
-    ? product.sizes.map((s) => toSizeRow(s.name ?? "", String(s.qty ?? 0)))
+    ? sortSizeRows(product.sizes.map((s) => toSizeRow(s.name ?? "", String(s.qty ?? 0))))
     : [{ name: "", qty: "0", custom: false }],
   friends: product.friends ?? "",
 });
@@ -210,6 +219,7 @@ const formToPayload = (form: FormState): TProductInput => {
     category: form.category,
     tags: form.tags,
     isForPrinting: form.isForPrinting,
+    isVisible: form.isVisible,
     image_url: form.image_url.trim(),
     galleryPhotos: form.galleryPhotos.map((p) => p.trim()).filter(Boolean),
     photos: form.photos.map((p) => p.trim()).filter(Boolean),
@@ -217,7 +227,7 @@ const formToPayload = (form: FormState): TProductInput => {
     editor_back_view: form.editor_back_view.trim(),
     editor_lsleeve_view: form.editor_lsleeve_view.trim(),
     editor_rsleeve_view: form.editor_rsleeve_view.trim(),
-    sizes: form.sizes
+    sizes: sortSizeRows(form.sizes)
       .filter((s) => s.name.trim())
       .map((s) => ({ name: normalizeSizeKey(s.name), qty: toNum(s.qty) })),
     friends: form.friends.trim(),
@@ -427,6 +437,7 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
       if (!product?._id) return;
       await updateProduct({ id: product._id, body }).unwrap();
       await revalidateShopData(body.slug, product.slug);
+      setForm((prev) => ({ ...prev, sizes: sortSizeRows(prev.sizes) }));
       setSuccessMessage("Сохранено.");
     } catch {
       /* error from mutation */
@@ -797,6 +808,12 @@ const AdminProductForm: React.FC<AdminProductFormProps> = ({
         </AdminSection>
 
         <AdminSection title="Видимость">
+          <CheckField
+            label="Показывать на&nbsp;сайте"
+            hint="Выключенный товар не&nbsp;виден в&nbsp;каталоге, поиске и&nbsp;по&nbsp;прямой ссылке. В&nbsp;админке он остаётся"
+            checked={form.isVisible}
+            onChange={(checked) => setField("isVisible", checked)}
+          />
           <CheckField
             label="Для печати"
             hint="Товар можно выбрать в&nbsp;конструкторе принтов"

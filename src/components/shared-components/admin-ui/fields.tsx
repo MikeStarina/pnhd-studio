@@ -194,6 +194,29 @@ export const CheckField: React.FC<{
   </label>
 );
 
+/** Переключатель «вкл/выкл» с мгновенным действием, без кнопки «Сохранить»: показ товара на сайте. */
+export const SwitchField: React.FC<{
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  /** Подпись только для экранного диктора: в таблице видимая подпись — заголовок столбца */
+  labelHidden?: boolean;
+}> = ({ label, checked, onChange, disabled, labelHidden }) => (
+  <label className={styles.switch}>
+    <input
+      type="checkbox"
+      role="switch"
+      className={styles.checkInput}
+      checked={checked}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.checked)}
+    />
+    <span className={styles.switchTrack} aria-hidden />
+    <span className={labelHidden ? styles.visuallyHidden : styles.checkText}>{label}</span>
+  </label>
+);
+
 /** Несколько галочек в ряд. */
 export const CheckGroup: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className={styles.checks}>{children}</div>
