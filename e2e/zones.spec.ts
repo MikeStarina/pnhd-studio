@@ -12,6 +12,17 @@ const layerBox = (page: Page) =>
     return { cx: r.x + r.width / 2, top: r.y, w: r.width, h: r.height };
   });
 
+/** Габарит после анимации появления: пока принт дорастает до размера, его верх едет. */
+const settledBox = async (page: Page) => {
+  let last = '';
+  await expect.poll(async () => {
+    const [before, now] = [last, JSON.stringify(await layerBox(page))];
+    last = now;
+    return now === before;
+  }, { intervals: [150] }).toBe(true);
+  return layerBox(page);
+};
+
 /** Размер принта из подписи под рамкой: «9 × 9 см». */
 const caption = (page: Page) => page.getByText(/^\d+(,\d)?\s×\s\d+(,\d)?\sсм$/).first();
 
@@ -31,35 +42,33 @@ test('новая картинка встаёт на грудь и не счит�
   await expect(page.getByRole('button', { name: /Принт\sвне\sзоны/i })).toHaveCount(0);
 });
 
-test('«На сердце» и «По центру груди» ставят принт в 7 см от шва горловины', async ({ page }) => {
+test('«Маленький на груди» и «Крупно спереди» ставят принт в 7 см от шва горловины', async ({ page }) => {
   test.skip(test.info().project.name.startsWith('mobile'), 'проверка раскладки — десктоп');
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(1200, 1200, [255, 0, 170]));
 
-  await page.getByRole('button', { name: 'По центру груди' }).click();
-  await expect.poll(async () => (await layerBox(page)).w).toBeGreaterThan(0);
-  const chest = await layerBox(page);
+  await page.getByRole('button', { name: /^Крупно\sспереди$/ }).click();
+  const chest = await settledBox(page);
 
-  await page.getByRole('button', { name: 'На сердце' }).click();
+  await page.getByRole('button', { name: /^Маленький\sна\sгруди$/ }).click();
   // Принт на сердце — не шире 9 см, с тем же отступом сверху, правее центра на 10 см от оси.
   await expect(page.getByText(/^9\s×\s9\sсм$/)).toBeVisible();
-  const heart = await layerBox(page);
+  const heart = await settledBox(page);
   expect(Math.abs(heart.top - chest.top)).toBeLessThan(1.5);
   expect((heart.cx - chest.cx) / heart.w).toBeGreaterThan(1.05);
   expect((heart.cx - chest.cx) / heart.w).toBeLessThan(1.17);
   await expect(page.getByRole('button', { name: /Принт\sвне\sзоны/i })).toHaveCount(0);
 });
 
-test('на спине — кнопка «На спине», на переде её нет', async ({ page }) => {
+test('на спине «На спине» возвращает принт на его место', async ({ page }) => {
   test.skip(test.info().project.name.startsWith('mobile'), 'проверка раскладки — десктоп');
   await openConstructor(page);
   await page.getByRole('button', { name: 'Спина', exact: true }).click();
   await uploadImage(page, 'logo.png', solidPng(900, 900, [255, 0, 170]));
-  await expect(page.getByRole('button', { name: 'На сердце' })).toHaveCount(0);
-  const before = await layerBox(page);
-  await page.getByRole('button', { name: 'На спине' }).click();
+  const before = await settledBox(page);
+  await page.getByRole('button', { name: /^На\sспине$/ }).click();
   await expect(caption(page)).toBeVisible();
-  const after = await layerBox(page);
+  const after = await settledBox(page);
   // Принт по центру спины: сдвиг по горизонтали нулевой (после загрузки он уже по центру), сверху — 10 см от шва.
   expect(Math.abs(after.cx - before.cx)).toBeLessThan(1.5);
 });
@@ -68,7 +77,7 @@ test('принт, поднятый к горловине выше зоны, — 
   test.skip(test.info().project.name.startsWith('mobile'), 'перетаскивание мышью — только десктоп');
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(900, 900, [255, 0, 170]));
-  await page.getByRole('button', { name: 'По центру груди' }).click();
+  await page.getByRole('button', { name: /^Крупно\sспереди$/ }).click();
   await expect(page.getByRole('button', { name: /Принт\sвне\sзоны/i })).toHaveCount(0);
 
   // Поднимаем принт к горловине: верх уходит выше зоны. Отпущенный над обрезанной частью, он теряет выделение —
@@ -124,8 +133,8 @@ test('зип-худи: принт через молнию не «вне зоны
   // Картинка встаёт по центру, то есть поперёк молнии.
   await uploadImage(page, 'logo.png', solidPng(900, 900, [230, 20, 20]));
   await expect(page.getByRole('button', { name: /Принт\sвне\sзоны/i })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'На сердце' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'По центру груди' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Маленький\sна\sгруди$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Крупно\sспереди$/ })).toHaveCount(0);
 
   const number = await orderAndSubmit(page, { M: 1 });
   const { file } = await readStored(number);

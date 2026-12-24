@@ -267,7 +267,9 @@ const CheckoutPage: React.FC = () => {
   const [agree, setAgree] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [printFiles, setPrintFiles] = useState<File[]>([]);
-  const [lowQuality, setLowQuality] = useState<LowQualityChoice | null>(null);
+  const [pickedQuality, setLowQuality] = useState<LowQualityChoice | null>(null);
+  // «Студия поможет» уже нажали в конструкторе — второй раз не спрашиваем.
+  const lowQuality = pickedQuality ?? (designs.some((design) => design.layers.some((l) => l.kind === 'image' && l.help)) ? 'help' : null);
   const blurry = designs.flatMap((design) => blurrySides(design).map(({ side, dpi }) =>
     `${designs.length > 1 ? `${design.garment.name}, ` : ''}${SIDE_LABEL[side].toLowerCase()}\u00a0— ${dpi}\u00a0dpi`));
   // Акция: изделие из конструктора дешевле — отзыв о конструкторе обязателен (config/promo.ts).

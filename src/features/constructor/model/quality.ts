@@ -1,10 +1,8 @@
 import type { DesignLayer, Garment, ImageLayer, Side } from './types';
 import { printAreaFor, sidesFor } from '../config/print-areas';
 
-/** Ниже — заметное предупреждение: печать выйдет нечёткой. */
+/** Ниже — предупреждение: печать выйдет нечёткой. До этого разрешения конструктор сам подгоняет размер нового фото. */
 export const MIN_DPI = 150;
-/** От MIN_DPI до этого значения — мягкое предупреждение; от него и выше — всё хорошо. */
-export const SOFT_DPI = 200;
 export const MAX_FILE_MB = 15;
 export const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 
@@ -15,27 +13,24 @@ export function imageDpi(layer: ImageLayer, areaWidthCm: number, isVector = fals
   return printWidthInch > 0 ? Math.round(layer.naturalWidth / printWidthInch) : 0;
 }
 
-export type PrintQuality = 'low' | 'soft' | 'ok';
+export type PrintQuality = 'low' | 'ok';
 
-export const qualityOf = (dpi: number): PrintQuality => (dpi < MIN_DPI ? 'low' : dpi < SOFT_DPI ? 'soft' : 'ok');
+export const qualityOf = (dpi: number): PrintQuality => (dpi < MIN_DPI ? 'low' : 'ok');
 
 /** Что клиент выбрал на оформлении для картинки ниже MIN_DPI: студия поможет с файлом или печатать как есть. */
 export type LowQualityChoice = 'help' | 'as_is';
 
-/** Тексты предупреждений о качестве; dpi показываем в скобках. */
-export const qualityMessage = (q: Exclude<PrintQuality, 'ok'>, dpi: number): string =>
-  q === 'low'
-    ? `Файл маленький для\u00a0такого размера (${dpi}\u00a0dpi), принт выйдет нечётким. Загрузи картинку крупнее или\u00a0уменьши размер.`
-    : `Разрешение чуть ниже идеального (${dpi}\u00a0dpi): мелкие детали могут выйти не\u00a0такими чёткими. Для лучшего результата загрузи файл побольше.`;
+export const LOW_QUALITY_TEXT = 'Фото мелкое для\u00a0такого размера: принт выйдет нечётким.';
+export const HELP_TEXT = 'Студия поможет с\u00a0файлом: менеджер свяжется после\u00a0заказа.';
 
 /** Растровая картинка с самым слабым разрешением среди уходящих в печать, по всем сторонам модели; нет таких — null. */
-export function weakestImage(garment: Garment, layers: DesignLayer[]): { dpi: number; side: Side } | null {
+export function weakestImage(garment: Garment, layers: DesignLayer[]): { dpi: number; side: Side; help: boolean } | null {
   const sides = sidesFor(garment);
   const images = layers.flatMap((l) =>
     l.kind === 'image' && !l.isVector && !l.hidden && !l.placeholder && sides.includes(l.side)
-      ? [{ dpi: imageDpi(l, printAreaFor(garment, l.side).widthCm), side: l.side }]
+      ? [{ dpi: imageDpi(l, printAreaFor(garment, l.side).widthCm), side: l.side, help: !!l.help }]
       : []);
-  return images.reduce<{ dpi: number; side: Side } | null>((weak, img) => (weak && weak.dpi <= img.dpi ? weak : img), null);
+  return images.reduce<{ dpi: number; side: Side; help: boolean } | null>((weak, img) => (weak && weak.dpi <= img.dpi ? weak : img), null);
 }
 
 /** Значение `accept` у поля выбора файла: форматы выше и фото с iPhone (HEIC/HEIF). */

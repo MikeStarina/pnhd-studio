@@ -80,7 +80,12 @@
   background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
   transition: background-color var(--t-fast);
 }
-.placeBtn:hover { background: var(--lime-soft); }
+/* Готовые места для своего фото: две колонки, выбранное — лайм с чёрной обводкой, как в панели иконок */
+.placeGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.placeGrid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.quality { display: flex; flex-direction: column; gap: 4px; }
+.placeBtn[aria-pressed='true'] { background: var(--lime); box-shadow: inset 0 0 0 1px var(--ink); }
+.placeBtn:hover:not([aria-pressed='true']) { background: var(--lime-soft); }
 .placeBtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* ─── Блоки настроек текста ─── */
@@ -264,6 +269,8 @@
   .editHead { display: none; }
   .body { gap: 10px; }
   .badge { padding: 8px 10px; }
+  /* Всё хорошо — не говорим: место на экране нужнее макету */
+  .quality:has([data-quality='ok']) { display: none; }
 
   /* Три входа в ~190 px: главная во всю ширину, две другие в ряд */
   .actions { gap: 8px; }

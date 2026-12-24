@@ -5,14 +5,13 @@ import { fetchCatalog, findBySlug, photosOf } from '../api/catalog';
 import { track } from '../analytics/events';
 import { getUtm } from '../analytics/utm';
 import { readEntry, rememberEntry } from '@/components/site/analytics';
-import { printAreaFor, sidesFor } from '../config/print-areas';
-import { FRAME } from '../config/garment-shapes';
+import { sidesFor } from '../config/print-areas';
 import { isLight } from '../canvas/tint';
 import { designBounds } from '../model/bounds';
 import { clearDraft, hasContent, loadDraft, restoreImages, saveDraft, type Draft, type DraftState, type SaveResult } from '../model/draft';
 import { ensureFont, onFontLoaded } from '../model/fonts';
 import { calcPrice, MAX_PRINT_CM, priceVariants, type PriceBreakdown } from '../model/pricing';
-import { validateFile, ACCEPT_ATTR, convertHeic, isHeic, MIN_DPI, qualityMessage, qualityOf, weakestImage } from '../model/quality';
+import { validateFile, ACCEPT_ATTR, convertHeic, HELP_TEXT, isHeic, LOW_QUALITY_TEXT, qualityOf, weakestImage } from '../model/quality';
 import { overflowingLayers, oversizedSides } from '../model/overflow';
 import { sideHasLayers, visibleLayers } from '../model/visibility';
 import { canRedo, canUndo, selectGarment, selectVariant, useConstructor, variantQty } from '../model/store';
@@ -21,7 +20,7 @@ import { maskOverlay } from '../canvas/masked';
 import { applyCrop, applyShape, areaAspect } from '../model/crop';
 import { coverCrop, isLetterSlot, letterBoxes, maskAspect, refitSlot } from '../model/slot';
 import { contentBox } from '../model/trim';
-import { START_MAX_CM } from '../model/placement';
+import { fillPatch, startWidth } from '../model/easyPhoto';
 import { methodsLabel, SIDE_LABEL, SIDE_TAB, type Garment, type GarmentVariant, type ImageLayer, type PhotoShape } from '../model/types';
 import type { DesignStageHandle } from '../canvas/DesignStage';
 import type { CartDesign } from '../cart/types';
@@ -545,6 +544,24 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     img.onerror = () => setHint('Не\u00a0получилось открыть картинку\u00a0— форма не\u00a0применена.');
     img.src = l.src;
   };
+  /** «Заполнить зону»: размер снимка берём из самой картинки, как у форм обрезки. */
+  const fillZone = (id: string) => {
+    const l = st.layers.find((x) => x.id === id);
+    if (l?.kind !== 'image') return;
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const now = useConstructor.getState();
+      const model = selectGarment(now);
+      const cur = now.layers.find((x) => x.id === id);
+      const patch = model && cur?.kind === 'image' && fillPatch(model, cur, { w: img.naturalWidth, h: img.naturalHeight });
+      if (!patch) return;
+      now.updateLayer(id, patch);
+      track('photo_place', { place: 'fill' });
+    };
+    img.onerror = () => setHint('Не\u00a0получилось открыть картинку\u00a0— зона не\u00a0заполнена.');
+    img.src = l.src;
+  };
   const pickFile = () => { if (converting) return; replaceId.current = null; fileRef.current?.click(); };
 
   /** Выбранный файл: фото с iPhone (HEIC) сначала перерисовываем в JPEG, дальше всё как обычно. */
@@ -589,14 +606,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       const crop = contentBox(img) ?? undefined;
       const nw = crop?.width ?? (img.naturalWidth || 1000);
       const nh = crop?.height ?? (img.naturalHeight || 1000);
-      // Вписываем в зону печати: 80% ширины, но не выше 80% высоты зоны и не крупнее, чем позволяет
-      // разрешение снимка (MIN_DPI) — чтобы сразу после загрузки не было предупреждения о качестве.
-      // Совсем маленькую картинку всё же ставим заметной (четверть зоны): предупреждение тогда честное.
-      const pa = printAreaFor(model, now.side);
-      const areaRatio = pa.height / pa.width; // в единицах кадра: высота/ширина зоны
-      const frameRatio = FRAME.h / FRAME.w;
-      const sharp = isVector ? Infinity : (nw / MIN_DPI) * 2.54 / pa.widthCm;
-      const width = Math.min(0.8, START_MAX_CM / pa.widthCm, (0.8 * areaRatio * frameRatio * nw) / nh, Math.max(0.25, sharp));
+      const width = startWidth(model, now.side, { naturalWidth: nw, naturalHeight: nh, isVector });
       now.addImage({ src: url, fileName: f.name, isVector, naturalWidth: nw, naturalHeight: nh, crop, width });
       track('image_upload', { w: nw, h: nh, type: f.type, kb: Math.round(f.size / 1024), trimmed: !!crop });
     };
@@ -900,10 +910,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     </div>
   ) : <p className={s.muted}>Загружаем каталог…</p>;
   const weakWarn = weak && garment && weakQuality !== 'ok' && (
-    <p className={weakQuality === 'low' ? s.warnLow : s.warn} role="status" data-testid="quality-warn">
+    <p className={weak.help ? s.muted : s.warnLow} role="status" data-testid="quality-warn">
       {/* Картинка может лежать не на той стороне, что открыта: называем сторону, если их несколько. */}
       {sidesFor(garment).length > 1 && <b>{SIDE_LABEL[weak.side]}. </b>}
-      {qualityMessage(weakQuality, weak.dpi)}
+      {weak.help ? HELP_TEXT : LOW_QUALITY_TEXT}
     </p>
   );
 
@@ -1035,6 +1045,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
                   stage={stageRef} fileError={fileError} onUpload={pickFile} onAddText={addText}
                   onTemplates={() => setTemplatesOpen(true)} onReplacePhoto={pickPhotoFor} onMaskText={setMaskText}
                   onCrop={setCropId} onShape={setShape} onGroupWord={setGroupWord}
+                  onFill={fillZone} onNext={openOrder}
                 />
               )}
             </div>
@@ -1068,6 +1079,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
               stage={stageRef} fileError={fileError} onUpload={pickFile} onAddText={addText}
               onTemplates={() => setTemplatesOpen(true)} onReplacePhoto={pickPhotoFor} onMaskText={setMaskText}
               onCrop={setCropId} onShape={setShape} onGroupWord={setGroupWord}
+              onFill={fillZone}
             />
           </section>
 

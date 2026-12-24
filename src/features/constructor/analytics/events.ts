@@ -14,6 +14,7 @@ export type FunnelEvent =
   | 'image_upload'
   | 'image_crop'
   | 'image_shape'
+  | 'photo_place'
   | 'text_add'
   | 'template_apply'
   | 'side_switch'

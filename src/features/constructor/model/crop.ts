@@ -19,7 +19,7 @@ export function areaAspect(garment: Garment, layer: Pick<DesignLayer, 'side'>): 
  */
 export function applyCrop(layer: ImageLayer, next: CropRect, src: { w: number; h: number }, aspect: number): Partial<ImageLayer> {
   const whole = next.x <= 0 && next.y <= 0 && next.width >= src.w && next.height >= src.h;
-  const view = { crop: whole ? undefined : next, naturalWidth: next.width, naturalHeight: next.height, srcSize: src, cropped: true };
+  const view = { crop: whole ? undefined : next, naturalWidth: next.width, naturalHeight: next.height, srcSize: src, cropped: true, beforeFill: undefined };
   if (layer.slot !== undefined) return view;
 
   const old = layer.crop ?? { x: 0, y: 0, width: layer.naturalWidth, height: layer.naturalHeight };

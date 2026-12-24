@@ -5,7 +5,9 @@ import { printAreaFor } from '../config/print-areas';
 import { PLACE_LABEL, placesOf } from '../model/placement';
 import { areaAspect, quarterTurn } from '../model/crop';
 import { layerOverflows } from '../model/overflow';
-import { imageDpi, qualityMessage, qualityOf } from '../model/quality';
+import { atPreset, PRESET_LABEL, presetPatch, presetsFor, sharpenPatch, type PhotoPreset } from '../model/easyPhoto';
+import { HELP_TEXT, imageDpi, LOW_QUALITY_TEXT, qualityOf } from '../model/quality';
+import { track } from '../analytics/events';
 import { selectGarment, useConstructor } from '../model/store';
 import { SIDE_LABEL, SIDE_TAB, type PhotoShape } from '../model/types';
 import { ShapePicker } from './ShapePicker';
@@ -67,17 +69,21 @@ interface Props {
   onShape?: (id: string, shape: PhotoShape | null) => void;
   /** Новое слово у готового принта «снимок в каждой букве» (id группы). */
   onGroupWord?: (group: string, word: string) => void;
+  /** Обрезать своё фото под зону печати и занять её целиком (id слоя). */
+  onFill?: (id: string) => void;
+  /** Телефон: перейти к размерам прямо из настроек фото — строки итога под ними нет. */
+  onNext?: () => void;
 }
 
 /**
  * Правая панель «Дизайн» зависит от выбора на холсте:
  * ничего не выбрано — три крупных входа (готовые принты, картинка, текст); текст — настройки текста; картинка — её параметры.
  */
-export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates, onReplacePhoto, onMaskText, onCrop, onShape, onGroupWord }: Props) {
+export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates, onReplacePhoto, onMaskText, onCrop, onShape, onGroupWord, onFill, onNext }: Props) {
   const side = useConstructor((st) => st.side);
   const garment = useConstructor(selectGarment);
   const selected = useConstructor((st) => st.layers.find((l) => l.id === st.selectedLayerId));
-  const { updateLayer, selectLayer, selectGroup, ungroup } = useConstructor.getState();
+  const { updateLayer, selectLayer, selectGroup, setSide, ungroup } = useConstructor.getState();
   // Выбран готовый принт целиком (группа из нескольких слоёв этой стороны).
   const groupId = useConstructor((st) => st.selectedGroup);
   const layersAll = useConstructor((st) => st.layers);
@@ -107,6 +113,21 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
     { icon: 'flipV', label: 'Отразить по\u00a0вертикали', run: () => updateLayer(selected.id, { flipY: !selected.flipY }), pressed: !!selected.flipY },
     ...(garment ? [{ icon: 'rotate' as const, label: 'Повернуть на\u00a090°', run: () => updateLayer(selected.id, quarterTurn(selected, areaAspect(garment, selected))) }] : []),
   ] : [];
+
+  // Своё фото (не часть готового принта): готовые места вместо общих кнопок размещения.
+  const photo = selected?.kind === 'image' && selected.slot === undefined && !selected.group && !selected.placeholder ? selected : null;
+  const presets = photo && garment ? presetsFor(garment, side) : [];
+  const fillable = photo && !photo.isVector && !photo.mask;
+  const sharpen = photo && garment && quality === 'low' ? sharpenPatch(garment, photo) : null;
+  const helped = quality === 'low' && selected?.kind === 'image' && !!selected.help;
+  const putAt = (preset: PhotoPreset) => {
+    if (!photo || !garment) return;
+    const patch = presetPatch(garment, photo, preset);
+    updateLayer(photo.id, patch);
+    // Смена стороны снимает выбор — возвращаем его: фото остаётся в работе.
+    if (patch.side !== side) { setSide(patch.side); selectLayer(photo.id); }
+    track('photo_place', { place: preset });
+  };
 
   const kindLabel = selected?.kind === 'text' ? 'Текст' : 'Картинка';
 
@@ -242,18 +263,28 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
             </button>
           )}
           {selected.kind === 'image' && !selected.placeholder && dpi !== null && (
-            <p className={`${d.badge} ${quality === 'low' ? d.badgeLow : quality === 'soft' ? d.badgeWarn : ''}`} data-quality={quality} role={quality === 'ok' ? undefined : 'status'} data-part="place shape">
-              <Icon name={quality === 'ok' ? 'check' : 'alert'} size={18} />
-              <span>
-                {dpi === Infinity
-                  ? 'Векторный файл\u00a0— качество отличное.'
-                  : quality === 'ok'
-                    ? `Качество печати хорошее (${dpi}\u00a0dpi).`
-                    : qualityMessage(quality, dpi)}
-              </span>
-            </p>
+            <div className={d.quality} data-part="place shape">
+              <p className={`${d.badge} ${quality === 'low' && !helped ? d.badgeLow : ''}`} data-quality={helped ? 'help' : quality} role={quality === 'ok' ? undefined : 'status'}>
+                <Icon name={quality === 'low' && !helped ? 'alert' : 'check'} size={18} />
+                <span>{helped ? HELP_TEXT : quality === 'low' ? LOW_QUALITY_TEXT : 'Качество печати хорошее.'}</span>
+              </p>
+              {quality === 'low' && (
+                <div className={d.placeRow}>
+                  {sharpen && !helped && <button type="button" className={d.placeBtn} onClick={() => updateLayer(selected.id, sharpen)}>Уменьшить до&nbsp;чёткого</button>}
+                  <button type="button" className={d.placeBtn} onClick={() => updateLayer(selected.id, { help: !helped })}>{helped ? 'Помощь не\u00a0нужна' : 'Студия поможет'}</button>
+                </div>
+              )}
+            </div>
           )}
           {selectedOut && <OverflowWarn onFit={() => stage.current?.align(selected.id, 'fit')} />}
+          {photo && (presets.length > 0 || (fillable && onFill)) && (
+            <div className={d.placeGrid} role="group" aria-label="Куда напечатать" data-part="place">
+              {presets.map((p) => (
+                <button key={p} type="button" className={d.placeBtn} aria-pressed={!!garment && atPreset(garment, photo, p)} onClick={() => putAt(p)}>{PRESET_LABEL[p]}</button>
+              ))}
+              {fillable && onFill && <button type="button" className={d.placeBtn} onClick={() => onFill(photo.id)}>Заполнить зону</button>}
+            </div>
+          )}
           {selected.kind === 'image' && !selected.placeholder && onCrop && (
             <button type="button" className={d.slotBtn} onClick={() => onCrop(selected.id)} data-part="crop">
               <Icon name="crop" size={20} />{selected.slot !== undefined ? 'Подвинуть фото в\u00a0рамке' : 'Кадрировать'}
@@ -266,11 +297,11 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
               onChange={(sh) => onShape(selected.id, sh)}
             /></div>
           )}
-          {selected.kind === 'image' && selected.crop && selected.slot === undefined && !selected.cropped && !selected.mask && (
+          {selected.kind === 'image' && selected.crop && selected.slot === undefined && !selected.cropped && selected.beforeFill === undefined && !selected.mask && (
             <p className={d.note} data-part="place">Пустые поля по&nbsp;краям убрали&nbsp;— размер и&nbsp;цена считаются по&nbsp;самому рисунку.</p>
           )}
 
-          <PlaceRow places={places} onPlace={(spot) => stage.current?.place(selected.id, spot)} />
+          {!photo && <PlaceRow places={places} onPlace={(spot) => stage.current?.place(selected.id, spot)} />}
           <div className={d.seg} role="group" aria-label="Положение и&nbsp;размер" data-part="place style">
             {actions.map((a) => (
               <button
@@ -279,6 +310,9 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
               ><Icon name={a.icon} size={20} /></button>
             ))}
           </div>
+          {photo && onNext && (
+            <button type="button" className={d.slotBtnMain} onClick={onNext} data-part="place">Дальше: размеры</button>
+          )}
         </div>
       )}
     </>

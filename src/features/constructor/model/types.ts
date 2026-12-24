@@ -141,6 +141,10 @@ export interface ImageLayer extends LayerBase {
   cropped?: boolean;
   /** Кадр до выбора формы обрезки — к нему возвращает «Без формы» (null — снимок целиком). */
   beforeShape?: import('./trim').CropRect | null;
+  /** Кадр до «Заполнить зону» — к нему возвращают готовые места (null — снимок целиком). */
+  beforeFill?: import('./trim').CropRect | null;
+  /** Клиент попросил студию помочь с нечёткой картинкой: на оформлении этот выбор уже отмечен. */
+  help?: boolean;
 }
 
 export type ImageMask =

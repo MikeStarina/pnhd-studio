@@ -27,7 +27,7 @@ export const COOKIE_SEEN_KEY = 'COOKIE_AGREEMENT';
 
 /** Цели конструктора: идентификатор в счётчике. Часть заведена под своими именами (см. GOAL_NAME в constructor/analytics/events.ts). */
 export type ConstructorGoal =
-  | 'constructor_open' | 'garment_select' | 'color_select' | 'design_upload' | 'image_crop' | 'image_shape'
+  | 'constructor_open' | 'garment_select' | 'color_select' | 'design_upload' | 'image_crop' | 'image_shape' | 'photo_place'
   | 'text_add' | 'template_apply' | 'side_switch' | 'size_set' | 'sizes_copy' | 'color_remove'
   | 'order_form_open' | 'order_form_error' | 'order_form_close' | 'order_send' | 'order_submit' | 'order_send_error' | 'pdf_download';
 
