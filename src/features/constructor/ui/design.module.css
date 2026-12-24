@@ -321,6 +321,12 @@
   .act { width: var(--tap); height: var(--tap); }
   .clearBtn { min-height: var(--tap); }
   .single .reorder { display: none; }
+  /* Узкий телефон: пять кнопок не оставляют места имени слоя — оно встаёт своей строкой над ними */
+  .list { container: layers / inline-size; }
+  @container layers (max-width: 350px) {
+    .list:not(.single) > * { flex-wrap: wrap; justify-content: flex-end; }
+    .list:not(.single) .main { flex-basis: 100%; }
+  }
   .collapse { display: none; }
 }
 
