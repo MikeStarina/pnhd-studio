@@ -248,7 +248,7 @@ const designContacts = (cart: TCartState, catalogOrderId: string | undefined, fe
 
 /** Варианты для картинки ниже 150 dpi: первый — то, что советуем. Цену правки не называем — её скажет менеджер. */
 const LOW_QUALITY_CHOICES: Array<{ value: LowQualityChoice; title: string; note: string }> = [
-  { value: 'help', title: 'Студия поможет с\u00a0файлом', note: 'Менеджер свяжется и\u00a0подскажет, как сделать картинку чётче' },
+  { value: 'help', title: 'Нужна помощь с\u00a0фото', note: 'Менеджер свяжется и\u00a0подскажет, как сделать картинку чётче' },
   { value: 'as_is', title: 'Печатать как\u00a0есть', note: 'Принт выйдет менее чётким, чем на\u00a0экране' },
 ];
 
@@ -268,7 +268,7 @@ const CheckoutPage: React.FC = () => {
   const [feedback, setFeedback] = useState('');
   const [printFiles, setPrintFiles] = useState<File[]>([]);
   const [pickedQuality, setLowQuality] = useState<LowQualityChoice | null>(null);
-  // «Студия поможет» уже нажали в конструкторе — второй раз не спрашиваем.
+  // В конструкторе оставили размер, на котором фото нечёткое, — помощь уже отмечена.
   const lowQuality = pickedQuality ?? (designs.some((design) => design.layers.some((l) => l.kind === 'image' && l.help)) ? 'help' : null);
   const blurry = designs.flatMap((design) => blurrySides(design).map(({ side, dpi }) =>
     `${designs.length > 1 ? `${design.garment.name}, ` : ''}${SIDE_LABEL[side].toLowerCase()}\u00a0— ${dpi}\u00a0dpi`));

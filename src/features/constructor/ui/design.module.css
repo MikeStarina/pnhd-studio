@@ -84,6 +84,9 @@
 .placeGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
 .placeGrid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .quality { display: flex; flex-direction: column; gap: 4px; }
+/* Две кнопки под предупреждением: в ряд, а где подпись не помещается — друг под другом */
+.qualityActions { display: flex; flex-wrap: wrap; gap: 4px; }
+.qualityActions .placeBtn { flex: 1 0 auto; white-space: nowrap; }
 .placeBtn[aria-pressed='true'] { background: var(--lime); box-shadow: inset 0 0 0 1px var(--ink); }
 .placeBtn:hover:not([aria-pressed='true']) { background: var(--lime-soft); }
 .placeBtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

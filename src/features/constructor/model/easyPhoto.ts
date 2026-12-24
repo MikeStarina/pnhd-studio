@@ -116,7 +116,7 @@ export function fillPatch(garment: Garment, layer: ImageLayer, src: { w: number;
   };
 }
 
-/** Поля слоя для «Уменьшить до чёткого»: размер под MIN_DPI вокруг той же середины. null — уменьшать некуда. */
+/** Поля слоя для «Уменьшить до N × M см»: размер под MIN_DPI вокруг той же середины. null — уменьшать некуда. */
 export function sharpenPatch(garment: Garment, layer: ImageLayer): Partial<ImageLayer> | null {
   const pa = printAreaFor(garment, layer.side);
   const cm = sharpCm(layer);
@@ -128,6 +128,7 @@ export function sharpenPatch(garment: Garment, layer: ImageLayer): Partial<Image
   const [dx, dy] = [(layer.width - width) / 2, ((layer.width - width) * ratio) / 2];
   return {
     width,
+    help: undefined,
     x: layer.x + dx * Math.cos(a) - dy * Math.sin(a),
     y: layer.y + (dx * Math.sin(a) + dy * Math.cos(a)) / areaAspect(garment, layer),
   };

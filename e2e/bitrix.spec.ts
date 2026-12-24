@@ -244,7 +244,7 @@ test('нечёткая картинка: в «Проверить» — разр�
   await uploadImage(page, 'small.png', solidPng(200, 200, [230, 20, 20]));
   await addToCart(page, { M: 1 });
   await fillCheckout(page);
-  await page.getByRole('group', { name: 'Как печатать нечёткую картинку' }).getByText(/^Студия поможет с\sфайлом$/).click();
+  await page.getByRole('group', { name: 'Как печатать нечёткую картинку' }).getByText(/^Нужна помощь с\sфото$/).click();
   const number = await acceptedNumber(page);
   await page.getByRole('button', { name: 'Оформить заказ' }).click();
   await expect(page).toHaveURL(/\/thanks\?from=checkout$/, { timeout: 60_000 });

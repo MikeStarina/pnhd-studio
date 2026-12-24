@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import { addToCart, fillCheckout, openConstructor, solidPng, tool, uploadImage } from './helpers';
 
-const LOW = /Фото\sмелкое\sдля\sтакого\sразмера/;
+const LOW = /Фото\sмаленькое:\sна\sтаком\sразмере/;
 
 test('маленькая картинка: заметное предупреждение у настроек и рядом с размерами, заказ не блокируется', async ({ page }) => {
   await openConstructor(page);

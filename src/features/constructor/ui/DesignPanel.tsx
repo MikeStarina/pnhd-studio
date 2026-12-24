@@ -4,6 +4,7 @@ import type { DesignStageHandle } from '../canvas/DesignStage';
 import { printAreaFor } from '../config/print-areas';
 import { PLACE_LABEL, placesOf } from '../model/placement';
 import { areaAspect, quarterTurn } from '../model/crop';
+import { layerSizeCm } from '../model/bounds';
 import { layerOverflows } from '../model/overflow';
 import { atPreset, PRESET_LABEL, presetPatch, presetsFor, sharpenPatch, type PhotoPreset } from '../model/easyPhoto';
 import { HELP_TEXT, imageDpi, LOW_QUALITY_TEXT, qualityOf } from '../model/quality';
@@ -119,6 +120,9 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
   const presets = photo && garment ? presetsFor(garment, side) : [];
   const fillable = photo && !photo.isVector && !photo.mask;
   const sharpen = photo && garment && quality === 'low' ? sharpenPatch(garment, photo) : null;
+  // Размер для кнопки — с учётом поворота, как в подписи под рамкой, но целыми сантиметрами.
+  const sharpCm = photo && garment && sharpen ? layerSizeCm(garment, { ...photo, ...sharpen }) : null;
+  const sharpSize = sharpCm && `${Math.round(sharpCm.wCm)}\u00a0×\u00a0${Math.round(sharpCm.hCm)}\u00a0см`;
   const helped = quality === 'low' && selected?.kind === 'image' && !!selected.help;
   const putAt = (preset: PhotoPreset) => {
     if (!photo || !garment) return;
@@ -268,10 +272,10 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
                 <Icon name={quality === 'low' && !helped ? 'alert' : 'check'} size={18} />
                 <span>{helped ? HELP_TEXT : quality === 'low' ? LOW_QUALITY_TEXT : 'Качество печати хорошее.'}</span>
               </p>
-              {quality === 'low' && (
-                <div className={d.placeRow}>
-                  {sharpen && !helped && <button type="button" className={d.placeBtn} onClick={() => updateLayer(selected.id, sharpen)}>Уменьшить до&nbsp;чёткого</button>}
-                  <button type="button" className={d.placeBtn} onClick={() => updateLayer(selected.id, { help: !helped })}>{helped ? 'Помощь не\u00a0нужна' : 'Студия поможет'}</button>
+              {quality === 'low' && (sharpen || !helped) && (
+                <div className={d.qualityActions}>
+                  {sharpen && <button type="button" className={d.placeBtn} onClick={() => updateLayer(selected.id, sharpen)}>Уменьшить до&nbsp;{sharpSize}</button>}
+                  {!helped && <button type="button" className={d.placeBtn} onClick={() => updateLayer(selected.id, { help: true })}>Оставить такой размер</button>}
                 </div>
               )}
             </div>

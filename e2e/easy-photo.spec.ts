@@ -55,7 +55,7 @@ test('«Заполнить зону» на рукаве: широкое фото
   expect(h).toBeGreaterThan(11);
 });
 
-test('мелкое фото: «Уменьшить до чёткого» убирает предупреждение', async ({ page }) => {
+test('мелкое фото: кнопка называет чёткий размер и убирает предупреждение', async ({ page }) => {
   await openConstructor(page);
   await uploadImage(page, 'small.png', solidPng(900, 900, [230, 20, 20]));
   // 900 точек при 150 dpi — 15,2 см: сразу после загрузки ругаться не на что.
@@ -63,22 +63,24 @@ test('мелкое фото: «Уменьшить до чёткого» убир
 
   await place(page, /^Заполнить\sзону$/).click();
   await expect(page.locator('[data-quality="low"]')).toBeVisible();
-  await page.getByRole('button', { name: /^Уменьшить\sдо\sчёткого$/ }).click();
+  // Кадр под лист 38 × 45: из 900 точек по высоте остаётся 760 по ширине — при 150 dpi это 12,9 × 15,2 см; на кнопке — целыми.
+  await page.getByRole('button', { name: /^Уменьшить\sдо\s13\s×\s15\sсм$/ }).click();
   await expect(page.locator('[data-quality="ok"]')).toBeAttached();
+  await expect(page.getByText(/^12,9\s×\s15,2\sсм$/)).toBeVisible();
   await expect(outOfZone(page)).toHaveCount(0);
 });
 
-test('«Студия поможет» в конструкторе: предупреждение снято, на оформлении выбор уже сделан', async ({ page }) => {
+test('«Оставить такой размер»: предупреждение снято, на оформлении выбор уже сделан', async ({ page }) => {
   await openConstructor(page);
   await uploadImage(page, 'tiny.png', solidPng(200, 200, [230, 20, 20]));
   // Чётким такой файл был бы только на 3 см — уменьшать не предлагаем.
-  await expect(page.getByRole('button', { name: /^Уменьшить\sдо\sчёткого$/ })).toHaveCount(0);
-  await page.getByRole('button', { name: /^Студия\sпоможет$/ }).click();
+  await expect(page.getByRole('button', { name: /^Уменьшить\sдо/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Оставить\sтакой\sразмер$/ }).click();
   await expect(page.locator('[data-quality="help"]')).toBeVisible();
 
   await addToCart(page, { M: 1 });
   await fillCheckout(page);
-  await expect(page.getByRole('group', { name: 'Как печатать нечёткую картинку' }).getByLabel(/Студия\sпоможет/)).toBeChecked();
+  await expect(page.getByRole('group', { name: 'Как печатать нечёткую картинку' }).getByLabel(/Нужна\sпомощь\sс\sфото/)).toBeChecked();
 });
 
 test('телефон: из места принта — сразу к размерам', async ({ page }) => {

@@ -143,7 +143,7 @@ export interface ImageLayer extends LayerBase {
   beforeShape?: import('./trim').CropRect | null;
   /** Кадр до «Заполнить зону» — к нему возвращают готовые места (null — снимок целиком). */
   beforeFill?: import('./trim').CropRect | null;
-  /** Клиент попросил студию помочь с нечёткой картинкой: на оформлении этот выбор уже отмечен. */
+  /** Клиент оставил размер, на котором фото нечёткое: на оформлении уже отмечена помощь с фото. */
   help?: boolean;
 }
 

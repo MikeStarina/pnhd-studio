@@ -20,8 +20,8 @@ export const qualityOf = (dpi: number): PrintQuality => (dpi < MIN_DPI ? 'low' :
 /** Что клиент выбрал на оформлении для картинки ниже MIN_DPI: студия поможет с файлом или печатать как есть. */
 export type LowQualityChoice = 'help' | 'as_is';
 
-export const LOW_QUALITY_TEXT = 'Фото мелкое для\u00a0такого размера: принт выйдет нечётким.';
-export const HELP_TEXT = 'Студия поможет с\u00a0файлом: менеджер свяжется после\u00a0заказа.';
+export const LOW_QUALITY_TEXT = 'Фото маленькое: на\u00a0таком размере принт будет размытым.';
+export const HELP_TEXT = 'Размер оставили. После\u00a0заказа менеджер подскажет, как сделать фото чётче.';
 
 /** Растровая картинка с самым слабым разрешением среди уходящих в печать, по всем сторонам модели; нет таких — null. */
 export function weakestImage(garment: Garment, layers: DesignLayer[]): { dpi: number; side: Side; help: boolean } | null {
