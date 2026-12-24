@@ -76,3 +76,20 @@ test('сложили и раскрыли без перезагрузки — п�
     expect(await layerCount(page)).toBe(1);
   }
 });
+
+test('корзина: «Написать нам» не закрывает сумму и «Оформить заказ», ниже по странице возвращается', async ({ page }) => {
+  await page.setViewportSize(OPEN);
+  await page.goto('/cart');
+  await page.evaluate(() => localStorage.setItem('order', JSON.stringify([{
+    itemCartId: 'fold', item: { _id: 'id-tee', slug: 'tee', name: 'Футболка', type: 'tshirt', price: 1000, color: 'черный', sizes: [{ name: 'M', qty: 5, userQty: 1 }] },
+  }])));
+  await page.reload();
+  const contact = page.getByRole('button', { name: 'Написать нам' });
+  const checkout = page.getByRole('link', { name: 'Оформить заказ' });
+  await expect(checkout).toBeVisible();
+  // Кнопка оформления — на высоте круглой кнопки, у нижнего края экрана
+  await checkout.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight + 24));
+  await expect(contact).toBeHidden();
+  await checkout.evaluate((el) => window.scrollBy(0, el.closest('aside')!.getBoundingClientRect().bottom));
+  await expect(contact).toBeVisible();
+});

@@ -1120,7 +1120,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
               </button>
             </div>
             <div className={s.orderBody} data-section="order" data-lock="">
-              <div ref={sizesRef}>
+              <div ref={sizesRef} className={s.orderSizes}>
                 <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} need={needSizes} />
               </div>
               <MethodPicker />

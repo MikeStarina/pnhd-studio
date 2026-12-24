@@ -462,6 +462,7 @@
     display: flex; flex-direction: column; gap: 10px; padding: 8px 12px 12px;
   }
   .orderBody > * { flex-shrink: 0; }
+  .orderSizes { display: flex; flex-direction: column; gap: 10px; }
 
   .panel { border: 0; border-radius: 0; }
   .h { margin: 2px 0 0; font-size: var(--fs-sm); }
@@ -471,7 +472,7 @@
   .layers[hidden] { display: flex; }
   .swatchCount { top: -2px; right: -2px; }
   .thumb { width: 30px; height: 30px; font-size: 12px; }
-  .btn { padding: 10px 10px; }
+  .btn { min-height: var(--tap); padding: 10px; }
 }
 @keyframes sheetIn { from { translate: 0 100%; } }
 @keyframes dimIn { from { box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0); } }

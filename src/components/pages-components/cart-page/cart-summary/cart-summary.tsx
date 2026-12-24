@@ -27,7 +27,7 @@ const CartSummary: React.FC = () => {
   const total = lines.reduce((sum, line) => sum + line.textile + line.print, 0) + designTotal;
 
   return (
-    <aside className={styles.panel} aria-labelledby="cart-summary-title">
+    <aside className={styles.panel} data-fab-clear aria-labelledby="cart-summary-title">
       <h2 id="cart-summary-title" className={styles.label}>
         Твой заказ
       </h2>
