@@ -62,7 +62,6 @@
   --faux-bold-stroke: 0.035em;
 
   /* Заголовки (Display) */
-  --display-hero: 96px;
   --display-xl: 88px;
   --display-l: 72px;
   --display-m: 60px;
@@ -415,7 +414,6 @@
     --header-gap: 16px;
     --promo-bar-height: 36px;
     --radius-card: 24px;
-    --display-hero: 64px;
     --display-xl: 56px;
     --display-l: 48px;
     --display-m: 40px;
@@ -448,7 +446,6 @@
     --tile-chip-inset: 8px;
     --card-inset: 8px;
     --card-pad: 24px;
-    --display-hero: 48px;
     --display-xl: 44px;
     --display-l: 40px;
     --display-m: 34px;
