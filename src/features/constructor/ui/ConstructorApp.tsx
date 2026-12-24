@@ -234,10 +234,14 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
 
   // Панели прокручиваются сами — при смене инструмента или слоя показываем панель с начала.
   const appRef = useRef<HTMLDivElement>(null);
-  // Телефон: док заходит на поле изделия на радиус листа (--r-sheet) — низ поля под ним не занимаем.
+  // Телефон: док заходит на низ поля изделия (--dock-overlap) — под ним поле не занимаем. Телефон повернули
+  // или раскрыли — раскладка другая, и нахлёст тоже.
   const [dockOverlap, setDockOverlap] = useState(0);
   useLayoutEffect(() => {
-    setDockOverlap(parseFloat(getComputedStyle(appRef.current!).getPropertyValue('--r-sheet')) || 0);
+    const read = () => setDockOverlap(parseFloat(getComputedStyle(appRef.current!).getPropertyValue('--dock-overlap')) || 0);
+    read();
+    window.addEventListener('resize', read);
+    return () => window.removeEventListener('resize', read);
   }, []);
   useEffect(() => {
     appRef.current?.querySelectorAll<HTMLElement>('[data-section]').forEach((el) => { el.scrollTop = 0; });
@@ -1116,7 +1120,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
               </button>
             </div>
             <div className={s.orderBody} data-section="order" data-lock="">
-              <div ref={sizesRef}>
+              <div ref={sizesRef} className={s.orderSizes}>
                 <SizesPanel variant={variant} price={price} onSizeChart={() => setChartOpen(true)} need={needSizes} />
               </div>
               <MethodPicker />

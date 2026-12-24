@@ -23,7 +23,7 @@
   /* Радиусы: карточка-колонка, плашка, поле/кнопка, «таблетка» */
   --r-card: var(--radius-card-s, 20px);
   --r-lg: 16px;
-  /* Верх листа на телефоне — как у шторки iOS. Только число в px: его читает ConstructorApp (нахлёст дока на поле). */
+  /* Верх листа на телефоне — как у шторки iOS */
   --r-sheet: 32px;
   --r-ctl: var(--radius-control, 12px);
   /* Кнопки, строки списков и плитки — тот же радиус, что у полей: скругление витрины на главной */
@@ -309,6 +309,8 @@
     /* Быстрые тапы по инструментам и цветам не должны превращаться в зум двойным тапом; щипок остаётся. */
     touch-action: manipulation;
     --canvas-edge: 8px;
+    /* Насколько док заходит на поле изделия. Только число в px: его читает ConstructorApp. */
+    --dock-overlap: var(--r-sheet);
     /* Панель инструмента — не выше этой доли экрана: изделие над ней остаётся крупным. */
     --tool-panel-h: 42dvh;
     /* viewport-fit=cover: телефон боком — содержимое не уходит под вырез экрана */
@@ -356,12 +358,15 @@
     padding: 0; gap: 8px; background: none; overflow: visible;
   }
   .history button { width: 40px; min-width: 40px; height: 40px; padding: 0; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+  /* Область нажатия — 44 px при круге 40 px */
+  .history button { position: relative; }
+  .history button::after, .livePhotos::after { content: ''; position: absolute; inset: calc((40px - var(--tap)) / 2); }
   /* Недоступная кнопка — белый круг с бледной стрелкой: полупрозрачный круг на тёмной ткани выглядел бы серым пятном */
   .history button:disabled { opacity: 1; color: var(--line); }
 
   /* Стороны — белая «таблетка» внизу поля, поверх изделия: под полем места нет, оно отдано панели */
   .sidesFloat {
-    position: absolute; left: 50%; bottom: calc(10px + var(--r-sheet)); translate: -50% 0; z-index: 2; display: flex; gap: 2px; max-width: calc(100% - 16px);
+    position: absolute; left: 50%; bottom: calc(10px + var(--dock-overlap)); translate: -50% 0; z-index: 2; display: flex; gap: 2px; max-width: calc(100% - 16px);
     padding: 4px; border-radius: var(--r-pill); background: #fff; box-shadow: 0 2px 8px rgb(0 0 0 / .08);
   }
   .sidesFloat .tab, .sidesFloat .tabActive { min-height: 34px; padding: 0 12px; box-shadow: none; }
@@ -375,7 +380,7 @@
     flex: none; position: relative; z-index: 3; display: flex; flex-direction: column;
     background: #fff; border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow-sheet);
     /* Док заходит на поле изделия на высоту скругления: в углах видно изделие, а не серый фон страницы */
-    margin-top: calc(-1 * var(--r-sheet));
+    margin-top: calc(-1 * var(--dock-overlap));
     padding-bottom: var(--safe-bottom);
     /* Прокрученная панель не вылезает за скруглённые углы: док обрезает содержимое по ним (тень снаружи остаётся).
        Safari рисует прокрутку отдельным слоем и обрезку родителя к нему не применяет — поэтому углы скруглены
@@ -457,6 +462,7 @@
     display: flex; flex-direction: column; gap: 10px; padding: 8px 12px 12px;
   }
   .orderBody > * { flex-shrink: 0; }
+  .orderSizes { display: flex; flex-direction: column; gap: 10px; }
 
   .panel { border: 0; border-radius: 0; }
   .h { margin: 2px 0 0; font-size: var(--fs-sm); }
@@ -466,19 +472,24 @@
   .layers[hidden] { display: flex; }
   .swatchCount { top: -2px; right: -2px; }
   .thumb { width: 30px; height: 30px; font-size: 12px; }
-  .btn { padding: 10px 10px; }
-  /* Подсказка — под шапкой конструктора: внизу её закрыли бы панель и итог */
-  .notice { top: calc(var(--tap) + 16px); bottom: auto; }
+  .btn { min-height: var(--tap); padding: 10px; }
 }
 @keyframes sheetIn { from { translate: 0 100%; } }
 @keyframes dimIn { from { box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0); } }
 
-/* Телефон боком: изделие слева, док справа — иначе на изделие остаётся полоска в треть экрана. */
-@media (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
-  .app { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-  .dock { min-height: 0; margin-top: 0; border-radius: 0; overflow-y: auto; }
-  .sidesFloat { bottom: 10px; }
-  .toolPanel { max-height: none; }
+/* Телефон боком и раскрытый складной телефон боком (829 × 690 минус панели браузера): изделие слева, док справа —
+   иначе на изделие остаётся полоска в треть экрана. Вторая ветка — только для касания: суженное окно на компьютере
+   остаётся колонкой. */
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 500px), (min-width: 768px) and (max-width: 900px) and (min-aspect-ratio: 6/5) and (pointer: coarse) {
+  .app {
+    display: grid; grid-template: 'center dock' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+    --dock-overlap: 0px;
+  }
+  /* Набор текста: дока нет — изделие во всю ширину */
+  .app[data-kb] { grid-template: 'center' minmax(0, 1fr) / minmax(0, 1fr); }
+  /* Строка инструментов — всегда внизу, прокручивается только панель над ней */
+  .dock { grid-area: dock; min-height: 0; border-radius: 0; justify-content: flex-end; }
+  .toolPanel { flex: 0 1 auto; min-height: 0; max-height: none; border-radius: 0; }
 }
 
 .layers[hidden] { display: none; }
@@ -492,6 +503,11 @@
 .notice {
   position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 9; max-width: calc(100% - 32px);
   padding: 10px 14px; border-radius: var(--r-ctl); background: var(--ink); color: #fff; font-size: 13px; text-align: center;
+}
+/* Телефон: под шапкой конструктора — внизу подсказку закрыли бы панель и итог. Стоит после общего правила: выше
+   по файлу его bottom побеждал, и плашка растягивалась на весь экран. */
+@media (max-width: 900px) {
+  .notice { top: calc(var(--tap) + 16px); bottom: auto; width: max-content; box-sizing: border-box; text-wrap: balance; }
 }
 
 /* ─── Движение ───

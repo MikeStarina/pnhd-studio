@@ -16,6 +16,7 @@ const ContactButton = () => {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [onDark, setOnDark] = useState(false);
+  const [away, setAway] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -32,6 +33,7 @@ const ContactButton = () => {
       frame = 0;
       const button = buttonRef.current;
       if (!button) return;
+      setAway(isOverClearZone(button));
       const dark = isDarkBehind(button, rootRef.current);
       if (dark === pending) return;
       pending = dark;
@@ -46,7 +48,11 @@ const ContactButton = () => {
     const settle = window.setTimeout(schedule, 1200);
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
+    // Убрали товар из корзины — страница стала короче без скролла
+    const layout = new ResizeObserver(schedule);
+    layout.observe(document.body);
     return () => {
+      layout.disconnect();
       cancelAnimationFrame(frame);
       window.clearTimeout(settle);
       window.clearTimeout(settleTone);
@@ -79,7 +85,7 @@ const ContactButton = () => {
   const close = () => setOpen(false);
 
   return (
-    <div ref={rootRef} className={styles.root} data-open={open || undefined} data-on-dark={onDark || undefined}>
+    <div ref={rootRef} className={styles.root} data-open={open || undefined} data-away={(away && !open) || undefined} data-on-dark={onDark || undefined}>
       <div id={menuId} className={styles.menu} role="group" aria-label="Написать нам">
         <p className={styles.title}>Ответим в&nbsp;мессенджере</p>
         <TelegramLink className={styles.link} onClick={close}>
@@ -121,6 +127,24 @@ function isDarkBehind(button: HTMLElement, root: HTMLElement | null): boolean {
   const { left, top, width, height } = button.getBoundingClientRect();
   const layer = document.elementsFromPoint(left + width / 2, top + height / 2).find((el) => !root?.contains(el));
   return Boolean(layer?.closest('[data-surface="dark"]'));
+}
+
+/**
+ * Кнопка над содержимым блока data-fab-clear (итог заказа с суммой и «Оформить заказ»): прячется, чтобы их не закрывать.
+ * Поля блока не считаются: на компьютере кнопка заходит только на пустое поле карточки и остаётся на месте.
+ */
+function isOverClearZone(button: HTMLElement): boolean {
+  const fab = button.getBoundingClientRect();
+  return Array.from(document.querySelectorAll('[data-fab-clear]')).some((zone) => {
+    const box = zone.getBoundingClientRect();
+    const pad = getComputedStyle(zone);
+    return (
+      box.left + parseFloat(pad.paddingLeft) < fab.right &&
+      box.right - parseFloat(pad.paddingRight) > fab.left &&
+      box.top + parseFloat(pad.paddingTop) < fab.bottom &&
+      box.bottom - parseFloat(pad.paddingBottom) > fab.top
+    );
+  });
 }
 
 export default ContactButton;

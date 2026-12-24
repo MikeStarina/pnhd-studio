@@ -595,7 +595,7 @@ const CheckoutPage: React.FC = () => {
           </div>
 
           <div className={styles.side} data-reveal>
-            <aside className={summary.panel} aria-labelledby="checkout-summary-title">
+            <aside className={summary.panel} data-fab-clear aria-labelledby="checkout-summary-title">
               <h2 id="checkout-summary-title" className={summary.label}>
                 Твой заказ
               </h2>
