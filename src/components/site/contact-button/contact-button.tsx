@@ -129,12 +129,21 @@ function isDarkBehind(button: HTMLElement, root: HTMLElement | null): boolean {
   return Boolean(layer?.closest('[data-surface="dark"]'));
 }
 
-/** Кнопка над блоком data-fab-clear (итог заказа с суммой и «Оформить заказ»): прячется, чтобы их не закрывать. */
+/**
+ * Кнопка над содержимым блока data-fab-clear (итог заказа с суммой и «Оформить заказ»): прячется, чтобы их не закрывать.
+ * Поля блока не считаются: на компьютере кнопка заходит только на пустое поле карточки и остаётся на месте.
+ */
 function isOverClearZone(button: HTMLElement): boolean {
   const fab = button.getBoundingClientRect();
   return Array.from(document.querySelectorAll('[data-fab-clear]')).some((zone) => {
-    const { left, right, top, bottom } = zone.getBoundingClientRect();
-    return left < fab.right && right > fab.left && top < fab.bottom && bottom > fab.top;
+    const box = zone.getBoundingClientRect();
+    const pad = getComputedStyle(zone);
+    return (
+      box.left + parseFloat(pad.paddingLeft) < fab.right &&
+      box.right - parseFloat(pad.paddingRight) > fab.left &&
+      box.top + parseFloat(pad.paddingTop) < fab.bottom &&
+      box.bottom - parseFloat(pad.paddingBottom) > fab.top
+    );
   });
 }
 

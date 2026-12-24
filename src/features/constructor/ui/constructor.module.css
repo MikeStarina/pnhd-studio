@@ -478,8 +478,9 @@
 @keyframes dimIn { from { box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0); } }
 
 /* Телефон боком и раскрытый складной телефон боком (829 × 690 минус панели браузера): изделие слева, док справа —
-   иначе на изделие остаётся полоска в треть экрана. */
-@media (max-width: 900px) and (orientation: landscape) and (max-height: 500px), (min-width: 768px) and (max-width: 900px) and (min-aspect-ratio: 6/5) {
+   иначе на изделие остаётся полоска в треть экрана. Вторая ветка — только для касания: суженное окно на компьютере
+   остаётся колонкой. */
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 500px), (min-width: 768px) and (max-width: 900px) and (min-aspect-ratio: 6/5) and (pointer: coarse) {
   .app {
     display: grid; grid-template: 'center dock' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
     --dock-overlap: 0px;
