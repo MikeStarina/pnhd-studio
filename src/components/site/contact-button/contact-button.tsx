@@ -9,6 +9,9 @@ import { siteContacts } from '@/components/site/contacts';
 import tg from '../../../../public/tg_logo.svg';
 import styles from './contact-button.module.css';
 
+/** Сколько новый фон должен продержаться под кнопкой, чтобы она сменила тон, мс */
+const TONE_SETTLE_MS = 160;
+
 const ContactButton = () => {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -19,13 +22,21 @@ const ContactButton = () => {
 
   useEffect(() => setOpen(false), [pathname]);
 
-  // Над чёрным блоком кнопка и карточка инвертируются
+  // Над чёрным блоком кнопка и карточка инвертируются. Тон меняется, когда фон продержался TONE_SETTLE_MS:
+  // тонкая бегущая строка, пролетая под кнопкой при скролле, иначе мигала бы ею туда и обратно
   useEffect(() => {
     let frame = 0;
+    let settleTone = 0;
+    let pending: boolean | null = null;
     const check = () => {
       frame = 0;
       const button = buttonRef.current;
-      if (button) setOnDark(isDarkBehind(button, rootRef.current));
+      if (!button) return;
+      const dark = isDarkBehind(button, rootRef.current);
+      if (dark === pending) return;
+      pending = dark;
+      window.clearTimeout(settleTone);
+      settleTone = window.setTimeout(() => setOnDark(dark), TONE_SETTLE_MS);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(check);
@@ -38,6 +49,7 @@ const ContactButton = () => {
     return () => {
       cancelAnimationFrame(frame);
       window.clearTimeout(settle);
+      window.clearTimeout(settleTone);
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
     };

@@ -4,10 +4,23 @@
   right: 48px;
   bottom: -6px;
   left: 48px;
-  display: flex;
-  justify-content: space-between;
+  height: 11px;
   pointer-events: none;
   --season-hidden-scale: 1;
+}
+
+/* Мигает только прозрачность: её меняет видеокарта. Анимация box-shadow перерисовывала шапку на каждом кадре,
+   и в Safari на iPhone при скролле мерцали полоса, шапка и кнопка чата */
+.row {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  animation: blink var(--duration-twinkle) ease-in-out infinite alternate;
+}
+
+.row:nth-child(2) {
+  animation-delay: calc(var(--duration-twinkle) * -1);
 }
 
 .bulb {
@@ -18,7 +31,6 @@
   box-sizing: border-box;
   background: var(--color-lime);
   box-shadow: 0 0 var(--season-bulb-glow) var(--color-lime);
-  animation: blink var(--duration-twinkle) ease-in-out infinite alternate;
   transition: scale var(--duration-spring) var(--ease-spring) calc(var(--i) * var(--season-bulb-stagger));
 }
 
@@ -34,13 +46,17 @@
   background: var(--color-blue);
   border-color: transparent;
   box-shadow: 0 0 var(--season-bulb-glow) var(--color-blue);
-  animation-delay: calc(var(--duration-twinkle) * -1);
+}
+
+/* Лампочки другого цвета держат место в ряду, но не видны */
+.row:nth-child(1) .bulb:nth-child(2n),
+.row:nth-child(2) .bulb:nth-child(2n + 1) {
+  visibility: hidden;
 }
 
 @keyframes blink {
   from {
     opacity: 0.35;
-    box-shadow: none;
   }
 }
 
@@ -57,7 +73,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bulb {
+  .row {
     animation: none;
   }
 }
