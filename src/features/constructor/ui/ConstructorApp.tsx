@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { fetchCatalog, findBySlug, photosOf } from '../api/catalog';
 import { track } from '../analytics/events';
-import { getUtm } from '../analytics/utm';
 import { readEntry, rememberEntry } from '@/components/site/analytics';
 import { printAreaFor, sidesFor } from '../config/print-areas';
 import { FRAME } from '../config/garment-shapes';
@@ -206,7 +205,6 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
 
   useEffect(() => {
     track('constructor_open');
-    getUtm(); // запоминаем метки первого захода
   }, []);
   useEffect(() => {
     const ac = new AbortController();

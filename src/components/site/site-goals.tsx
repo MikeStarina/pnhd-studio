@@ -1,6 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { rememberEntry, track, type SiteGoal } from './analytics';
+import { getUtm } from './utm';
 
 /** Где на странице стоит ссылка: меню, шапка, подвал (метка data-source), иначе — по адресу страницы. */
 const sourceOf = (link: HTMLAnchorElement) => {
@@ -31,6 +32,9 @@ const LINK_GOALS: Array<[test: (url: URL) => boolean, goal: SiteGoal]> = [
  * Источник клика запоминается и уходит в цели конструктора и в заявку.
  */
 export function SiteGoals() {
+  useEffect(() => {
+    getUtm(); // запоминаем метки страницы, на которую пришёл клиент
+  }, []);
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.('a');

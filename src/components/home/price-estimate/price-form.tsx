@@ -7,6 +7,7 @@ import { track } from '@/components/site/analytics';
 import ConsentField from '@/components/site/consent-field/consent-field';
 import { siteContacts } from '@/components/site/contacts';
 import { formatPhone } from '@/components/site/phone';
+import { getUtm } from '@/components/site/utm';
 import styles from './price-estimate.module.css';
 
 type Errors = { name?: string; phone?: string; agree?: string };
@@ -31,7 +32,7 @@ const PriceForm: React.FC<{ source?: LeadSource }> = ({ source = 'price' }) => {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
 
-  // Приём заявок на бэкенде принимает только имя, телефон (до 12 символов) и метку Roistat: лишние поля он отклоняет.
+  // Приём заявок на бэкенде принимает только имя, телефон (до 12 символов), метку Roistat и рекламные метки: лишние поля он отклоняет.
   const send = async () => {
     const found = validate(name, phone, agree);
     setErrors(found);
@@ -40,6 +41,7 @@ const PriceForm: React.FC<{ source?: LeadSource }> = ({ source = 'price' }) => {
       name: name.trim(),
       phone: phone.replace(/[^\d+]/g, ''),
       roistat: readRoistatVisitId() || 'n/a',
+      utm: getUtm(),
     });
     track('error' in result ? 'lead_error' : 'lead_submit', { form: source });
   };
