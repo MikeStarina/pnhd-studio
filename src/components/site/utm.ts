@@ -21,7 +21,8 @@ export function getUtm(): Utm {
     utm = {};
     for (const k of KEYS) {
       const v = q.get(`utm_${k}`);
-      if (v) utm[k] = v.slice(0, 200);
+      // Обрезка может оставить половину эмодзи: такая строка ломает создание сделки.
+      if (v) utm[k] = v.slice(0, 200).replace(/[\uD800-\uDBFF]$/, '');
     }
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(utm));

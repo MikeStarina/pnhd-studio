@@ -1,3 +1,4 @@
+import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { isSite } from './helpers';
 
@@ -38,13 +39,14 @@ test('заказ из каталога несёт метки объявлени�
   expect(bodies[0]).toMatchObject({ utm: UTM });
 });
 
-test('заявка на звонок несёт метки объявления после перехода на другую страницу', async ({ page }) => {
+/** Заявка с формы на главной; возвращает тело запроса на бэкенд. */
+const sendLead = async (page: Page, landing: string): Promise<unknown> => {
   const bodies: unknown[] = [];
   await page.route((url) => !isSite(url) && url.pathname.startsWith('/api/leads'), (route) => {
     bodies.push(route.request().postDataJSON());
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{"message":"Заявка отправлена"}' });
   });
-  await page.goto(LANDING.replace('/', '/shop'));
+  await page.goto(landing);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.goto('/');
   await page.locator('#price-name').fill('Тест');
@@ -52,6 +54,19 @@ test('заявка на звонок несёт метки объявления 
   await page.locator('#price-agree').check();
   await page.getByRole('button', { name: 'Передать менеджеру' }).click();
   await expect(page.getByText('Спасибо! Менеджер свяжется с тобой')).toBeVisible();
+  expect(bodies).toHaveLength(1);
+  return bodies[0];
+};
 
-  expect(bodies).toEqual([expect.objectContaining({ utm: UTM })]);
+test('заявка на звонок несёт метки объявления после перехода на другую страницу', async ({ page }) => {
+  expect(await sendLead(page, LANDING.replace('/', '/shop'))).toMatchObject({ utm: UTM });
+});
+
+test('без меток в заявке нет поля utm', async ({ page }) => {
+  expect(await sendLead(page, '/shop')).not.toHaveProperty('utm');
+});
+
+test('длинная метка не обрывается посреди эмодзи', async ({ page }) => {
+  const campaign = 'a'.repeat(199);
+  expect(await sendLead(page, `/shop?utm_campaign=${encodeURIComponent(`${campaign}🎄 зима`)}`)).toMatchObject({ utm: { campaign } });
 });

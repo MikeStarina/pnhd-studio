@@ -37,11 +37,12 @@ const PriceForm: React.FC<{ source?: LeadSource }> = ({ source = 'price' }) => {
     const found = validate(name, phone, agree);
     setErrors(found);
     if (Object.keys(found).length > 0 || isLoading) return;
+    const utm = getUtm();
     const result = await createLead({
       name: name.trim(),
       phone: phone.replace(/[^\d+]/g, ''),
       roistat: readRoistatVisitId() || 'n/a',
-      utm: getUtm(),
+      ...(Object.keys(utm).length > 0 ? { utm } : {}),
     });
     track('error' in result ? 'lead_error' : 'lead_submit', { form: source });
   };

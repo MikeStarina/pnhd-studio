@@ -268,7 +268,7 @@ export const api = createApi({
         name: string;
         phone: string;
         roistat: string;
-        utm: Utm;
+        utm?: Utm;
         email?: string;
         comment?: string;
         reference_url?: string;
