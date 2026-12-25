@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useAppSelector, useAppDispatch } from '@/redux/redux-hooks';
 import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
 import { clearSavedCart } from '@/redux/cart-persist';
-import { useDesignPrices } from '@/features/constructor/cart/useDesignPrice';
+import { useDesignPrices, useLeadTime } from '@/features/constructor/cart/useDesignPrice';
 import { blurrySides, buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders } from '@/features/constructor/cart/sendDesign';
 import type { LowQualityChoice } from '@/features/constructor/model/quality';
 import { flushFailures, reportFailure, type Failure, type FailureStage } from './failure-report';
@@ -14,6 +14,7 @@ import { designPromoTotal } from '@/features/constructor/cart/promocode';
 import { methodsLabel, mixedMethods, SIDE_LABEL, sideMethod } from '@/features/constructor/model/types';
 import { productPhotoSources } from '../utils/product-photos';
 import type { OrderContacts } from '@/features/constructor/model/types';
+import { LEAD_TIME } from '@/features/constructor/config/lead-time';
 import { ORDER_NOTES } from '@/features/constructor/config/order-notes';
 import { PROMO_TEXT, promoAppliesTo } from '@/features/constructor/config/promo';
 import { track } from '@/features/constructor/analytics/events';
@@ -180,7 +181,6 @@ const FIELD_IDS: Record<keyof TCheckoutErrors, string> = {
   city: 'checkout-city',
   point: 'checkout-point',
   feedback: 'checkout-feedback',
-  printFiles: 'checkout-print-files',
   lowQuality: 'checkout-low-quality',
   promo: 'checkout-promo',
   agree: 'checkout-agree',
@@ -188,11 +188,10 @@ const FIELD_IDS: Record<keyof TCheckoutErrors, string> = {
 
 /**
  * feedback: null — отзыв не нужен (нет изделия по акции), строка — обязателен.
- * printFiles: null — файлы не нужны (нет изделия с принтом), иначе хотя бы один обязателен.
  * lowQuality: undefined — нечётких картинок нет, null — есть, а выбора нет.
  */
 const validate = (
-  cart: TCartState, agree: boolean, feedback: string | null, printFiles: File[] | null, lowQuality: LowQualityChoice | null | undefined,
+  cart: TCartState, agree: boolean, feedback: string | null, lowQuality: LowQualityChoice | null | undefined,
 ): TCheckoutErrors => {
   const { userData, isDelivery, deliveryParams } = cart;
   // Доставку СДЭК считаем по товарам каталога; без них её рассчитает менеджер.
@@ -216,7 +215,6 @@ const validate = (
       : {}),
     ...(waitingPrice ? { point: 'Дождись расчёта доставки' } : {}),
     ...(feedback === null || feedback.trim() ? {} : { feedback: PROMO_TEXT.commentError }),
-    ...(printFiles === null || printFiles.length ? {} : { printFiles: 'Приложи файлы для\u00a0печати' }),
     ...(lowQuality === null ? { lowQuality: 'Выбери, как печатать' } : {}),
     // Код в поле без «Применить» скидки не даёт: молча оформить заказ без неё нельзя.
     ...(cart.user_promocode.trim() && !cart.validPromoCode.name ? { promo: 'Нажми «Применить» или\u00a0очисти поле' } : {}),
@@ -258,6 +256,7 @@ const CheckoutPage: React.FC = () => {
   const { items: designs, hydrated: designsReady } = useAppSelector((store) => store.cartDesigns);
   const designPrices = useDesignPrices(designs);
   const { isDelivery, deliveryParams, user_promocode, validPromoCode } = cart;
+  const lead = useLeadTime(designs);
   const designTotal = designPrices.reduce((sum, p) => sum + p.total, 0);
   // Промокод действует на весь чек: изделия со своим принтом — по той же формуле, что у сервера при приёме заявки.
   const designTotals = designPrices.map((p, i) => designPromoTotal(p.total, validPromoCode, designs[i].garment.type));
@@ -320,7 +319,7 @@ const CheckoutPage: React.FC = () => {
 
   const send = async () => {
     if (sending.current) return;
-    const found = validate(cart, agree, feedbackNeeded ? feedback : null, designs.length ? printFiles : null, blurry.length ? lowQuality : undefined);
+    const found = validate(cart, agree, feedbackNeeded ? feedback : null, blurry.length ? lowQuality : undefined);
     setErrors(found);
     const first = (Object.keys(FIELD_IDS) as Array<keyof TCheckoutErrors>).find((key) => found[key]);
     if (first) {
@@ -549,11 +548,14 @@ const CheckoutPage: React.FC = () => {
               <fieldset className={form.section} disabled={busy}>
                 <legend className={form.legend}>
                   <span className={form.step}>{feedbackNeeded ? '04' : '03'}</span>
-                  Файлы для&nbsp;печати
+                  Свой файл
+                  <span className={form.step}>если есть</span>
                 </legend>
+                <p className={form.lead}>
+                  Принт из&nbsp;конструктора уже в&nbsp;заказе, прикладывать ничего не&nbsp;нужно. Есть макет от&nbsp;дизайнера&nbsp;— добавь его сюда.
+                </p>
                 <PrintFilesField
                   files={printFiles} onChange={setPrintFiles} disabled={busy}
-                  inputId={FIELD_IDS.printFiles} error={errors.printFiles}
                 />
                 {blurry.length > 0 && (
                   <fieldset
@@ -682,6 +684,12 @@ const CheckoutPage: React.FC = () => {
                     <dd>{rub(discounted + designDiscounted)}</dd>
                   </div>
                 )}
+                {lead && (
+                  <div className={summary.row}>
+                    <dt>Изготовление</dt>
+                    <dd>{LEAD_TIME[lead].row}</dd>
+                  </div>
+                )}
                 <div className={summary.row}>
                   <dt>{isDelivery ? 'Доставка СДЭК' : 'Самовывоз'}</dt>
                   <dd className={delivery > 0 ? undefined : summary.muted}>{deliveryText}</dd>
@@ -739,7 +747,10 @@ const CheckoutPage: React.FC = () => {
               <button type="submit" className={styles.submit} disabled={busy}>
                 {busy ? 'Оформляем…' : 'Оформить заказ'}
               </button>
-              <p className={styles.note}>Менеджер подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату</p>
+              <p className={styles.note}>
+                Менеджер подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату
+                {lead === 'quick' && <>. Срок примерный, считаем с&nbsp;момента оплаты. Доставка СДЭК&nbsp;— отдельно</>}
+              </p>
             </aside>
           </div>
         </form>

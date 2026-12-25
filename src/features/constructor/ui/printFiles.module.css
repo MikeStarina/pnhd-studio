@@ -1,5 +1,5 @@
-/* Поле «Файлы для печати»: пунктирная зона выбора и список приложенных файлов.
-   Одно и то же на оформлении корзины и в форме конструктора — только токены сайта. */
+/* Поле «Свой файл»: пунктирная зона выбора и список приложенных файлов.
+   Стоит на оформлении заказа — только токены сайта. */
 .root {
   display: flex;
   flex-direction: column;
@@ -36,10 +36,6 @@
 .drop:has(:focus-visible) {
   outline: 2px solid var(--color-ink);
   outline-offset: 3px;
-}
-
-.drop[data-invalid] {
-  border-color: var(--color-error);
 }
 
 .drop[data-disabled] {

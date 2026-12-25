@@ -154,7 +154,7 @@ export async function addToCart(page: Page, sizes: Record<string, number>) {
 
 /**
  * Контакты и согласие на оформлении; отзыв о конструкторе — если поле есть (во время акции);
- * файл для печати — обязателен, когда в корзине изделие с принтом.
+ * свой файл — по желанию, поле есть, когда в корзине изделие с принтом.
  */
 export async function fillCheckout(page: Page, feedback = 'Автотест: всё понятно', printFile = true) {
   await page.goto('/checkout');
