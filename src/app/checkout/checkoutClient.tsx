@@ -253,7 +253,7 @@ const validate = (
 };
 
 /** Контакты и доставка из оформления — для заявки на изделие из конструктора. */
-const designContacts = (cart: TCartState, catalogOrderId: string | undefined, feedback: string, filesInOrder?: string): OrderContacts => {
+const designContacts = (cart: TCartState, catalogOrderId: string | undefined, feedback: string, filesInOrder?: string, partNote?: string): OrderContacts => {
   const { userData, isDelivery, deliveryParams } = cart;
   const point = deliveryParams.validDeliveryPoint;
   return {
@@ -267,6 +267,7 @@ const designContacts = (cart: TCartState, catalogOrderId: string | undefined, fe
     // Смешанный заказ — две записи (adr/0001): менеджер связывает их по номеру.
     comment: [
       feedback.trim() && `${PROMO_TEXT.commentLabel}: ${feedback.trim()}`,
+      partNote,
       catalogOrderId && ORDER_NOTES.withCatalog(catalogOrderId),
       filesInOrder && ORDER_NOTES.filesIn(filesInOrder),
     ].filter(Boolean).join('\n'),
@@ -426,8 +427,12 @@ const CheckoutPage: React.FC = () => {
         stage = 'build';
         // Файлы для печати — в заявку с первым изделием корзины. Оно уже принято прежде отдельной заявкой — в новой ссылка на неё.
         const withFiles = batch[0].id === designs[0].id;
+        // Часть считаем вместе с принятыми прежде: повтор после сбоя продолжает нумерацию.
+        const sentBefore = new Set(done.designs.values()).size;
+        const parts = sentBefore + Math.ceil((waiting.length - from) / MAX_ORDER_ITEMS);
+        const partNote = parts > 1 ? ORDER_NOTES.part(sentBefore + 1, parts, [...done.designs.values()][0]) : undefined;
         const built = await buildDesignOrder(
-          batch, designContacts(cart, done.catalog, feedback, !withFiles && printFiles.length ? done.designs.get(designs[0].id) : undefined), number,
+          batch, designContacts(cart, done.catalog, feedback, !withFiles && printFiles.length ? done.designs.get(designs[0].id) : undefined, partNote), number,
           withFiles ? printFiles : [], validPromoCode.name, blurry.length && lowQuality ? lowQuality : undefined,
         );
         stage = 'send';
