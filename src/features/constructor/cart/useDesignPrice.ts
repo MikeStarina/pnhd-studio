@@ -59,6 +59,14 @@ function useCatalog(): Garment[] | null {
 }
 
 /**
+ * Модель позиции в свежем каталоге. Её id собирается из названия, поэтому после переименования в админке
+ * ищем по цветам позиции: productId у товара постоянный.
+ */
+export const designGarment = (catalog: Garment[], design: CartDesign): Garment | undefined =>
+  catalog.find((g) => g.id === design.garment.id)
+  ?? catalog.find((g) => design.previews.length > 0 && design.previews.every((p) => g.variants.some((v) => v.productId === p.productId)));
+
+/**
  * Штук по цветам самой позиции (у каждого есть превью). В количестве позиций, добавленных до 25.11, лежат и размеры
  * других моделей — их не считаем; а цвет позиции, пропавший из каталога, считаем: пересчёт без него — неверная цена.
  */
@@ -73,7 +81,7 @@ export const designQty = (design: CartDesign, quantities: CartDesign['quantities
  * null — модели нет в каталоге или пересчёт потерял штуки (цвета или размера больше нет).
  */
 function priceFor(catalog: Garment[], design: CartDesign, quantities: CartDesign['quantities']): Price | null {
-  const garment = catalog.find((g) => g.id === design.garment.id);
+  const garment = designGarment(catalog, design);
   if (!garment) return null;
   const fresh = calcPrice({ method: design.method, bounds: design.bounds, variants: priceVariants(garment, quantities), currentId: null });
   if (fresh.qty !== designQty(design, quantities)) return null;
