@@ -30,6 +30,8 @@ export type OrderEvent =
   | { event: 'backend_failed'; number: string; error: string; attempts: number }
   | { event: 'ledger_sent'; count: number; created: number }
   | { event: 'ledger_failed'; error: string }
+  | { event: 'failed_order_mailed'; reason: string; code: string; attempts: number }
+  | { event: 'failed_order_mail_failed'; error: string }
   | { event: 'client_failed'; stage: string; code: string; status?: number; detail?: string; number?: string; clientAt?: string };
 
 /** Пишет событие в журнал и в лог сервера. Сбой записи не мешает приёму заявки. */
