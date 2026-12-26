@@ -26,6 +26,19 @@ test('отказ приёма заявки попадает в журнал со
   await expect.poll(async () => (await events()).some((e) => e.event === 'rejected' && e.code === 'bad_origin' && e.status === 403 && String(e.at) >= since)).toBe(true);
 });
 
+test('отказ из-за файла называет в журнале поле и начало файла', async ({ request }) => {
+  const since = new Date().toISOString();
+  const res = await request.post('/api/orders', {
+    multipart: {
+      order: JSON.stringify({ number: 'ST-9999', method: 'dtf', lines: [] }),
+      print_front: { name: 'print.png', mimeType: 'image/png', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]) },
+    },
+  });
+  expect(res.status()).toBe(400);
+  await expect.poll(async () => (await events()).find((e) => e.event === 'rejected' && e.code === 'bad_file' && String(e.at) >= since))
+    .toMatchObject({ detail: 'print_front, image/png, 4 байт, начало ffd8ffe0' });
+});
+
 test('выданный номер заявки попадает в журнал событий', async ({ request }) => {
   const { number } = await (await request.post('/api/orders/number')).json();
   await expect.poll(async () => (await events()).some((e) => e.event === 'number' && e.number === number)).toBe(true);

@@ -23,7 +23,7 @@ const sizes = ((globalThis as { __orderEventSizes?: Map<string, number> }).__ord
 export type OrderEvent =
   | { event: 'number'; number: string }
   | { event: 'received'; number: string; bytes: number }
-  | { event: 'rejected'; code: string; status: number; bytes?: number }
+  | { event: 'rejected'; code: string; status: number; bytes?: number; detail?: string }
   | { event: 'delivered'; number: string; channel: string; ms: number; filesFailed: string[]; retry: boolean }
   | { event: 'delivery_failed'; number: string; error: string; retry: boolean }
   | { event: 'backend_saved'; number: string; attempts: number }

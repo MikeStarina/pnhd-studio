@@ -229,6 +229,7 @@ export interface StoredMeta {
     promo?: boolean;
     promocode?: { name: string; percent: number; fullTotal: number };
     warnings?: string[];
+    rejectedFiles?: string[];
     contacts: { email: string; telegram?: string; comment?: string };
   };
   files: Array<{ name: string; type: string }>;

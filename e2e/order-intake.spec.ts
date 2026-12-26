@@ -79,6 +79,61 @@ test('больше ста картинок клиента заявку не ро
   expect(res.status()).toBe(200);
 });
 
+/** Начало JPEG: по нему сервер узнаёт формат, целая картинка ему не нужна. */
+const JPEG_HEAD = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+
+test('JPG с расширением .png приходит менеджеру как .jpg', async ({ request }) => {
+  const number = await issueNumber(request);
+  const res = await postOrder(request, number, {}, {
+    original_0: { name: 'photo.png', mimeType: 'image/png', buffer: JPEG_HEAD },
+  });
+  expect(await res.json()).toMatchObject({ ok: true, number });
+  const { meta } = await readStored(number);
+  expect(meta.files.map((f) => f.name)).toContain(`${number}_0_photo.jpg`);
+});
+
+test('SVG с длинным заголовком до рисунка принимается', async ({ request }) => {
+  const number = await issueNumber(request);
+  const svg = `<?xml version="1.0"?><!--${'x'.repeat(10_000)}--><svg xmlns="http://www.w3.org/2000/svg"/>`;
+  const res = await postOrder(request, number, {}, {
+    original_0: { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) },
+  });
+  expect(await res.json()).toMatchObject({ ok: true, number });
+  const { meta } = await readStored(number);
+  expect(meta.files.map((f) => f.name)).toContain(`${number}_0_logo.svg`);
+});
+
+test('нераспознанная картинка клиента заявку не роняет: менеджер видит её имя', async ({ request }) => {
+  const number = await issueNumber(request);
+  const res = await postOrder(request, number, {}, {
+    original_0: { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('<html>not an image</html>') },
+  });
+  expect(await res.json()).toMatchObject({ ok: true, number });
+  const { meta } = await readStored(number);
+  expect(meta.order.rejectedFiles).toEqual(['photo.png']);
+  expect(meta.files.filter((f) => f.name.includes('photo'))).toEqual([]);
+});
+
+test('покупатель загрузил JPG с расширением .png и оформил заказ', async ({ page }) => {
+  await openConstructor(page);
+  const jpeg = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1600;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#ff00aa';
+    ctx.fillRect(0, 0, 1600, 1600);
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  });
+  await uploadImage(page, 'photo.png', Buffer.from(jpeg, 'base64'));
+  await addToCart(page, { M: 1 });
+  await fillCheckout(page);
+  const number = await acceptedNumber(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks\?from=checkout$/, { timeout: 60_000 });
+  const { meta } = await readStored(await number());
+  expect(meta.files.filter((f) => f.name.endsWith('_photo.jpg'))).toHaveLength(1);
+});
+
 test('письмо по заявке уходит только с почтой из неё: чужой запрос его не шлёт и не тратит', async ({ request }) => {
   const number = await issueNumber(request);
   expect((await postOrder(request, number)).ok()).toBe(true);
