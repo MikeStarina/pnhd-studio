@@ -67,6 +67,8 @@ export default defineConfig({
         ORDERS_INGEST_RETRY_MS: '300',
         // Фоновый повтор раз в секунду: тест «бэкенд лежал и поднялся» ждёт его, а не 5 минут.
         ORDER_RETRY_EVERY_MS: '1000',
+        // Письмо студии о сорванном заказе — через 8 с после неудачи, а не через 10 минут.
+        FAILED_ORDER_DELAY_MS: '8000',
         ORDER_PROMOCODE_API_URL: `http://localhost:${PROMOCODE_STUB_PORT}`,
         AVITO_API_URL: `http://localhost:${REVIEWS_STUB_PORT}`,
         AVITO_CLIENT_ID: 'e2e-client',

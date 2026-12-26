@@ -7,6 +7,7 @@ import { clearSavedCart } from '@/redux/cart-persist';
 import { useDesignPrices } from '@/features/constructor/cart/useDesignPrice';
 import { blurrySides, buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders } from '@/features/constructor/cart/sendDesign';
 import type { LowQualityChoice } from '@/features/constructor/model/quality';
+import { flushFailedOrder, resolveFailedOrder, signalFailedOrder, type FailedOrderSignal } from './failed-order';
 import { flushFailures, reportFailure, type Failure, type FailureStage } from './failure-report';
 import { deleteDesignAssets, getAsset } from '@/features/constructor/cart/assets';
 import type { CartDesign } from '@/features/constructor/cart/types';
@@ -159,6 +160,29 @@ const failureOf = (stage: FailureStage, err: unknown, number?: string): Failure 
   number,
 });
 
+/** Что студии нужно, чтобы связаться с покупателем и оформить сорвавшийся заказ вручную. */
+const failedSignal = (
+  cart: TCartState, designs: CartDesign[], designPrices: Array<CartDesign['price']>, done: SentOrders, total: number, err: unknown, failure: Failure,
+): FailedOrderSignal => ({
+  name: `${cart.userData.name.trim()} ${cart.userData.surname.trim()}`,
+  phone: cart.userData.phone,
+  email: cart.userData.email.trim(),
+  telegram: telegramNick(cart.userData.telegram) ?? '',
+  delivery: deliverySummary(cart, 0).text,
+  items: [
+    ...designs.map((design, i) =>
+      `${design.garment.name} — свой принт, ${designPrices[i].lines.map((line) => `${line.color}: ${sizesText(line.sizes)}`).join('; ')}`),
+    ...(cart.order ?? []).map((elem) => {
+      const sizes = sizesText(elem.item.sizes.filter((s) => (s.userQty ?? 0) > 0).map((s): [string, number] => [s.name, s.userQty ?? 0]));
+      return `${[elem.item.name, elem.item.color].filter(Boolean).join(', ')}: ${sizes}`;
+    }),
+  ],
+  total,
+  reason: failReason(err),
+  code: [failure.stage, failure.code, failure.status, failure.detail, failure.number].filter(Boolean).join(', '),
+  accepted: [...new Set([...(done.catalog ? [done.catalogNumber ?? done.catalog] : []), ...done.designs.values()])],
+});
+
 const plural = new Intl.PluralRules('ru');
 const minutesLabel = (n: number) => {
   const form = plural.select(n);
@@ -289,7 +313,10 @@ const CheckoutPage: React.FC = () => {
 
   // Отчёты о сбоях, которые не ушли из-за обрыва связи, досылаем при открытии оформления и когда связь вернулась.
   useEffect(() => {
-    const flush = () => void flushFailures();
+    const flush = () => {
+      void flushFailures();
+      flushFailedOrder();
+    };
     flush();
     window.addEventListener('online', flush);
     return () => window.removeEventListener('online', flush);
@@ -395,7 +422,9 @@ const CheckoutPage: React.FC = () => {
       }
     } catch (err) {
       if (designs.length) track('order_error', { message: String(err).slice(0, 100) });
-      reportFailure(failureOf(stage, err, number));
+      const failure = failureOf(stage, err, number);
+      reportFailure(failure);
+      signalFailedOrder(failedSignal(cart, designs, designPrices, done, discounted + designDiscounted + delivery, err, failure));
       sending.current = false;
       setPending(false);
       setReason(failReason(err));
@@ -403,6 +432,7 @@ const CheckoutPage: React.FC = () => {
       setFailed(done.catalog || done.designs.size ? 'designs' : 'all');
       return;
     }
+    const signalDropped = resolveFailedOrder();
     trackPurchase({
       id: done.catalog ?? [...done.designs.values()][0],
       revenue: discounted + designDiscounted + delivery,
@@ -438,6 +468,7 @@ const CheckoutPage: React.FC = () => {
     } catch (err) {
       console.error('[checkout] confirmation failed', err);
     }
+    await signalDropped;
     // Картинки изделий удаляем сами — до ухода со страницы.
     await Promise.all(designs.map((design) => deleteDesignAssets(design.id).catch(() => undefined)));
     // В смешанном заказе покупатель видит один номер — заявки с принтом (adr/0001); номер заказа каталога — когда он один.

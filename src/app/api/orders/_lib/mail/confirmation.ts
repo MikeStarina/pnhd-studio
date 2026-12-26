@@ -21,7 +21,7 @@ const HEAD = `font-family:${FONT};font-weight:900;text-transform:uppercase;lette
 const SITE = 'https://studio.pnhd.ru';
 const LOGO_CID = 'logo@studio.pnhd.ru';
 
-const esc = (s: string) =>
+export const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const rub = (n: number) => `${Math.round(n).toLocaleString('ru-RU')} ₽`;
 const deliveryPrice = (price: number | null) => (price === null ? 'рассчитает менеджер' : price > 0 ? rub(price) : 'бесплатно');
