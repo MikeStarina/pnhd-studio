@@ -8,7 +8,7 @@ const size = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))}\u00a0КБ` : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')}\u00a0МБ`;
 
 /**
- * Поле «Файлы для печати»: клиент прикладывает свои макеты (PDF, AI, PSD…), они уходят в сделку вместе с заявкой.
+ * Поле «Свой файл»: клиент по желанию прикладывает свои макеты (PDF, AI, PSD…), они уходят в сделку вместе с заявкой.
  * Неподходящие файлы не добавляются — под полем пишется почему.
  */
 export function PrintFilesField({ files, onChange, disabled, inputId, error }: {
@@ -17,7 +17,7 @@ export function PrintFilesField({ files, onChange, disabled, inputId, error }: {
   disabled?: boolean;
   /** id поля выбора: по нему оформление ставит фокус на первое неверное поле */
   inputId?: string;
-  /** Файлов нет, а они обязательны, или файл изменился — текст ошибки под полем */
+  /** Приложенный файл изменился — текст ошибки под полем */
   error?: string;
 }) {
   const id = useId();
@@ -56,7 +56,7 @@ export function PrintFilesField({ files, onChange, disabled, inputId, error }: {
         />
         <Icon name="upload" size={24} />
         <span className={st.text}>
-          <span className={st.title}>Приложить файлы для&nbsp;печати</span>
+          <span className={st.title}>Приложить файл</span>
           <span id={`${id}-hint`} className={st.hint}>
             PDF, AI, PSD, EPS, CDR, TIFF, PNG, JPG, SVG, ZIP&nbsp;— до {PRINT_FILES.maxCount} файлов по {PRINT_FILES.maxMb}&nbsp;МБ, вместе до {PRINT_FILES.totalMb}&nbsp;МБ
           </span>

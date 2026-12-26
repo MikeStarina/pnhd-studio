@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { fetchCatalog } from '../api/catalog';
+import type { LeadTime } from '../config/lead-time';
+import { leadTimeFor } from '../model/leadTime';
 import { calcPrice, priceVariants } from '../model/pricing';
 import type { Garment } from '../model/types';
 import type { CartDesign } from './types';
@@ -100,6 +102,24 @@ export function useDesignPrices(designs: CartDesign[]): Price[] {
     () => designs.map((design) => (catalog && priceFor(catalog, design, design.quantities)) || design.price),
     [catalog, designs],
   );
+}
+
+/** Срок изготовления всех изделий с принтом вместе; null — таких изделий нет. */
+export function useLeadTime(designs: CartDesign[]): LeadTime | null {
+  const catalog = useCatalog();
+  return useMemo(() => {
+    if (!designs.length) return null;
+    // Одна вещь с разными принтами — разные позиции корзины, а остаток на складе у них общий.
+    const wanted: Record<string, Record<string, number>> = {};
+    for (const design of designs) {
+      for (const productId of new Set(design.previews.map((p) => p.productId))) {
+        const sizes = (wanted[productId] ??= {});
+        for (const [size, n] of Object.entries(design.quantities[productId] ?? {})) sizes[size] = (sizes[size] ?? 0) + n;
+      }
+    }
+    const qty = designs.reduce((sum, design) => sum + designQty(design, design.quantities), 0);
+    return leadTimeFor(catalog?.flatMap((g) => g.variants) ?? [], wanted, qty);
+  }, [catalog, designs]);
 }
 
 /**

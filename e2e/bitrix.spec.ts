@@ -21,6 +21,9 @@ test('изделие из конструктора, оформленное в к
     };
   });
   await page.route(/mc\.yandex\.ru/, (r) => r.abort());
+  // По объявлению клиент приходит на главную, а в конструктор переходит уже без меток в адресе.
+  await page.goto('/?utm_source=yandex&utm_medium=cpc');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await openConstructor(page);
   await uploadImage(page, 'logo.png', solidPng(1200, 1200, [255, 0, 170]));
   const number = await orderAndSubmit(page, { M: 2 });
@@ -37,6 +40,8 @@ test('изделие из конструктора, оформленное в к
     UF_CRM_ROISTAT: '4815162',
     UF_CRM_6A7B1BE7505A0: 2256,
     UF_CRM_DEAL_URL_PAGE: 2506, // заявка с принтом уходит с оформления корзины
+    UTM_SOURCE: 'yandex',
+    UTM_MEDIUM: 'cpc',
   });
   expect(deal.OPPORTUNITY).toBeGreaterThan(0);
   // Источник сделки ставит Roistat по визиту — сайт его не задаёт.

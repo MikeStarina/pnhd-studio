@@ -1,6 +1,7 @@
 import { ICartOrderElement, IPrintFile, ICdekCitySearchResponse, ICdekPointsResponse, TUserOrderItem, IOrderBody } from "./types"
 import { TCartState } from "@/redux/cart-slice/cart.slice";
 import { v4 as uuidv4 } from 'uuid';
+import { getUtm } from '@/components/site/utm';
 import { telegramNick } from './telegram';
 
 export const getPreviewArrFunc = (prints?: IPrintFile[]): IPrintFile[] => {
@@ -129,7 +130,8 @@ export const checkoutOrderObjectCreateFunc = (cart: TCartState, roistat: string)
         shipping_point: deliveryParams.validDeliveryPoint,
         shipping_price: deliveryPrice(cart),
         packages: [],
-        roistat
+        roistat,
+        utm: getUtm(),
       };
 
     order?.forEach((elem) => {

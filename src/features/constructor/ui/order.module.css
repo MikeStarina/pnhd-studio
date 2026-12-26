@@ -109,7 +109,17 @@
 }
 .badge svg { flex: none; }
 
-/* ---------- Итог ---------- */
+/* ---------- Срок и итог ---------- */
+/* Срок прижат к низу колонки вместе с итогом */
+.bottom { flex: none; position: sticky; bottom: 0; margin-top: auto; }
+.lead {
+  display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line);
+  background: #fff; color: var(--ink); font-size: var(--fs-sm); line-height: 1.3;
+}
+.lead svg { flex: none; }
+.lead p { min-width: 0; margin: 0; text-wrap: pretty; }
+.lead b, .lead span { display: block; }
+.lead span { font-size: var(--fs-xs); color: var(--muted); }
 .footerPrice { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .footerPrice .sub2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Сумма белая: лайм внизу один — у главной кнопки */

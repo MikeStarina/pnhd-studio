@@ -19,6 +19,7 @@
 
 .legend {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 12px;
   margin: 0 0 24px;
@@ -118,6 +119,15 @@
   position: absolute;
   right: 0;
   pointer-events: none;
+}
+
+/* Пояснение к шагу под заголовком */
+.lead {
+  max-width: 60ch;
+  margin: 0;
+  font-size: var(--text-m);
+  line-height: 1.35;
+  text-wrap: pretty;
 }
 
 .hint {

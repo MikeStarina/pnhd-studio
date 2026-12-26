@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { PDFDocument } from 'pdf-lib';
-import { acceptedNumber, addToCart, dragLayer, fillCheckout, isSite, openConstructor, orderAndSubmit, readStored, solidPng, storedCount, uploadImage } from './helpers';
+import { acceptedNumber, addToCart, dragLayer, fillCheckout, isSite, openConstructor, orderAndSubmit, readStored, solidPng, storedCount, tool, uploadImage } from './helpers';
 
 /**
  * Основной сценарий: изделие → своя картинка → размеры → корзина → оформление → заявка с номером.
@@ -73,26 +73,22 @@ test('у конструктора один путь — корзина: заяв
   await expect(page.getByRole('button', { name: 'Заявка без корзины' })).toHaveCount(0);
 });
 
-test('без файлов для печати оформление изделия с принтом не отправить', async ({ page }) => {
+test('заказ с одной надписью уходит без приложенного файла: макет печати сайт прикладывает сам', async ({ page, isMobile }) => {
   await openConstructor(page);
-  await uploadImage(page, 'logo.png', solidPng(1200, 1200, [255, 0, 170]));
+  await (isMobile ? tool(page, 'Текст') : page.getByRole('button', { name: 'Добавить текст' })).click();
+  await page.locator('textarea[data-canvas-text]').fill('Пример');
+  await page.keyboard.press('Escape');
   await addToCart(page, { M: 1 });
   await fillCheckout(page, undefined, false);
-  const before = await storedCount();
-  const send = page.getByRole('button', { name: 'Оформить заказ' });
-  await send.click();
 
-  await expect(page.getByText('Приложи файлы для печати')).toBeVisible();
-  const input = page.locator('input[type=file][multiple]');
-  await expect(input).toBeFocused();
-  await expect(input).toHaveAttribute('aria-invalid', 'true');
-  expect(await storedCount()).toBe(before);
-
-  await input.setInputFiles({ name: 'maket.png', mimeType: 'image/png', buffer: solidPng(400, 400, [0, 0, 0]) });
+  await expect(page.getByText('Принт из конструктора уже в заказе, прикладывать ничего не нужно')).toBeVisible();
   const number = await acceptedNumber(page);
-  await send.click();
-  const { meta } = await readStored(await number());
-  expect(meta.files.map((f) => f.name).join(' ')).toContain('maket');
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks\?from=checkout$/, { timeout: 60_000 });
+
+  const names = (await readStored(await number())).meta.files.map((f) => f.name).join(' ');
+  for (const part of ['preview_0_front', 'print_front', 'design']) expect(names).toContain(part);
+  expect(names).not.toContain('_file_');
 });
 
 test('без согласия на обработку персональных данных оформление не отправить', async ({ page }) => {
