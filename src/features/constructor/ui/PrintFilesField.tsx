@@ -17,35 +17,40 @@ export function PrintFilesField({ files, onChange, disabled, inputId, error }: {
   disabled?: boolean;
   /** id поля выбора: по нему оформление ставит фокус на первое неверное поле */
   inputId?: string;
-  /** Файлы обязательны, а их нет — текст ошибки под полем */
+  /** Файлов нет, а они обязательны, или файл изменился — текст ошибки под полем */
   error?: string;
 }) {
   const id = useId();
   const [problems, setProblems] = useState<string[]>([]);
   const [over, setOver] = useState(false);
-  const message = [error && !files.length ? error : '', ...problems].filter(Boolean);
+  const message = [error, ...problems].filter(Boolean);
 
   const add = (picked: File[]) => {
     const found = picked.map(printFileProblem).filter(Boolean);
     const fresh = picked.filter((f) => !printFileProblem(f) && !files.some((x) => x.name === f.name && x.size === f.size));
-    const room = PRINT_FILES.maxCount - files.length;
-    if (fresh.length > room) found.push(`Не\u00a0больше ${PRINT_FILES.maxCount} файлов\u00a0— остальные пришли менеджеру ссылкой`);
+    const next = [...files];
+    for (const file of fresh.slice(0, PRINT_FILES.maxCount - files.length)) {
+      const total = next.reduce((sum, f) => sum + f.size, file.size);
+      if (total > PRINT_FILES.totalMb * 1024 * 1024) found.push(`${file.name}: все файлы вместе больше ${PRINT_FILES.totalMb}\u00a0МБ\u00a0— пришли его менеджеру ссылкой`);
+      else next.push(file);
+    }
+    if (fresh.length > PRINT_FILES.maxCount - files.length) found.push(`Не\u00a0больше ${PRINT_FILES.maxCount} файлов\u00a0— остальные пришли менеджеру ссылкой`);
     setProblems(found);
-    if (fresh.length && room > 0) onChange([...files, ...fresh.slice(0, room)]);
+    if (next.length > files.length) onChange(next);
   };
 
   return (
     <div className={st.root}>
       <label
         className={st.drop} data-over={over || undefined} data-disabled={disabled || undefined}
-        data-invalid={(error && !files.length) || undefined}
+        data-invalid={Boolean(error) || undefined}
         onDragOver={(e) => { e.preventDefault(); if (!disabled) setOver(true); }}
         onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); if (!disabled) add(Array.from(e.dataTransfer.files)); }}
       >
         <input
           id={inputId} className={st.input} type="file" multiple accept={PRINT_FILES_ACCEPT} disabled={disabled}
-          aria-invalid={Boolean(error && !files.length)}
+          aria-invalid={Boolean(error)}
           aria-describedby={`${id}-hint${message.length ? ` ${id}-err` : ''}`}
           onChange={(e) => { add(Array.from(e.target.files ?? [])); e.target.value = ''; }}
         />
@@ -53,7 +58,7 @@ export function PrintFilesField({ files, onChange, disabled, inputId, error }: {
         <span className={st.text}>
           <span className={st.title}>Приложить файлы для&nbsp;печати</span>
           <span id={`${id}-hint`} className={st.hint}>
-            PDF, AI, PSD, EPS, CDR, TIFF, PNG, JPG, SVG, ZIP&nbsp;— до {PRINT_FILES.maxCount} файлов по {PRINT_FILES.maxMb}&nbsp;МБ
+            PDF, AI, PSD, EPS, CDR, TIFF, PNG, JPG, SVG, ZIP&nbsp;— до {PRINT_FILES.maxCount} файлов по {PRINT_FILES.maxMb}&nbsp;МБ, вместе до {PRINT_FILES.totalMb}&nbsp;МБ
           </span>
         </span>
       </label>

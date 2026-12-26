@@ -17,6 +17,8 @@ test('две вещи со своим принтом в корзине уход�
   });
   await twoDesignsInCart(page);
   await fillCheckout(page);
+  // Вторая картинка мельче 150 dpi: оформление ждёт выбора, как её печатать.
+  await page.getByText(/^Печатать как\sесть$/).click();
   const before = await storedCount();
   const number = await acceptedNumber(page);
   await page.getByRole('button', { name: 'Оформить заказ' }).click();
