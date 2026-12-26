@@ -38,6 +38,7 @@ export async function POST(req: Request) {
     await logEvent({
       event: 'rejected', code: bad ? e.code : `error: ${String(e).slice(0, 200)}`, status: bad ? e.status : 500,
       bytes: Number(req.headers.get('content-length')) || undefined,
+      ...(bad && e.detail ? { detail: e.detail } : {}),
     }, req);
     if (bad) return NextResponse.json({ ok: false, error: e.code }, { status: e.status });
     throw e;
