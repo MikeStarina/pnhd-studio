@@ -20,9 +20,10 @@ import { PROMO_TEXT, promoAppliesTo } from '@/features/constructor/config/promo'
 import { track } from '@/features/constructor/analytics/events';
 import MainUserData, { type TCheckoutErrors } from '@/components/pages-components/checkout-page/main-user-data/main-user-data';
 import CartCatalogSync from '@/components/pages-components/cart-page/cart-catalog-sync/cart-catalog-sync';
+import { useCdek } from '@/components/pages-components/checkout-page/delivery-data/use-cdek';
 import DeliveryData from '@/components/pages-components/checkout-page/delivery-data/delivery-data';
 import { CartEmpty, CartLoading } from '@/components/pages-components/cart-page/cart-state/cart-state';
-import { checkoutOrderObjectCreateFunc, getPreviewArrFunc, itemPrintUnitPrice, orderPricing, positionTotals } from '../utils/cart-utils';
+import { checkoutOrderObjectCreateFunc, deliveryCity, deliveryPrice, getPreviewArrFunc, itemPrintUnitPrice, orderPricing, positionTotals } from '../utils/cart-utils';
 import { pickupLine } from '@/features/constructor/config/pickup';
 import { useCreateOrderMutation, usePromocodeValidationMutation } from '@/api/api';
 import { rub } from '@/components/catalog/data';
@@ -72,11 +73,11 @@ const sendConfirmation = (cart: TCartState, done: SentOrders, delivery: OrderSum
   }).catch(() => undefined);
 };
 
-/** Доставка для письма и страницы «Спасибо». Без товаров каталога СДЭК не считается: цену назовёт менеджер. */
-const deliverySummary = (cart: TCartState, price: number): OrderSummary['delivery'] => {
+/** Доставка для письма и страницы «Спасибо». Без товаров каталога СДЭК не считается, при сбое — тоже: цену назовёт менеджер. */
+const deliverySummary = (cart: TCartState): OrderSummary['delivery'] => {
   if (!cart.isDelivery) return { kind: 'pickup', text: pickupLine(), price: 0 };
-  const text = ['СДЭК', cart.deliveryParams.validCityTo?.city, cart.deliveryParams.validDeliveryPoint?.name].filter(Boolean).join(', ');
-  return { kind: 'delivery', text, price: cart.order?.length ? price : null };
+  const text = ['СДЭК', deliveryCity(cart), cart.deliveryParams.validDeliveryPoint?.name].filter(Boolean).join(', ');
+  return { kind: 'delivery', text, price: cart.order?.length ? deliveryPrice(cart) : null };
 };
 
 const sizesText = (sizes: Array<[string, number]>) => sizes.map(([size, n]) => `${size}×${n}`).join(', ');
@@ -170,7 +171,7 @@ const failedSignal = (
   phone: cart.userData.phone,
   email: cart.userData.email.trim(),
   telegram: telegramNick(cart.userData.telegram) ?? '',
-  delivery: deliverySummary(cart, 0).text,
+  delivery: deliverySummary(cart).text,
   items: [
     ...designs.map((design, i) =>
       `${design.garment.name} — свой принт, ${designPrices[i].lines.map((line) => `${line.color}: ${sizesText(line.sizes)}`).join('; ')}`),
@@ -216,14 +217,16 @@ const FIELD_IDS: Record<keyof TCheckoutErrors, string> = {
  * feedback: null — отзыв не нужен (нет изделия по акции), строка — обязателен.
  * printFiles: null — файлы не нужны (нет изделия с принтом), иначе хотя бы один обязателен.
  * lowQuality: undefined — нечётких картинок нет, null — есть, а выбора нет.
+ * cdek: чего СДЭК не отдал — то не обязательно, доставку рассчитает менеджер.
  */
 const validate = (
   cart: TCartState, agree: boolean, feedback: string | null, printFiles: File[] | null, lowQuality: LowQualityChoice | null | undefined,
+  cdek: Pick<ReturnType<typeof useCdek>, 'noCities' | 'noPoints' | 'noPrice'>,
 ): TCheckoutErrors => {
   const { userData, isDelivery, deliveryParams } = cart;
   // Доставку СДЭК считаем по товарам каталога; без них её рассчитает менеджер.
-  const waitingPrice = isDelivery && Boolean(cart.order?.length) && deliveryParams.validDeliveryPoint
-    && !orderPricing(cart).freeShipping && deliveryParams.deliveryPrice <= 0;
+  const waitingPrice = isDelivery && Boolean(cart.order?.length) && deliveryParams.validCityTo && (deliveryParams.validDeliveryPoint || cdek.noPoints)
+    && !cdek.noPrice && deliveryPrice(cart) === null;
   return {
     ...(userData.name.trim().length >= 2 ? {} : { name: 'Укажи имя' }),
     ...(userData.surname.trim().length < 2
@@ -233,11 +236,11 @@ const validate = (
         : {}),
     ...(userData.phone.replace(/\D/g, '').length === 11 ? {} : { phone: 'Введи телефон полностью' }),
     ...(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userData.email.trim()) ? {} : { email: 'Проверь адрес почты' }),
-    ...(!userData.telegram.trim()
-      ? { telegram: 'Укажи ник в\u00a0Telegram' }
-      : telegramNick(userData.telegram) ? {} : { telegram: 'Ник\u00a0— от\u00a05 знаков: латиница, цифры и\u00a0_' }),
-    ...(isDelivery && !deliveryParams.validCityTo ? { city: 'Выбери город из\u00a0подсказок' } : {}),
-    ...(isDelivery && deliveryParams.validCityTo && !deliveryParams.validDeliveryPoint
+    ...(!userData.telegram.trim() || telegramNick(userData.telegram) ? {} : { telegram: 'Ник\u00a0— от\u00a05 знаков: латиница, цифры и\u00a0_' }),
+    ...(!isDelivery || deliveryParams.validCityTo ? {}
+      : !cdek.noCities ? { city: 'Выбери город из\u00a0подсказок' }
+      : deliveryCity(cart).length < 2 ? { city: 'Укажи город' } : {}),
+    ...(isDelivery && deliveryParams.validCityTo && !deliveryParams.validDeliveryPoint && !cdek.noPoints
       ? { point: 'Выбери пункт выдачи' }
       : {}),
     ...(waitingPrice ? { point: 'Дождись расчёта доставки' } : {}),
@@ -260,7 +263,7 @@ const designContacts = (cart: TCartState, catalogOrderId: string | undefined, fe
     email: userData.email.trim(),
     telegram: telegramNick(userData.telegram) ?? '',
     delivery: isDelivery ? 'delivery' : 'pickup',
-    city: isDelivery ? deliveryParams.validCityTo?.city ?? '' : '',
+    city: isDelivery ? deliveryCity(cart) : '',
     address: isDelivery && point ? `пункт СДЭК ${point.code}: ${point.name}` : '',
     // Смешанный заказ — две записи (adr/0001): менеджер связывает их по номеру.
     comment: [
@@ -283,6 +286,7 @@ const CheckoutPage: React.FC = () => {
   const cart = useAppSelector((store) => store.cart);
   const { items: designs, hydrated: designsReady } = useAppSelector((store) => store.cartDesigns);
   const designPrices = useDesignPrices(designs);
+  const cdek = useCdek();
   const { isDelivery, deliveryParams, user_promocode, validPromoCode } = cart;
   const designTotal = designPrices.reduce((sum, p) => sum + p.total, 0);
   // Промокод действует на весь чек: изделия со своим принтом — по той же формуле, что у сервера при приёме заявки.
@@ -341,15 +345,15 @@ const CheckoutPage: React.FC = () => {
       ? 'рассчитает менеджер'
       : freeShipping
       ? 'бесплатно по\u00a0промокоду'
-      : !deliveryParams.validCityTo
-      ? 'выбери город'
       : deliveryParams.deliveryPrice > 0
         ? rub(deliveryParams.deliveryPrice)
-        : 'считаем…';
+        : cdek.noPrice
+          ? 'рассчитает менеджер'
+          : deliveryParams.validCityTo ? 'считаем…' : 'выбери город';
 
   const send = async () => {
     if (sending.current) return;
-    const found = validate(cart, agree, feedbackNeeded ? feedback : null, designs.length ? printFiles : null, blurry.length ? lowQuality : undefined);
+    const found = validate(cart, agree, feedbackNeeded ? feedback : null, designs.length ? printFiles : null, blurry.length ? lowQuality : undefined, cdek);
     setErrors(found);
     const first = (Object.keys(FIELD_IDS) as Array<keyof TCheckoutErrors>).find((key) => found[key]);
     if (first) {
@@ -466,7 +470,7 @@ const CheckoutPage: React.FC = () => {
         }))),
       ],
     });
-    const deliveryInfo = deliverySummary(cart, delivery);
+    const deliveryInfo = deliverySummary(cart);
     // Заказ уже принят: сбой письма или списка для «Спасибо» не должен оставить покупателя на оформлении.
     clearOrderSummary();
     try {

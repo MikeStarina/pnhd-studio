@@ -239,9 +239,11 @@ export interface IOrderBody {
   order_number?: string,
   items: Array<TUserOrderItem>,
   isShipping: boolean,
-  shipping_city?: ICdekCitySearchResponse,
+  /** Без кода — город набрал покупатель: список СДЭК не загрузился */
+  shipping_city?: ICdekCitySearchResponse | { city: string },
   shipping_point?: ICdekPointsResponse,
-  shipping_price: number,
+  /** null — СДЭК не посчитал цену, доставку рассчитает менеджер */
+  shipping_price: number | null,
   packages: Array<{ height: string,
   length: string,
   weight: string,
@@ -459,7 +461,8 @@ export interface IAdminOrder {
   promocode?: { name?: string; mechanic?: string; discount_ratio?: number };
   isShipping: boolean;
   shipping?: string;
-  shipping_price?: number;
+  /** null — СДЭК не посчитал цену при оформлении */
+  shipping_price?: number | null;
   shipping_city?: { city?: string };
   shipping_point?: { name?: string; location?: { address_full?: string } };
   comment?: string;

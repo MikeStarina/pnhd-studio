@@ -309,7 +309,7 @@ const AdminOrderCard: React.FC<{ order: IAdminOrder }> = ({ order }) => {
         <AdminFacts
           items={[
             { label: "Получение", value: deliveryText(order) },
-            ...(order.isShipping && !isConstructor ? [{ label: "Доставка", value: formatRub(order.shipping_price ?? 0) }] : []),
+            ...(order.isShipping && !isConstructor ? [{ label: "Доставка", value: order.shipping_price === null ? "СДЭК не\u00a0посчитал, рассчитать вручную" : formatRub(order.shipping_price ?? 0) }] : []),
             { label: "Промокод", value: promocodeText(order) },
             ...(order.imported ? [] : [{ label: "Сумма без скидки", value: formatRub(order.total_price) }]),
             { label: hasDiscount ? "Сумма со скидкой" : "Сумма по расчёту сайта", value: formatRub(orderSum(order)) },
