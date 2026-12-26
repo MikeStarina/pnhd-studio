@@ -5,7 +5,8 @@ import { useAppSelector } from '@/redux/redux-hooks';
 import { itemPrintUnitPrice } from '@/app/utils/cart-utils';
 import { rub } from '@/components/catalog/data';
 import MoreLink from '@/components/home/more-link/more-link';
-import { useDesignPrices } from '@/features/constructor/cart/useDesignPrice';
+import { useDesignPrices, useLeadTime } from '@/features/constructor/cart/useDesignPrice';
+import { LEAD_TIME } from '@/features/constructor/config/lead-time';
 import Amount from '../amount';
 import styles from './cart-summary.module.css';
 
@@ -17,6 +18,7 @@ const CartSummary: React.FC = () => {
   const order = useAppSelector((store) => store.cart.order) ?? [];
   const designs = useAppSelector((store) => store.cartDesigns.items);
   const designPrices = useDesignPrices(designs);
+  const lead = useLeadTime(designs);
   const designQty = designPrices.reduce((sum, p) => sum + p.qty, 0);
   const designTotal = designPrices.reduce((sum, p) => sum + p.total, 0);
   const lines = order.map((elem) => {
@@ -36,11 +38,18 @@ const CartSummary: React.FC = () => {
           <dt>Изделия, {qty}&nbsp;шт.</dt>
           <dd>{rub(total)}</dd>
         </div>
+        {lead && (
+          <div className={styles.row}>
+            <dt>Изготовление</dt>
+            <dd>{LEAD_TIME[lead].row}</dd>
+          </div>
+        )}
         <div className={styles.row}>
           <dt>Доставка</dt>
           <dd className={styles.muted}>при&nbsp;оформлении</dd>
         </div>
       </dl>
+      {lead === 'quick' && <p className={styles.note}>Срок примерный, с&nbsp;момента оплаты</p>}
       <p className={styles.total}>
         <span className={styles.label}>Итого</span>
         <span className={styles.sum}>

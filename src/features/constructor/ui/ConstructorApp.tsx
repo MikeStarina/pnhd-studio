@@ -10,6 +10,7 @@ import { isLight } from '../canvas/tint';
 import { designBounds } from '../model/bounds';
 import { clearDraft, hasContent, loadDraft, restoreImages, saveDraft, type Draft, type DraftState, type SaveResult } from '../model/draft';
 import { ensureFont, onFontLoaded } from '../model/fonts';
+import { leadTimeFor } from '../model/leadTime';
 import { calcPrice, MAX_PRINT_CM, priceVariants, type PriceBreakdown } from '../model/pricing';
 import { validateFile, ACCEPT_ATTR, convertHeic, isHeic, MIN_DPI, qualityMessage, qualityOf, weakestImage } from '../model/quality';
 import { overflowingLayers, oversizedSides } from '../model/overflow';
@@ -34,12 +35,13 @@ import { DesignPanel } from './DesignPanel';
 import { DraftPrompt } from './DraftPrompt';
 import { LayersPanel } from './LayersPanel';
 import { ModelInfo } from './ModelInfo';
-import { MethodPicker, OrderFooter, PriceCard, SizesPanel } from './OrderPanel';
+import { LeadTimeNote, MethodPicker, OrderFooter, PriceCard, SizesPanel } from './OrderPanel';
 import { StepGuide, type GuideStep } from './StepGuide';
 import { TemplatePicker } from './TemplatePicker';
 import { templateLayers } from '../model/templateLayers';
 import { letterSlots, TEMPLATES } from '../config/templates';
 import s from './constructor.module.css';
+import o from './order.module.css';
 import SizeChartModal from '@/components/catalog/size-chart/size-chart-modal';
 import { sizeChartFor } from '@/components/catalog/size-charts';
 
@@ -492,6 +494,9 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     return ps.length ? { models: ps.length, qty: ps.reduce((n, p) => n + p.qty, 0), total: ps.reduce((n, p) => n + p.total, 0) } : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial, garment, st.garments, st.method, st.layers, st.quantities, st.fontTick]);
+
+  // Срок — на всё, что уйдёт в корзину этим нажатием; правка позиции из корзины (initial) — только на неё.
+  const lead = leadTimeFor((initial && garment ? [garment] : st.garments).flatMap((g) => g.variants), st.quantities, (price?.qty ?? 0) + (more?.qty ?? 0));
 
   // Место под фото из готового принта, в которое встанет следующий выбранный файл.
   const replaceId = useRef<string | null>(null);
@@ -1095,7 +1100,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
             </div>
           </section>
 
-          <OrderFooter price={price} more={more} hasDesign={hasDesign} blocked={blocked} onAddToCart={() => addToCart()} adding={adding || queued} addLabel={addLabel} />
+          <div className={o.bottom}>
+            <LeadTimeNote value={lead} />
+            <OrderFooter price={price} more={more} hasDesign={hasDesign} blocked={blocked} onAddToCart={() => addToCart()} adding={adding || queued} addLabel={addLabel} />
+          </div>
         </aside>
       )}
 
@@ -1125,7 +1133,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
               {weakWarn}
               <PriceCard price={price} />
             </div>
-            <OrderFooter price={price} more={more} hasDesign={hasDesign} blocked={blocked} onAddToCart={() => addToCart()} adding={adding || queued} addLabel={addLabel} />
+            <div className={o.bottom}>
+              <LeadTimeNote value={lead} />
+              <OrderFooter price={price} more={more} hasDesign={hasDesign} blocked={blocked} onAddToCart={() => addToCart()} adding={adding || queued} addLabel={addLabel} />
+            </div>
           </div>
         </div>
       )}
