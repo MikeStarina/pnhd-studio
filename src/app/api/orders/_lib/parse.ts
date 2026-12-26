@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { fetchCatalog } from '@/features/constructor/api/catalog';
+import { MAX_ORDER_ITEMS } from '@/features/constructor/config/order-limits';
 import { PROMO_TEXT } from '@/features/constructor/config/promo';
 import { fileExt, PRINT_FILES } from '@/features/constructor/config/print-files';
 import type { SideBounds } from '@/features/constructor/model/pricing';
@@ -124,7 +125,8 @@ export interface OrderFile {
 }
 
 export class BadOrder extends Error {
-  constructor(public code: string, public status = 400) {
+  /** `detail` — для журнала событий: что именно не так, без данных клиента. */
+  constructor(public code: string, public status = 400, public detail?: string) {
     super(code);
   }
 }
@@ -147,8 +149,8 @@ const UTM_KEYS = ['source', 'medium', 'campaign', 'content', 'term'];
 const MB = 1024 * 1024;
 /** Не больше цветов у изделия заявки: по ним же нумеруются превью. */
 const MAX_LINES = 20;
-/** Не больше изделий в заявке. */
-const MAX_ITEMS = 10;
+/** Предел названия размера, как у бэкенда: детские длинные («12-14 лет 140-146 см»), обрезанный размер в каталоге не найдётся. */
+export const SIZE_NAME_MAX = 40;
 /** Общий предел размера всех файлов заявки с одним изделием. */
 const TOTAL_MAX_MB = 300;
 /** То же для заявки с несколькими изделиями: у каждого свои файлы печати и превью, но не по 300 МБ на каждое. */
@@ -217,11 +219,18 @@ const PRINT_FILE_KINDS: Array<{ exts: string[]; looksRight: (head: Uint8Array) =
   { exts: ['jpg', 'jpeg'], looksRight: FILE_KINDS['image/jpeg'].looksRight },
   { exts: ['webp'], looksRight: FILE_KINDS['image/webp'].looksRight },
   { exts: ['svg'], looksRight: FILE_KINDS['image/svg+xml'].looksRight },
+  { exts: ['heic', 'heif'], looksRight: (b) => startsWith(b, [0x66, 0x74, 0x79, 0x70], 4) },
 ];
 const PRINT_FILE_KEY = /^attachment_(\d)$/;
 
-/** Сколько байт начала файла читаем для проверки (у SVG перед <svg бывают заголовок и комментарии). */
-const HEAD_BYTES = 4096;
+/** Сколько байт начала файла читаем для проверки: у SVG из графических редакторов перед <svg бывают длинный заголовок и комментарии. */
+const HEAD_BYTES = 64 * 1024;
+
+const readHead = async (file: File) => new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
+
+/** Почему файл отклонён — в журнал событий: поле, заявленный тип, размер и первые байты. Имени файла нет: его придумал клиент. */
+const fileDetail = (key: string, file: File, head: Uint8Array) =>
+  `${key.slice(0, 40)}, ${file.type.slice(0, 40) || 'без типа'}, ${file.size} байт, начало ${Buffer.from(head.subarray(0, 12)).toString('hex') || 'пусто'}`;
 
 /** Хост, на котором открыт сайт; за прокси — из x-forwarded-host. */
 const siteHost = (req: Request) => (req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? '').split(',')[0].trim();
@@ -315,7 +324,7 @@ async function claimNumber(asked: string, fingerprint: string): Promise<string> 
 async function readOrder(req: Request, form: FormData, raw: Record<string, unknown>, number: string, fingerprint: string): Promise<Order> {
   // Изделия: первое — в самой заявке, остальные (корзина с несколькими изделиями) — в items.
   const rest = Array.isArray(raw.items) ? raw.items.map(obj) : [];
-  if (rest.length >= MAX_ITEMS) throw new BadOrder('bad_request');
+  if (rest.length >= MAX_ORDER_ITEMS) throw new BadOrder('bad_request');
   const rawItems: RawItem[] = [raw, ...rest].map((x) => ({
     method: str(x.method, 8), lines: Array.isArray(x.lines) ? x.lines : [], printSizes: x.printSizes,
   }));
@@ -339,7 +348,7 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
       if (totalSize > totalMaxMb * MB) throw new BadOrder('file_too_large', 413);
       // Нераспознанный файл заявку не роняет: менеджер увидит его имя в тексте и запросит макет иначе.
       const ext = fileExt(v.name);
-      const head = new Uint8Array(await v.slice(0, HEAD_BYTES).arrayBuffer());
+      const head = await readHead(v);
       if (!PRINT_FILE_KINDS.some((k) => k.exts.includes(ext) && k.looksRight(head))) {
         rejectedFiles.push(safeName(v.name, key));
         continue;
@@ -357,17 +366,27 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
     // PDF заказа один на заявку: в полях изделий его нет.
     if (!rule || seen.has(key) || (prefixed && rule.kind === 'order_pdf')) throw new BadOrder('bad_file_field');
     seen.add(key);
-    if (!rule.types.includes(v.type) || v.size === 0) throw new BadOrder('bad_file');
     if (v.size > rule.maxMb * MB) throw new BadOrder('file_too_large', 413);
     totalSize += v.size;
     if (totalSize > totalMaxMb * MB) throw new BadOrder('file_too_large', 413);
-    const kind = FILE_KINDS[v.type];
-    const head = new Uint8Array(await v.slice(0, HEAD_BYTES).arrayBuffer());
-    if (!kind.looksRight(head)) throw new BadOrder('bad_file');
+    const head = await readHead(v);
+    // Тип картинки клиента браузер ставит по расширению, а внутри бывает другой формат (JPG под именем .png):
+    // узнаём его по содержимому. Остальные файлы собирает сам сайт — у них тип обязан совпасть.
+    const isOriginal = rule.kind === 'client';
+    const type = isOriginal ? rule.types.find((t) => FILE_KINDS[t].looksRight(head)) : v.type;
+    if (isOriginal && !type) {
+      // Как и нераспознанный файл для печати, заявку не роняет: принт целиком есть в файле печати.
+      rejectedFiles.push(safeName(v.name, field));
+      continue;
+    }
+    if (!type || !rule.types.includes(type) || !FILE_KINDS[type].looksRight(head)) {
+      throw new BadOrder('bad_file', 400, fileDetail(key, v, head));
+    }
+    const kind = FILE_KINDS[type];
     const m = field.match(rule.key)!;
     // Размер файла печати в пикселях — из заголовка PNG (IHDR): по нему сервер считает габарит принта.
     if (PRINT_KEY.test(field)) {
-      if (head.length < 24) throw new BadOrder('bad_file');
+      if (head.length < 24) throw new BadOrder('bad_file', 400, fileDetail(key, v, head));
       const dv = new DataView(head.buffer, head.byteOffset);
       printPx[item][m[1] as Side] = { w: dv.getUint32(16), h: dv.getUint32(20) };
       printFiles[item][m[1] as Side] = v;
@@ -382,7 +401,7 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
     const base = safeName(v.name.replace(/\.[^.]*$/, ''), field);
     const name = field.startsWith('original_') ? `${tag}_${field.slice('original_'.length)}_${base}` : `${tag}_${base}`;
     files.push({
-      title, name: `${name}.${kind.ext}`, file: v, kind: rule.kind,
+      title, name: `${name}.${kind.ext}`, file: type === v.type ? v : new File([v], v.name, { type }), kind: rule.kind,
       ...(rule.kind === 'order_pdf' ? {} : { item }),
       ...(pv ? { color, side: pv[2] as Side } : {}),
       ...(rule.kind === 'print_pdf' ? { side: m[1] as Side } : {}),
@@ -422,7 +441,7 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
       productId: str(l.productId, 40),
       sizes: Object.fromEntries(Object.entries(obj(l.sizes))
         .slice(0, 40)
-        .map(([key, n]): [string, number] => [str(key, 12), Math.round(Number(n))])
+        .map(([key, n]): [string, number] => [str(key, SIZE_NAME_MAX), Math.round(Number(n))])
         .filter(([key, n]) => key && n > 0 && n <= 999)),
     })).filter((l) => l.productId && Object.keys(l.sizes).length);
     if (!requested.length) throw new BadOrder('no_sizes');
@@ -438,7 +457,10 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
       }
     }
     const priced = priceOrder(catalog, x.method as PrintMethod, requested, printPx[k], claimed);
-    if (!priced) throw new BadOrder('bad_product');
+    if (!priced) {
+      const asked = requested.map((l) => `${l.productId}: ${Object.entries(l.sizes).map(([size, n]) => `${size}×${n}`).join(', ')}`);
+      throw new BadOrder('bad_product', 400, asked.join('; ').slice(0, 300));
+    }
     return { ...priced, method: x.method as PrintMethod, sourceDpi };
   });
   const multi = pricedItems.length > 1;

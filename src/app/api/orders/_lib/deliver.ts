@@ -2,6 +2,7 @@ import { retryBackendCopies, sendLedgerOnce } from './backend';
 import { sendToBitrix, type BitrixProgress } from './bitrix';
 import { dropOldEvents, logEvent } from './events';
 import { dropStaleDrafts } from './mail/drafts';
+import { sendFailedOrders } from './mail/failed-order';
 import { orderText, type Order } from './parse';
 import { findOrder, listOrders, loadOrder, markAttempt, markDelivered, saveProgress, type StoredOrder } from './store';
 import { sendToTelegram } from './telegram';
@@ -117,6 +118,7 @@ export function ensureRetryLoop(): void {
     loop.__orderRetryTick = Date.now();
     void retryPending().catch((e) => console.error('[order] retry loop:', e));
     void dropStaleDrafts().catch((e) => console.error('[mail] stale drafts:', e));
+    void sendFailedOrders().catch((e) => console.error('[failed-order] signals:', e));
     void dropOldEvents().catch((e) => console.error('[order-event] cleanup:', e));
   }, RETRY_EVERY_MS);
   loop.__orderRetryLoop.unref?.();

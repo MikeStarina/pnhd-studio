@@ -225,10 +225,11 @@ export interface StoredMeta {
     method: string;
     /** Печать по сторонам: формат прайса и габарит принта в сантиметрах. */
     prints: Array<{ side: string; format: string; wCm: number; hCm: number }>;
-    lines: Array<{ qty: number; perItem: number }>;
+    lines: Array<{ qty: number; perItem: number; sizes: Array<[string, number]> }>;
     promo?: boolean;
     promocode?: { name: string; percent: number; fullTotal: number };
     warnings?: string[];
+    rejectedFiles?: string[];
     contacts: { email: string; telegram?: string; comment?: string };
   };
   files: Array<{ name: string; type: string }>;

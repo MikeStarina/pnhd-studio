@@ -23,13 +23,15 @@ const sizes = ((globalThis as { __orderEventSizes?: Map<string, number> }).__ord
 export type OrderEvent =
   | { event: 'number'; number: string }
   | { event: 'received'; number: string; bytes: number }
-  | { event: 'rejected'; code: string; status: number; bytes?: number }
+  | { event: 'rejected'; code: string; status: number; bytes?: number; detail?: string }
   | { event: 'delivered'; number: string; channel: string; ms: number; filesFailed: string[]; retry: boolean }
   | { event: 'delivery_failed'; number: string; error: string; retry: boolean }
   | { event: 'backend_saved'; number: string; attempts: number }
   | { event: 'backend_failed'; number: string; error: string; attempts: number }
   | { event: 'ledger_sent'; count: number; created: number }
   | { event: 'ledger_failed'; error: string }
+  | { event: 'failed_order_mailed'; reason: string; code: string; attempts: number }
+  | { event: 'failed_order_mail_failed'; error: string }
   | { event: 'client_failed'; stage: string; code: string; status?: number; detail?: string; number?: string; clientAt?: string };
 
 /** Пишет событие в журнал и в лог сервера. Сбой записи не мешает приёму заявки. */

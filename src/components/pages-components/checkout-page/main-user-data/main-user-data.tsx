@@ -6,7 +6,7 @@ import { formatPhone } from '@/components/site/phone';
 import { emailSuggestion } from '@/app/utils/email';
 import form from '../form/form.module.css';
 
-export type TCheckoutErrors = Partial<Record<'name' | 'surname' | 'phone' | 'email' | 'telegram' | 'city' | 'point' | 'feedback' | 'lowQuality' | 'promo' | 'agree', string>>;
+export type TCheckoutErrors = Partial<Record<'name' | 'surname' | 'phone' | 'email' | 'telegram' | 'city' | 'point' | 'feedback' | 'printFiles' | 'lowQuality' | 'promo' | 'agree', string>>;
 
 const FIELDS = [
   { key: 'name', label: 'Имя', type: 'text', autoComplete: 'given-name', placeholder: 'Как\u00a0к\u00a0тебе обращаться' },

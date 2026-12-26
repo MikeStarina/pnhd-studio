@@ -10,7 +10,7 @@ import type { OrderContacts, Side } from '../model/types';
 import { buildOrderPdf, type OrderPdfData } from '../pdf/orderPdf';
 import { getAsset } from './assets';
 import type { CartDesign } from './types';
-import { designQty } from './useDesignPrice';
+import { designGarment, designQty } from './useDesignPrice';
 
 const ENDPOINT = '/api/orders';
 
@@ -31,7 +31,7 @@ export async function buildDesignOrder(
 ): Promise<{ number: string; form: FormData }> {
   const catalog = await fetchCatalog();
   const parts = designs.map((design) => {
-    const garment = catalog.find((g) => g.id === design.garment.id);
+    const garment = designGarment(catalog, design);
     if (!garment) throw new Error('garment_missing');
     const price = calcPrice({ method: design.method, bounds: design.bounds, variants: priceVariants(garment, design.quantities), currentId: null });
     if (!price.lines.length) throw new Error('no_sizes');
