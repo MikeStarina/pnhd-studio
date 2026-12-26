@@ -17,6 +17,7 @@ import type { OrderContacts } from '@/features/constructor/model/types';
 import { ORDER_NOTES } from '@/features/constructor/config/order-notes';
 import { PROMO_TEXT, promoAppliesTo } from '@/features/constructor/config/promo';
 import { track } from '@/features/constructor/analytics/events';
+import { fetchPaymentsEnabled, startPayment } from '@/features/payments/api';
 import MainUserData, { type TCheckoutErrors } from '@/components/pages-components/checkout-page/main-user-data/main-user-data';
 import CartCatalogSync from '@/components/pages-components/cart-page/cart-catalog-sync/cart-catalog-sync';
 import DeliveryData from '@/components/pages-components/checkout-page/delivery-data/delivery-data';
@@ -282,10 +283,31 @@ const CheckoutPage: React.FC = () => {
   const [promo, setPromo] = useState<TPromo>('idle');
   const [pending, setPending] = useState(false);
   const sending = useRef(false);
+  // Онлайн-оплата (СБП): флаг бэкенда узнаём при открытии оформления; отправка при необходимости дожидается ответа.
+  const [payOnline, setPayOnline] = useState(false);
+  const paymentsFlag = useRef<Promise<boolean>>();
+  const [paying, setPaying] = useState(false);
+  const leftForBank = useRef(false);
   // Что уже принято: повтор после сбоя шлёт только остальное, а не второй заказ.
   const sent = useRef<SentOrders | null>(null);
   const [createOrder, { isLoading }] = useCreateOrderMutation();
   const [validatePromocode, { isLoading: isPromoLoading, reset: resetPromo }] = usePromocodeValidationMutation();
+
+  useEffect(() => {
+    paymentsFlag.current = fetchPaymentsEnabled().then((enabled) => {
+      setPayOnline(enabled);
+      return enabled;
+    });
+  }, []);
+
+  // «Назад» из банка возвращает страницу из памяти браузера с занятой кнопкой; заказ уже принят — ведём на «Спасибо».
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => {
+      if (event.persisted && leftForBank.current) window.location.replace('/thanks?from=checkout');
+    };
+    window.addEventListener('pageshow', back);
+    return () => window.removeEventListener('pageshow', back);
+  }, []);
 
   // Отчёты о сбоях, которые не ушли из-за обрыва связи, досылаем при открытии оформления и когда связь вернулась.
   useEffect(() => {
@@ -403,6 +425,8 @@ const CheckoutPage: React.FC = () => {
       setFailed(done.catalog || done.designs.size ? 'designs' : 'all');
       return;
     }
+    const payNow = (await paymentsFlag.current) === true;
+    if (payNow) setPaying(true);
     trackPurchase({
       id: done.catalog ?? [...done.designs.values()][0],
       revenue: discounted + designDiscounted + delivery,
@@ -445,6 +469,15 @@ const CheckoutPage: React.FC = () => {
     clearSent();
     // Корзину стираем только в хранилище: сброс Redux показал бы «В корзине пока пусто», пока грузится «Спасибо».
     clearSavedCart();
+    if (payNow) {
+      // Принятые части: заявки с принтом — по номеру, заказ каталога — по id (номер бэкенд может отбросить, id есть всегда).
+      const start = await startPayment([...new Set([...done.designs.values(), ...(done.catalog ? [done.catalog] : [])])]);
+      if (start.kind === 'bank') {
+        leftForBank.current = true;
+        return window.location.assign(start.url);
+      }
+      if (start.kind === 'page') return window.location.replace(start.path);
+    }
     window.location.replace('/thanks?from=checkout');
   };
 
@@ -737,9 +770,11 @@ const CheckoutPage: React.FC = () => {
               )}
 
               <button type="submit" className={styles.submit} disabled={busy}>
-                {busy ? 'Оформляем…' : 'Оформить заказ'}
+                {paying ? 'Готовим оплату…' : busy ? 'Оформляем…' : payOnline ? 'Оформить и\u00a0оплатить' : 'Оформить заказ'}
               </button>
-              <p className={styles.note}>Менеджер подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату</p>
+              <p className={styles.note}>
+                {payOnline ? 'После оформления откроется оплата через\u00a0СБП' : <>Менеджер подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату</>}
+              </p>
             </aside>
           </div>
         </form>
