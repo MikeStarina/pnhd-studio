@@ -79,6 +79,51 @@ test('больше ста картинок клиента заявку не ро
   expect(res.status()).toBe(200);
 });
 
+test('детская футболка заказывается: длинное название размера доходит целиком', async ({ request }) => {
+  const { data } = (await (await request.get(`${CATALOG_API}/api/products`)).json()) as { data: ApiProduct[] };
+  const kids = data.find((p) => p.isForPrinting && /KIDS/.test(p.name))!;
+  expect(kids.sizes.map((s) => s.name)).toContain('12-14 лет 140-146 см');
+  const number = await issueNumber(request);
+  const res = await postOrder(request, number, {
+    lines: [{ productId: kids._id, sizes: { '10-12 лет 128-134 см': 1, '12-14 лет 140-146 см': 2 } }],
+  });
+  expect(await res.json()).toMatchObject({ ok: true, number });
+  const { meta } = await readStored(number);
+  expect(meta.order.lines[0].sizes).toEqual([['10-12 лет 128-134 см', 1], ['12-14 лет 140-146 см', 2]]);
+});
+
+test('покупатель собрал детскую футболку в конструкторе и оформил заказ', async ({ page }) => {
+  await openConstructor(page);
+  await page.goto('/constructor?product=futbolka-kids-chernaya');
+  await uploadImage(page, 'logo.png', solidPng(1200, 1200, [255, 0, 170]));
+  await addToCart(page, { '12-14 лет 140-146 см': 1 });
+  await fillCheckout(page);
+  const number = await acceptedNumber(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks\?from=checkout$/, { timeout: 60_000 });
+  const { meta } = await readStored(await number());
+  expect(meta.order.lines[0].sizes).toEqual([['12-14 лет 140-146 см', 1]]);
+});
+
+test('модель переименовали, пока изделие лежало в корзине: заказ оформляется', async ({ page }) => {
+  await openConstructor(page);
+  await uploadImage(page, 'logo.png', solidPng(1200, 1200, [255, 0, 170]));
+  await addToCart(page, { M: 1 });
+  // id модели собирается из названия: у позиции, добавленной до переименования, он прежний.
+  await page.evaluate(() => {
+    const list = JSON.parse(localStorage.getItem('cart-designs') ?? '[]');
+    list[0].garment.id = 'tshirt:футболка прежнее название';
+    localStorage.setItem('cart-designs', JSON.stringify(list));
+  });
+
+  await fillCheckout(page);
+  const number = await acceptedNumber(page);
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks\?from=checkout$/, { timeout: 60_000 });
+  const { meta } = await readStored(await number());
+  expect(meta.order.qty).toBe(1);
+});
+
 /** Начало JPEG: по нему сервер узнаёт формат, целая картинка ему не нужна. */
 const JPEG_HEAD = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
 

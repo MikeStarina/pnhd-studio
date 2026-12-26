@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { fetchCatalog } from '@/features/constructor/api/catalog';
+import { MAX_ORDER_ITEMS } from '@/features/constructor/config/order-limits';
 import { PROMO_TEXT } from '@/features/constructor/config/promo';
 import { fileExt, PRINT_FILES } from '@/features/constructor/config/print-files';
 import type { SideBounds } from '@/features/constructor/model/pricing';
@@ -148,8 +149,8 @@ const UTM_KEYS = ['source', 'medium', 'campaign', 'content', 'term'];
 const MB = 1024 * 1024;
 /** Не больше цветов у изделия заявки: по ним же нумеруются превью. */
 const MAX_LINES = 20;
-/** Не больше изделий в заявке. */
-const MAX_ITEMS = 10;
+/** Предел названия размера, как у бэкенда: детские длинные («12-14 лет 140-146 см»), обрезанный размер в каталоге не найдётся. */
+export const SIZE_NAME_MAX = 40;
 /** Общий предел размера всех файлов заявки с одним изделием. */
 const TOTAL_MAX_MB = 300;
 /** То же для заявки с несколькими изделиями: у каждого свои файлы печати и превью, но не по 300 МБ на каждое. */
@@ -218,6 +219,7 @@ const PRINT_FILE_KINDS: Array<{ exts: string[]; looksRight: (head: Uint8Array) =
   { exts: ['jpg', 'jpeg'], looksRight: FILE_KINDS['image/jpeg'].looksRight },
   { exts: ['webp'], looksRight: FILE_KINDS['image/webp'].looksRight },
   { exts: ['svg'], looksRight: FILE_KINDS['image/svg+xml'].looksRight },
+  { exts: ['heic', 'heif'], looksRight: (b) => startsWith(b, [0x66, 0x74, 0x79, 0x70], 4) },
 ];
 const PRINT_FILE_KEY = /^attachment_(\d)$/;
 
@@ -322,7 +324,7 @@ async function claimNumber(asked: string, fingerprint: string): Promise<string> 
 async function readOrder(req: Request, form: FormData, raw: Record<string, unknown>, number: string, fingerprint: string): Promise<Order> {
   // Изделия: первое — в самой заявке, остальные (корзина с несколькими изделиями) — в items.
   const rest = Array.isArray(raw.items) ? raw.items.map(obj) : [];
-  if (rest.length >= MAX_ITEMS) throw new BadOrder('bad_request');
+  if (rest.length >= MAX_ORDER_ITEMS) throw new BadOrder('bad_request');
   const rawItems: RawItem[] = [raw, ...rest].map((x) => ({
     method: str(x.method, 8), lines: Array.isArray(x.lines) ? x.lines : [], printSizes: x.printSizes,
   }));
@@ -439,7 +441,7 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
       productId: str(l.productId, 40),
       sizes: Object.fromEntries(Object.entries(obj(l.sizes))
         .slice(0, 40)
-        .map(([key, n]): [string, number] => [str(key, 12), Math.round(Number(n))])
+        .map(([key, n]): [string, number] => [str(key, SIZE_NAME_MAX), Math.round(Number(n))])
         .filter(([key, n]) => key && n > 0 && n <= 999)),
     })).filter((l) => l.productId && Object.keys(l.sizes).length);
     if (!requested.length) throw new BadOrder('no_sizes');
@@ -455,7 +457,10 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
       }
     }
     const priced = priceOrder(catalog, x.method as PrintMethod, requested, printPx[k], claimed);
-    if (!priced) throw new BadOrder('bad_product');
+    if (!priced) {
+      const asked = requested.map((l) => `${l.productId}: ${Object.entries(l.sizes).map(([size, n]) => `${size}×${n}`).join(', ')}`);
+      throw new BadOrder('bad_product', 400, asked.join('; ').slice(0, 300));
+    }
     return { ...priced, method: x.method as PrintMethod, sourceDpi };
   });
   const multi = pricedItems.length > 1;

@@ -39,6 +39,22 @@ test('отказ из-за файла называет в журнале пол�
     .toMatchObject({ detail: 'print_front, image/png, 4 байт, начало ffd8ffe0' });
 });
 
+test('отказ из-за товара называет в журнале товар и размер', async ({ request }) => {
+  const since = new Date().toISOString();
+  const res = await request.post('/api/orders', {
+    multipart: {
+      order: JSON.stringify({
+        number: 'ST-9998', method: 'dtf', lines: [{ productId: '000000000000000000000000', sizes: { M: 2 } }],
+        contacts: { name: 'Тест', phone: '9001234567', email: 'autotest@example.com', delivery: 'pickup', consent: true },
+      }),
+      print_front: { name: 'print.png', mimeType: 'image/png', buffer: solidPng(400, 400, [255, 0, 170]) },
+    },
+  });
+  expect(res.status()).toBe(400);
+  await expect.poll(async () => (await events()).find((e) => e.event === 'rejected' && e.code === 'bad_product' && String(e.at) >= since))
+    .toMatchObject({ detail: '000000000000000000000000: M×2' });
+});
+
 test('выданный номер заявки попадает в журнал событий', async ({ request }) => {
   const { number } = await (await request.post('/api/orders/number')).json();
   await expect.poll(async () => (await events()).some((e) => e.event === 'number' && e.number === number)).toBe(true);

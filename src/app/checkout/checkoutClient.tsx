@@ -26,6 +26,8 @@ import { pickupLine } from '@/features/constructor/config/pickup';
 import { useCreateOrderMutation, usePromocodeValidationMutation } from '@/api/api';
 import { rub } from '@/components/catalog/data';
 import { Icon } from '@/features/constructor/ui/icons';
+import { MAX_ORDER_ITEMS } from '@/features/constructor/config/order-limits';
+import { isStale } from '@/features/constructor/config/print-files';
 import { PrintFilesField } from '@/features/constructor/ui/PrintFilesField';
 import { telegramNick } from '../utils/telegram';
 import { emailSuggestion } from '../utils/email';
@@ -344,9 +346,18 @@ const CheckoutPage: React.FC = () => {
       document.getElementById(FIELD_IDS.promo)?.focus();
       return;
     }
+    const stale = await Promise.all(printFiles.map(isStale));
+    if (stale.includes(true)) {
+      sending.current = false;
+      setPending(false);
+      setPrintFiles(printFiles.filter((_, i) => !stale[i]));
+      setErrors({ printFiles: `${printFiles.filter((_, i) => stale[i]).map((f) => f.name).join(', ')}: файл изменился после выбора. Приложи его\u00a0заново` });
+      document.getElementById(FIELD_IDS.printFiles)?.focus();
+      return;
+    }
     setFailed('none');
     const done = (sent.current ??= readSent(cart.order));
-    // Изделия, которые ещё не приняты: уходят одной заявкой. Принятые прежде (оформление прервали на старой версии) — нет.
+    // Изделия, которые ещё не приняты: уходят одной заявкой, больше MAX_ORDER_ITEMS — несколькими подряд. Принятые прежде (оформление прервали на старой версии) — нет.
     const waiting = designs.filter((design) => !done.designs.has(design.id));
     // Цель воронки конструктора: заявка на изделия с принтом оформляется здесь.
     const goalParams = {
@@ -373,26 +384,28 @@ const CheckoutPage: React.FC = () => {
         done.catalog = result.data.id;
         saveSent(cart.order, done);
       }
-      if (waiting.length) {
+      for (let from = 0; from < waiting.length; from += MAX_ORDER_ITEMS) {
+        const batch = waiting.slice(from, from + MAX_ORDER_ITEMS);
         // Номер — отдельным шагом и сразу в память оформления: сбой сборки его не теряет, повтор берёт тот же.
         stage = 'number';
-        number = done.numbers.get(waiting[0].id);
+        number = done.numbers.get(batch[0].id);
         number ??= await issueNumber();
-        for (const design of waiting) done.numbers.set(design.id, number);
+        for (const design of batch) done.numbers.set(design.id, number);
         saveSent(cart.order, done);
         stage = 'build';
         // Файлы для печати — в заявку с первым изделием корзины. Оно уже принято прежде отдельной заявкой — в новой ссылка на неё.
-        const withFiles = waiting[0].id === designs[0].id;
+        const withFiles = batch[0].id === designs[0].id;
         const built = await buildDesignOrder(
-          waiting, designContacts(cart, done.catalog, feedback, !withFiles && printFiles.length ? done.designs.get(designs[0].id) : undefined), number,
+          batch, designContacts(cart, done.catalog, feedback, !withFiles && printFiles.length ? done.designs.get(designs[0].id) : undefined), number,
           withFiles ? printFiles : [], validPromoCode.name, blurry.length && lowQuality ? lowQuality : undefined,
         );
         stage = 'send';
         const accepted = await sendDesignOrder(built);
-        for (const design of waiting) done.designs.set(design.id, accepted);
+        for (const design of batch) done.designs.set(design.id, accepted);
         saveSent(cart.order, done);
-        track('order_success', { ...goalParams, currency: 'RUB', order_id: accepted }, accepted);
       }
+      const accepted = waiting.length ? done.designs.get(waiting[0].id) : undefined;
+      if (accepted) track('order_success', { ...goalParams, currency: 'RUB', order_id: accepted }, accepted);
     } catch (err) {
       if (designs.length) track('order_error', { message: String(err).slice(0, 100) });
       reportFailure(failureOf(stage, err, number));
@@ -552,7 +565,8 @@ const CheckoutPage: React.FC = () => {
                   Файлы для&nbsp;печати
                 </legend>
                 <PrintFilesField
-                  files={printFiles} onChange={setPrintFiles} disabled={busy}
+                  files={printFiles} disabled={busy}
+                  onChange={(files) => { setPrintFiles(files); setErrors(({ printFiles: _, ...rest }) => rest); }}
                   inputId={FIELD_IDS.printFiles} error={errors.printFiles}
                 />
                 {blurry.length > 0 && (

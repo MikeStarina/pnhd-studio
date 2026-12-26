@@ -6,6 +6,7 @@ import { ORDER_NUMBER } from '../_lib/number';
 import { confirmationMail } from '../_lib/mail/confirmation';
 import { dropDrafts, markSent, readDrafts, wasSent } from '../_lib/mail/drafts';
 import { sendMail } from '../_lib/mail/send';
+import { SIZE_NAME_MAX } from '../_lib/parse';
 import type { ConfirmationMail, MailItem } from '../_lib/mail/types';
 
 /**
@@ -115,7 +116,7 @@ function parseCatalog(raw: unknown): Body['catalog'] | undefined {
     if (!isObj(x) || typeof x.productId !== 'string' || !/^[a-f0-9]{24}$/.test(x.productId) || !isObj(x.sizes)) return null;
     const sizes = Object.entries(x.sizes)
       .filter((e): e is [string, number] => Number.isInteger(e[1]) && (e[1] as number) > 0 && (e[1] as number) <= 10_000)
-      .map(([size, n]): [string, number] => [clean(size, 12), n]);
+      .map(([size, n]): [string, number] => [clean(size, SIZE_NAME_MAX), n]);
     const total = money(x.total);
     const fullTotal = money(x.fullTotal);
     const prints = Number.isInteger(x.prints) ? Math.min(Math.max(x.prints as number, 0), 4) : 0;
