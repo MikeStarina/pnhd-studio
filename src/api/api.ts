@@ -33,6 +33,9 @@ import {
   TAdminOrdersQuery,
 } from "@/app/utils/types";
 
+/** Дольше этого ответа СДЭК не ждём: дальше покупатель считает, что оформление зависло. */
+const CDEK_TIMEOUT_MS = 15_000;
+
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: apiBaseUrl,
   credentials: "include",
@@ -195,9 +198,12 @@ export const api = createApi({
         headers: { "Content-Type": "application/json" },
       }),
     }),
+    // СДЭК отвечает через бэкенд каталога: свою ошибку он может прислать телом с кодом 200, а может молчать.
+    // И то и другое — сбой запроса: оформление тогда не ждёт цену, а оставляет её менеджеру.
     getCdekCitiesData: builder.query<Array<ICdekCitySearchResponse>, string>({
       query: (data) => ({
         url: `/api/shipping/cities?city=${data}`,
+        timeout: CDEK_TIMEOUT_MS,
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -215,11 +221,16 @@ export const api = createApi({
     getCdekPoints: builder.query<Array<ICdekPointsResponse>, number>({
       query: (data) => ({
           url: `/api/shipping/points?city_code=${data}`,
+          timeout: CDEK_TIMEOUT_MS,
           method: "GET",
           headers: {
             "Content-Type": "application/json",
           },
         }),
+      transformResponse: (response: Array<ICdekPointsResponse>) => {
+        if (!Array.isArray(response)) throw new Error("cdek_points");
+        return response;
+      },
     }),
     getCdekDeliveryPrice: builder.query<ICdekPriceResponse, {orderWeightArr: Array<{weight: number}>, cityTo: ICdekCitySearchResponse, totalPrice: number}>({
       query: (priceData) => {
@@ -244,12 +255,17 @@ export const api = createApi({
 
         return {
             url: "/api/shipping/calculate/",
+            timeout: CDEK_TIMEOUT_MS,
             method: "POST",
             body: JSON.stringify(data),
             headers: {
             "Content-Type": "application/json",
             },
       }},
+      transformResponse: (response: ICdekPriceResponse) => {
+        if (!(response.total_sum > 0)) throw new Error("cdek_price");
+        return response;
+      },
     }),
     createOrder: builder.mutation<{id: string, paymentUrl: string}, IOrderBody>({
       query: (data) => ({

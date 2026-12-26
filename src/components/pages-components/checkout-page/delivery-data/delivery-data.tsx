@@ -1,9 +1,9 @@
 'use client';
 import React, { useEffect, useMemo } from 'react';
-import { useGetCdekCitiesDataQuery } from '@/api/api';
 import { useAppDispatch, useAppSelector } from '@/redux/redux-hooks';
 import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
 import { siteContacts } from '@/components/site/contacts';
+import { useCdek } from './use-cdek';
 import ShippingPoints from '../shipping-points/shipping-points';
 import type { TCheckoutErrors } from '../main-user-data/main-user-data';
 import type { ICdekCitySearchResponse } from '@/app/utils/types';
@@ -27,7 +27,7 @@ const findCity = (cities: ICdekCitySearchResponse[], value: string) => {
 const DeliveryData: React.FC<{ errors: TCheckoutErrors; disabled: boolean }> = ({ errors, disabled }) => {
   const dispatch = useAppDispatch();
   const { isDelivery, deliveryParams } = useAppSelector((store) => store.cart);
-  const cities = useGetCdekCitiesDataQuery('', { skip: !isDelivery });
+  const { cities, noCities } = useCdek();
   const query = deliveryParams.userCitySearchQuery;
 
   // Городов СДЭК тысячи: в подсказках — только начинающиеся с набранного.
@@ -108,6 +108,7 @@ const DeliveryData: React.FC<{ errors: TCheckoutErrors; disabled: boolean }> = (
               onChange={(event) => changeCity(event.target.value)}
               aria-invalid={Boolean(errors.city)}
               aria-describedby={errors.city ? 'checkout-city-error' : 'checkout-city-hint'}
+              maxLength={100}
             />
             <datalist id="checkout-cities">
               {suggestions.map((city) => (
@@ -120,16 +121,18 @@ const DeliveryData: React.FC<{ errors: TCheckoutErrors; disabled: boolean }> = (
               </p>
             ) : (
               <p id="checkout-city-hint" className={form.hint}>
-                {cities.isLoading ? 'Загружаем города СДЭК…' : 'Выбери город из\u00a0подсказок'}
+                {cities.isLoading ? 'Загружаем города СДЭК…' : noCities ? 'Напиши город\u00a0— доставку рассчитает менеджер' : 'Выбери город из\u00a0подсказок'}
               </p>
             )}
           </div>
           {cities.isError && (
             <p className={form.status} role="alert">
-              Не&nbsp;удалось загрузить города.
-              <button type="button" className={form.retry} onClick={() => cities.refetch()}>
-                Повторить
-              </button>
+              <span>
+                Не&nbsp;удалось загрузить города СДЭК.{' '}
+                <button type="button" className={form.retry} onClick={() => cities.refetch()}>
+                  Повторить
+                </button>
+              </span>
             </p>
           )}
           {deliveryParams.validCityTo && <ShippingPoints error={errors.point} />}

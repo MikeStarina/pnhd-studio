@@ -46,6 +46,9 @@ test('одиннадцать изделий со своим принтом: за
   const numbers: string[] = await page.evaluate(() => JSON.parse(sessionStorage.getItem('checkout-numbers') ?? '[]'));
   const stored = await Promise.all(numbers.map(readStored));
   expect(stored.map(({ meta }) => meta.order.qty)).toEqual([10, 1]);
+  // Каждая заявка — своя сделка: по пометке менеджер видит, что заказ один, и находит остальное.
+  expect(stored[0].meta.order.contacts.comment).toContain('Большой заказ: часть 1 из 2, продолжение в следующей заявке');
+  expect(stored[1].meta.order.contacts.comment).toContain(`Большой заказ: часть 2 из 2, начало в заявке № ${numbers[0]}`);
 });
 
 test('файлы для печати тяжелее общего предела: страница говорит об этом сразу', async ({ page }, info) => {

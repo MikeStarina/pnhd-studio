@@ -232,7 +232,19 @@ const chooseCdek = async (page: Page, city: string) => {
   await page.getByLabel('Пункт выдачи').selectOption({ label: POINT.name });
 };
 
-test('оформление: ник в Telegram обязателен, «@» дописывается сам; в заказ каталога — отдельным полем и у имени', async ({ page }) => {
+test('оформление: ник в Telegram по желанию — без него заказ уходит', async ({ page }) => {
+  const bodies = await captureOrder(page);
+  await addOne(page);
+  await page.goto('/checkout');
+  await fillContacts(page);
+  await page.getByLabel('Ник в Telegram').fill('');
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks/);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]).toMatchObject({ owner_name: 'Тестов Тест', owner_telegram: '' });
+});
+
+test('оформление: ник в Telegram проверяется, «@» дописывается сам; в заказ каталога — отдельным полем и у имени', async ({ page }) => {
   const bodies = await captureOrder(page);
   await addOne(page);
   await page.goto('/checkout');
@@ -240,13 +252,9 @@ test('оформление: ник в Telegram обязателен, «@» до�
   const nick = page.getByLabel('Ник в Telegram');
   const submit = page.getByRole('button', { name: 'Оформить заказ' });
 
-  await nick.fill('');
-  await submit.click();
-  await expect(page.getByText('Укажи ник в Telegram')).toBeVisible();
-  await expect(nick).toHaveAttribute('aria-invalid', 'true');
-
   await nick.fill('@ab');
   await submit.click();
+  await expect(nick).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByText('Ник — от 5 знаков: латиница, цифры и _')).toBeVisible();
   expect(bodies).toHaveLength(0);
 
@@ -263,8 +271,82 @@ test('оформление: ник в Telegram обязателен, «@» до�
   });
 });
 
-test('СДЭК: без посчитанной цены доставки заказ не уходит', async ({ page }) => {
+/** Сбой одного из запросов СДЭК поверх mockCdek: сервер ответил ошибкой или прислал её телом с кодом 200. */
+const breakCdek = (page: Page, path: 'cities' | 'points' | 'calculate', status: 200 | 500) =>
+  page.route(`**/api/shipping/${path}**`, (route) =>
+    route.fulfill({ status, contentType: 'application/json', body: '{"errors":[{"code":"err"}]}' }));
+
+test('СДЭК не посчитал цену: заказ уходит, доставку рассчитает менеджер', async ({ page }) => {
   await mockCdek(page, 'fail');
+  const bodies = await captureOrder(page);
+  await addOne(page);
+  await page.goto('/checkout');
+  await fillContacts(page);
+  await chooseCdek(page, 'Москва');
+  await expect(page.getByText('рассчитает менеджер', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks/);
+  await expect(page.getByText('рассчитает менеджер', { exact: true })).toBeVisible();
+  expect(bodies).toHaveLength(1);
+  // null, а не 0: ноль в сделке и письме читался бы как бесплатная доставка.
+  expect(bodies[0]).toMatchObject({ isShipping: true, shipping_price: null, shipping_city: { city: 'Москва' }, shipping_point: { code: 'P1' } });
+});
+
+test('СДЭК прислал ошибку вместо цены с кодом 200: заказ уходит без цены', async ({ page }) => {
+  await mockCdek(page, 'ok');
+  await page.route('**/api/shipping/calculate/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '{"errors":[{"code":"err"}]}' }));
+  const bodies = await captureOrder(page);
+  await addOne(page);
+  await page.goto('/checkout');
+  await fillContacts(page);
+  await chooseCdek(page, 'Москва');
+  await expect(page.getByText('рассчитает менеджер', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks/);
+  expect(bodies[0]).toMatchObject({ shipping_price: null });
+});
+
+for (const status of [200, 500] as const) {
+  test(`СДЭК не отдал города (${status}): город пишут сами, заказ уходит`, async ({ page }) => {
+    await mockCdek(page, 'ok');
+    await breakCdek(page, 'cities', status);
+    const bodies = await captureOrder(page);
+    await addOne(page);
+    await page.goto('/checkout');
+    await fillContacts(page);
+    await page.getByText('Доставка СДЭК').click();
+    await expect(page.getByText('рассчитает менеджер', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Оформить заказ' }).click();
+    await expect(page.getByText('Укажи город')).toBeVisible();
+    expect(bodies).toHaveLength(0);
+
+    await page.locator('#checkout-city').fill('Кировск');
+    await page.getByRole('button', { name: 'Оформить заказ' }).click();
+    await expect(page).toHaveURL(/\/thanks/);
+    expect(bodies[0]).toMatchObject({ isShipping: true, shipping_price: null, shipping_city: { city: 'Кировск' } });
+  });
+
+  test(`СДЭК не отдал пункты выдачи (${status}): заказ уходит с одним городом`, async ({ page }) => {
+    await mockCdek(page, 'ok');
+    await breakCdek(page, 'points', status);
+    const bodies = await captureOrder(page);
+    await addOne(page);
+    await page.goto('/checkout');
+    await fillContacts(page);
+    await page.getByText('Доставка СДЭК').click();
+    await page.locator('#checkout-city').fill('Москва');
+    await expect(page.getByText('518 ₽')).toBeVisible();
+    await page.getByRole('button', { name: 'Оформить заказ' }).click();
+    await expect(page).toHaveURL(/\/thanks/);
+    expect(bodies[0]).toMatchObject({ shipping_price: 518, shipping_city: { city: 'Москва' } });
+    expect(bodies[0].shipping_point).toBeUndefined();
+  });
+}
+
+test('СДЭК молчит: заказ ждёт цену, а через 15 секунд уходит без неё', async ({ page }) => {
+  await mockCdek(page, 'ok');
+  await page.route('**/api/shipping/calculate/**', () => undefined);
   const bodies = await captureOrder(page);
   await addOne(page);
   await page.goto('/checkout');
@@ -273,6 +355,11 @@ test('СДЭК: без посчитанной цены доставки зака
   await page.getByRole('button', { name: 'Оформить заказ' }).click();
   await expect(page.getByText('Дождись расчёта доставки')).toBeVisible();
   expect(bodies).toHaveLength(0);
+
+  await expect(page.getByText('рассчитает менеджер', { exact: true })).toBeVisible({ timeout: 25_000 });
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks/);
+  expect(bodies[0]).toMatchObject({ shipping_price: null });
 });
 
 test('СДЭК: город с тем же названием выбирается по региону', async ({ page }) => {

@@ -84,6 +84,16 @@ export const orderPricing = (cart: TCartState) => {
     return { total, discounted, shipping, freeShipping };
 };
 
+/** Город доставки: из списка СДЭК, а если список не загрузился — как набрал покупатель. */
+export const deliveryCity = ({ deliveryParams }: TCartState): string =>
+    deliveryParams.validCityTo?.city ?? deliveryParams.userCitySearchQuery.trim();
+
+/** Цена доставки или null, если СДЭК её не посчитал: ноль читался бы как бесплатная доставка. */
+export const deliveryPrice = (cart: TCartState): number | null => {
+    const { shipping, freeShipping } = orderPricing(cart);
+    return cart.isDelivery && !freeShipping && !(shipping > 0) ? null : shipping;
+};
+
 export const packagesWeightCalcFunc = (order: Array<ICartOrderElement>): Array<{weight: number}> => {
     const orderWeightArr = order.map((elem) => {
         const qty = elem.item.sizes.reduce((acc, curr) => (acc + curr.userQty!), 0)
@@ -116,9 +126,9 @@ export const checkoutOrderObjectCreateFunc = (cart: TCartState, roistat: string)
         order_key: uuidv4(),
         items: [],
         isShipping: isDelivery,
-        shipping_city: deliveryParams.validCityTo,
+        shipping_city: deliveryParams.validCityTo ?? (isDelivery ? { city: deliveryCity(cart) } : undefined),
         shipping_point: deliveryParams.validDeliveryPoint,
-        shipping_price: pricing.shipping,
+        shipping_price: deliveryPrice(cart),
         packages: [],
         roistat,
         utm: getUtm(),
