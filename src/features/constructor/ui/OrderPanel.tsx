@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { EASE, EASE_OUT_SOFT, motionSeconds } from '@/styles/motion';
 import { sizeChartFor } from '@/components/catalog/size-charts';
 import { track } from '../analytics/events';
+import { LEAD_TIME, type LeadTime } from '../config/lead-time';
 import { METHOD_INFO } from '../config/pricing';
 import { PROMO_TEXT } from '../config/promo';
 import { STOCK_HINTS } from '../config/stock';
@@ -313,6 +314,17 @@ function CountUp({ value }: { value: number }) {
     return () => cancelAnimationFrame(raf);
   }, [value]);
   return <>{rub(shown)}</>;
+}
+
+/** Срок изготовления над итогом: виден без прокрутки, меняется вместе с количеством. */
+export function LeadTimeNote({ value }: { value: LeadTime }) {
+  const { title, note } = LEAD_TIME[value];
+  return (
+    <div className={o.lead} role="status">
+      <Icon name="clock" size={18} />
+      <p><b>{title}</b><span>{note}</span></p>
+    </div>
+  );
 }
 
 export function OrderFooter({ price, more, hasDesign, blocked = false, onAddToCart, adding = false, addLabel = 'В\u00a0корзину', stepLabel }: {
