@@ -1,4 +1,5 @@
 import { StaticImageData } from "next/image";
+import type { Utm } from "@/components/site/utm";
 
 
 export interface IProduct {
@@ -247,6 +248,8 @@ export interface IOrderBody {
   weight: string,
   width: string,}>,
   roistat: string,
+  /** Рекламные метки визита: бэкенд кладёт их в поля UTM_* сделки */
+  utm: Utm,
 }
 
 export type TParams = {

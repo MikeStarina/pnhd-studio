@@ -1,9 +1,8 @@
 /**
- * UTM-метки запоминаются при первом заходе с метками и живут до конца сессии:
- * клиент может прийти на сайт по рекламе, а в конструктор перейти уже без параметров в адресе.
+ * UTM-метки запоминаются на любой странице, куда пришёл клиент (SiteGoals), и живут до закрытия вкладки:
+ * заказ или заявку он отправит с другой страницы, где меток в адресе уже нет.
  */
 const KEYS = ['source', 'medium', 'campaign', 'content', 'term'] as const;
-/** Тот же ключ, что у остальных страниц сайта, — метки, сохранённые там, видны и здесь. */
 const STORAGE_KEY = 'pinhead_utm';
 
 export type Utm = Partial<Record<(typeof KEYS)[number], string>>;
@@ -22,7 +21,8 @@ export function getUtm(): Utm {
     utm = {};
     for (const k of KEYS) {
       const v = q.get(`utm_${k}`);
-      if (v) utm[k] = v.slice(0, 200);
+      // Обрезка может оставить половину эмодзи: такая строка ломает создание сделки.
+      if (v) utm[k] = v.slice(0, 200).replace(/[\uD800-\uDBFF]$/, '');
     }
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(utm));

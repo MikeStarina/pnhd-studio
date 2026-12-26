@@ -7,6 +7,7 @@ import {
 } from "@reduxjs/toolkit/query/react";
 import { apiBaseUrl } from "@/app/utils/constants";
 import type { PromoBarAdmin } from "@/app/utils/promo-bar";
+import type { Utm } from "@/components/site/utm";
 import {
   ICdekCitySearchResponse,
   ICdekPointsResponse,
@@ -267,6 +268,7 @@ export const api = createApi({
         name: string;
         phone: string;
         roistat: string;
+        utm?: Utm;
         email?: string;
         comment?: string;
         reference_url?: string;

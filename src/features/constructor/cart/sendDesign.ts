@@ -1,6 +1,6 @@
 'use client';
 import { getClientId, readEntry } from '@/components/site/analytics';
-import { getUtm } from '../analytics/utm';
+import { getUtm } from '@/components/site/utm';
 import { fetchCatalog } from '../api/catalog';
 import { printAreaFor } from '../config/print-areas';
 import { calcPrice, priceVariants } from '../model/pricing';
