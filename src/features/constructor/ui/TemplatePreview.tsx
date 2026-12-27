@@ -196,7 +196,10 @@ export function TemplateOnGarment({ tpl, shapeId = 'tshirt_regular', hex, light,
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, view.w * px, view.h * px);
       ctx.setTransform(px, 0, 0, px, -view.x * px, -view.y * px);
-      if (mockup) ctx.drawImage(mockup.garment, 0, 0, FRAME.w, FRAME.h);
+      if (mockup) {
+        ctx.drawImage(mockup.shadow, 0, 0, FRAME.w, FRAME.h);
+        ctx.drawImage(mockup.garment, 0, 0, FRAME.w, FRAME.h);
+      }
       ctx.drawImage(print, 0, 0, FRAME.w, FRAME.h);
       if (mockup && over) ctx.drawImage(over.garment, 0, 0, FRAME.w, FRAME.h);
     }).catch(() => {});

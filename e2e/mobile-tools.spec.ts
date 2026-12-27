@@ -87,13 +87,13 @@ async function pinch(page: Page, cx: number, cy: number, d0: number, d1: number)
   await cdp.detach();
 }
 
-/** Масштаб холста и ширина выбранного принта на экране. */
+/** Масштаб холста, ширина принта и ширина вещи на экране. */
 const stageState = (page: Page) => page.evaluate(() => {
   type Node = { getClientRect(): { x: number; y: number; width: number; height: number } };
   const stage = (window as unknown as { Konva: { stages: Array<{ scaleX(): number; find(s: string): Node[]; container(): HTMLElement }> } }).Konva.stages[0];
   const r = stage.find('.design')[0].getClientRect();
   const box = stage.container().getBoundingClientRect();
-  return { k: stage.scaleX(), w: r.width, cx: box.left + r.x + r.width / 2, cy: box.top + r.y + r.height / 2, bottom: box.bottom, mid: box.left + box.width / 2 };
+  return { k: stage.scaleX(), w: r.width, garment: stage.find('.bg')[0].getClientRect().width, cx: box.left + r.x + r.width / 2, cy: box.top + r.y + r.height / 2, bottom: box.bottom, mid: box.left + box.width / 2 };
 });
 
 test('щипок на пустом месте отдаляет изделие, на принте — меняет принт', async ({ page }) => {
@@ -109,10 +109,12 @@ test('щипок на пустом месте отдаляет изделие, �
   await expect.poll(async () => (await stageState(page)).k).toBeLessThan(start.k * 0.8);
   expect((await stageState(page)).k).toBeGreaterThanOrEqual(1);
 
-  // На принте: принт растёт, масштаб холста тот же.
+  // На принте: принт растёт, вещь на экране того же размера. Коэффициент холста не сравниваем: крупный принт
+  // показывает предупреждение о качестве, холст становится ниже, и коэффициент пересчитывается под ту же ширину вещи.
   await page.waitForTimeout(600);
   const zoomed = await stageState(page);
   await pinch(page, zoomed.cx, zoomed.cy, 40, 80);
   await expect.poll(async () => (await stageState(page)).w).toBeGreaterThan(zoomed.w * 1.3);
-  expect((await stageState(page)).k).toBeCloseTo(zoomed.k, 2);
+  await page.waitForTimeout(400);
+  expect(Math.abs((await stageState(page)).garment - zoomed.garment)).toBeLessThan(2);
 });

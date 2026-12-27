@@ -1002,7 +1002,12 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
       >
         <Layer>
           {shape ? (
-            mockup && <KImage name="bg" image={mockup.garment} width={size.w} height={size.h} />
+            mockup && (
+              <>
+                <KImage image={mockup.shadow} width={size.w} height={size.h} listening={false} />
+                <KImage name="bg" image={mockup.garment} width={size.w} height={size.h} />
+              </>
+            )
           ) : garment ? (
             <Path
               name="bg"

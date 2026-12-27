@@ -27,7 +27,6 @@
   right: -8%;
   bottom: 1%;
   width: 76%;
-  filter: var(--shadow-cutout);
 }
 
 .half + .half {
