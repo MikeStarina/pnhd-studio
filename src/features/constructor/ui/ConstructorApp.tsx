@@ -38,7 +38,7 @@ import { ModelInfo } from './ModelInfo';
 import { LeadTimeNote, MethodPicker, OrderFooter, PriceCard, SizesPanel } from './OrderPanel';
 import { StepGuide, type GuideStep } from './StepGuide';
 import { TemplatePicker } from './TemplatePicker';
-import { placeTemplate } from '../model/placeTemplate';
+import { templateLayers } from '../model/templateLayers';
 import { letterSlots, TEMPLATES } from '../config/templates';
 import s from './constructor.module.css';
 import o from './order.module.css';
@@ -449,8 +449,15 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     const tpl = TEMPLATES.find((x) => x.id === linkTemplate.current);
     linkTemplate.current = null;
     if (!tpl) return;
-    placeTemplate(tpl, garment, isLight(variant.hex)).then((placed) => {
-      if (placed) track('template_apply', { id: tpl.id, from: 'page' });
+    // Шаблон для спины ставим на спину, если у модели она есть.
+    const side = tpl.side && sidesFor(garment).includes(tpl.side) ? tpl.side : st.side;
+    if (side !== st.side) st.setSide(side);
+    templateLayers(tpl, garment, side, isLight(variant.hex)).then((layers) => {
+      // Пока грузились шрифты, человек мог сменить модель: слои посчитаны под зону прежней, на новую их не ставим.
+      if (useConstructor.getState().garmentId !== garment.id) return;
+      // Сторону передаём явно: за это же время её могли переключить.
+      st.applyTemplate(layers, side);
+      track('template_apply', { id: tpl.id, from: 'page' });
     });
   }, [draftGate, garment, variant]);
 

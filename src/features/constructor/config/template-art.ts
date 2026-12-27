@@ -64,6 +64,21 @@ const ART = {
     body: (c) => bars(0, 0, 22, [2, 1, 1, 2, 3, 1, 1, 1, 2, 2, 1, 3, 2, 1, 1, 1, 3, 2, 1, 2, 2, 1, 1, 3, 1, 1, 2, 2, 3, 1, 1, 2, 1, 1, 3, 1, 2, 2, 1, 1, 2, 3, 1, 1, 2, 1, 3, 2, 1, 1, 2, 1, 1, 2, 3, 1, 2, 1, 1, 2], c.ink),
   },
   /** Полоса прогресса плеера с ползунком на трети. */
+  // label и player — графика прежних шаблонов окна «Готовые принты» (templates-legacy.ts).
+  label: {
+    w: 100, h: 132,
+    body: (c) => `<rect x="1" y="1" width="98" height="130" fill="none" stroke="${c.ink}" stroke-width="2"/>`
+      + `<path d="M1 30h98M1 96h98" stroke="${c.ink}" stroke-width="1.4"/>`,
+  },
+  /** Плеер: полоса прогресса и кнопки. */
+  player: {
+    w: 100, h: 26,
+    body: (c) => `<rect x="0" y="2.2" width="100" height="1.6" rx="0.8" fill="${c.ink}" opacity="0.35"/>`
+      + `<rect x="0" y="2.2" width="42" height="1.6" rx="0.8" fill="${c.ink}"/><circle cx="42" cy="3" r="2.6" fill="${c.ink}"/>`
+      + `<circle cx="50" cy="17" r="8" fill="${c.ink}"/><path d="M47.6 12.8v8.4l7-4.2z" fill="${c.light ? '#ffffff' : '#111111'}"/>`
+      + `<path d="M30 12.5v9M32.5 17l7-4.5v9z" fill="${c.ink}" stroke="${c.ink}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`
+      + `<path d="M70 12.5v9M67.5 17l-7-4.5v9z" fill="${c.ink}" stroke="${c.ink}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`,
+  },
   progress: {
     w: 520, h: 18,
     body: (c) => `<rect y="6" width="520" height="6" rx="3" fill="${c.ink}" opacity="0.22"/><rect y="6" width="200" height="6" rx="3" fill="${c.ink}"/>`

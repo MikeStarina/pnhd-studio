@@ -1,17 +1,96 @@
 'use client';
-import { useEffect, useId, useRef, useState } from 'react';
-import { typograph } from '@/components/site/typograph';
+import { useEffect, useId, useReducer, useRef, useState } from 'react';
 import { track } from '../analytics/events';
 import { isLight } from '../canvas/tint';
+import { FRAME } from '../config/garment-shapes';
+import { printAreaFor } from '../config/print-areas';
 import { TEMPLATE_PHOTOS, type TemplatePhoto } from '../config/template-photos';
-import { TEMPLATE_CATEGORIES, TEMPLATES, type PrintTemplate, type TemplateCategory } from '../config/templates';
+import { buildTemplate, TEMPLATE_CATEGORIES, TEMPLATES, type PrintTemplate } from '../config/templates-legacy';
+import { ensureFont, onFontLoaded } from '../model/fonts';
+import { START_MAX_CM, startTop } from '../model/placement';
 import { selectGarment, useConstructor } from '../model/store';
-import { placeTemplate, templateSide } from '../model/placeTemplate';
 import { Icon } from './icons';
-import { TemplatePreview } from './TemplatePreview';
+import { measureText, textFont } from '../model/trim';
+import { drawMasked } from '../canvas/masked';
 import t from './templates.module.css';
 import { useDismiss } from './useDismiss';
 import { useFocusTrap } from './useFocusTrap';
+
+/** Размер растра превью и поля вокруг зоны, в которую вписывается композиция. */
+const PREVIEW = { w: 360, h: 432, padX: 0.1, padY: 0.07 };
+const images = new Map<string, Promise<HTMLImageElement>>();
+const loadImage = (src: string) => {
+  let p = images.get(src);
+  if (!p) {
+    p = new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new window.Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+    images.set(src, p);
+  }
+  return p;
+};
+
+/**
+ * Превью шаблона — те же слои, что попадут на холст, нарисованные тем же измерением текста (measureText):
+ * дуга, графика и места под фото выглядят как в редакторе.
+ */
+function Preview({ tpl, hex, light, tick }: { tpl: PrintTemplate; hex: string; light: boolean; tick: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    const ctx = cv?.getContext('2d');
+    if (!cv || !ctx) return;
+    let stale = false;
+    const zw = PREVIEW.w * (1 - PREVIEW.padX * 2);
+    const maxH = PREVIEW.h * (1 - PREVIEW.padY * 2);
+    // Зона превью — по высоте композиции, но не выше карточки; стоит по центру.
+    const aspect = Math.min(maxH / zw, tpl.height / 0.9);
+    const zh = zw * aspect;
+    const zx = (PREVIEW.w - zw) / 2;
+    const zy = (PREVIEW.h - zh) / 2;
+    const layers = buildTemplate(tpl, aspect, light);
+    Promise.all(layers.map((l) => (l.kind === 'image' ? loadImage(l.src) : null))).then((imgs) => {
+      if (stale) return;
+      ctx.clearRect(0, 0, PREVIEW.w, PREVIEW.h);
+      layers.forEach((l, i) => {
+        ctx.save();
+        ctx.translate(zx + l.x * zw, zy + l.y * zh);
+        ctx.rotate((l.rotation * Math.PI) / 180);
+        if (l.kind === 'image') {
+          const w = l.width * zw;
+          const h = (w * l.naturalHeight) / l.naturalWidth;
+          if (l.mask) drawMasked(ctx, imgs[i]!, { x: 0, y: 0, width: l.naturalWidth, height: l.naturalHeight }, w, h, l.mask);
+          else ctx.drawImage(imgs[i]!, 0, 0, w, h);
+        } else {
+          const fontPx = l.fontSize * zw;
+          const box = measureText(l.text, l, fontPx);
+          ctx.translate(-box.width / 2, -box.height / 2);
+          ctx.font = textFont(l, fontPx);
+          ctx.textAlign = box.centered ? 'center' : 'left';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillStyle = l.fill;
+          for (const it of box.items) {
+            ctx.save();
+            ctx.translate(it.x, it.y);
+            ctx.rotate(it.rot);
+            ctx.fillText(it.text, 0, 0);
+            ctx.restore();
+          }
+        }
+        ctx.restore();
+      });
+    }).catch(() => {});
+    return () => { stale = true; };
+  }, [tpl, light, tick]);
+  return (
+    <div className={t.preview} style={{ background: hex }}>
+      <canvas ref={ref} className={t.canvas} width={PREVIEW.w} height={PREVIEW.h} aria-hidden />
+    </div>
+  );
+}
 
 /**
  * Карусель «как это выглядит вживую»: первым слайдом — превью принта (нажатие применяет шаблон), дальше фото.
@@ -71,14 +150,14 @@ function PrintCard({ tpl, onPick, children }: { tpl: PrintTemplate; onPick: () =
     return (
       <button type="button" className={t.card} onClick={onPick}>
         {children}
-        <span className={t.name}>{typograph(tpl.title)}</span>
+        <span className={t.name}>{tpl.title}</span>
       </button>
     );
   }
   return (
     <div className={t.card}>
       <LiveCarousel title={tpl.title} photos={photos} onPick={onPick}>{children}</LiveCarousel>
-      <button type="button" className={t.nameBtn} onClick={onPick}>{typograph(tpl.title)}</button>
+      <button type="button" className={t.nameBtn} onClick={onPick}>{tpl.title}</button>
     </div>
   );
 }
@@ -90,11 +169,13 @@ function PrintCard({ tpl, onPick, children }: { tpl: PrintTemplate; onPick: () =
 export function TemplatePicker({ hex, onClose }: { hex: string; onClose: () => void }) {
   const { leaving, dismiss } = useDismiss();
   const close = () => dismiss(onClose);
-  const [category, setCategory] = useState<TemplateCategory | 'Все'>('Все');
+  const [category, setCategory] = useState<string>('Все');
   const [pending, setPending] = useState<PrintTemplate | null>(null);
+  const [tick, redraw] = useReducer((n: number) => n + 1, 0);
   const garment = useConstructor(selectGarment);
   const side = useConstructor((s) => s.side);
-  const layers = useConstructor((s) => s.layers);
+  const applyTemplate = useConstructor((s) => s.applyTemplate);
+  const hasLayers = useConstructor((s) => s.layers.some((l) => l.side === s.side));
   const light = isLight(hex);
   // Подтверждение — первым: при закрытии всего листа последним возвращает фокус лист, на кнопку под ним.
   const confirm = useRef<HTMLDivElement>(null);
@@ -102,6 +183,17 @@ export function TemplatePicker({ hex, onClose }: { hex: string; onClose: () => v
   useFocusTrap(confirm, !!pending, cancel);
   const sheet = useRef<HTMLDivElement>(null);
   useFocusTrap(sheet, true);
+
+  // Шрифты превью грузим сразу все; после загрузки перерисовываем.
+  useEffect(() => {
+    const off = onFontLoaded(redraw);
+    for (const tpl of TEMPLATES) for (const it of tpl.items) {
+      if (it.kind === 'text') ensureFont(it.font, !!it.bold, !!it.italic, it.text).catch(() => {});
+      else if (it.kind === 'photo' && it.mask?.kind === 'text') ensureFont(it.mask.fontFamily, it.mask.bold, false, it.mask.text).catch(() => {});
+      else if (it.kind === 'letters') ensureFont(it.font, !!it.bold, false, it.text).catch(() => {});
+    }
+    return off;
+  }, []);
 
   // Esc: закрывает подтверждение, а если его нет — весь лист.
   useEffect(() => {
@@ -115,18 +207,15 @@ export function TemplatePicker({ hex, onClose }: { hex: string; onClose: () => v
 
   const apply = (tpl: PrintTemplate) => {
     if (!garment) return;
-    placeTemplate(tpl, garment, light).then((placed) => {
-      if (placed) track('template_apply', { id: tpl.id });
-    });
+    // Пропорции зоны печати текущей стороны: композиция вписывается в неё целиком.
+    const pa = printAreaFor(garment, side);
+    applyTemplate(buildTemplate(tpl, (pa.height * FRAME.h) / (pa.width * FRAME.w), light, { maxWidth: START_MAX_CM / pa.widthCm, top: startTop(pa, side) }));
+    track('template_apply', { id: tpl.id });
     onClose();
   };
-  const pick = (tpl: PrintTemplate) => {
-    if (!garment) return;
-    const target = templateSide(tpl, garment, side);
-    if (layers.some((l) => l.side === target)) setPending(tpl); else apply(tpl);
-  };
+  const pick = (tpl: PrintTemplate) => (hasLayers ? setPending(tpl) : apply(tpl));
 
-  const list = category === 'Все' ? TEMPLATES : TEMPLATES.filter((x) => x.categories.includes(category));
+  const list = category === 'Все' ? TEMPLATES : TEMPLATES.filter((x) => x.category === category);
 
   return (
     <div className={t.backdrop} data-leaving={leaving || undefined} onClick={close}>
@@ -138,7 +227,7 @@ export function TemplatePicker({ hex, onClose }: { hex: string; onClose: () => v
           </button>
         </div>
         <div className={t.chips} role="tablist" aria-label="Категории">
-          {(['Все', ...TEMPLATE_CATEGORIES] as const).map((name) => (
+          {['Все', ...TEMPLATE_CATEGORIES].map((name) => (
             <button
               key={name} type="button" role="tab" aria-selected={category === name}
               className={t.chip} data-on={category === name || undefined} onClick={() => setCategory(name)}
@@ -151,14 +240,14 @@ export function TemplatePicker({ hex, onClose }: { hex: string; onClose: () => v
           <div className={t.grid}>
             {list.map((tpl) => (
               <PrintCard key={tpl.id} tpl={tpl} onPick={() => pick(tpl)}>
-                <TemplatePreview tpl={tpl} hex={hex} light={light} />
+                <Preview tpl={tpl} hex={hex} light={light} tick={tick} />
               </PrintCard>
             ))}
           </div>
         </div>
         {pending && (
           <div ref={confirm} className={t.confirm} role="alertdialog" aria-modal="true" aria-label="Подтверждение замены">
-            <p className={t.confirmText}>{pending.side === 'back' && side !== 'back' ? <>Заменить принт на&nbsp;спине?</> : <>Заменить текущий принт на&nbsp;этой стороне?</>}</p>
+            <p className={t.confirmText}>Заменить текущий принт на&nbsp;этой стороне?</p>
             <div className={t.confirmBtns}>
               <button ref={cancel} type="button" className={t.btnGhost} onClick={() => setPending(null)}>Отмена</button>
               <button type="button" className={t.btnMain} onClick={() => apply(pending)}>Заменить</button>

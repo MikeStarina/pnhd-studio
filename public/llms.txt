@@ -15,7 +15,6 @@
 ## Заказ
 - [Каталог изделий](https://studio.pnhd.ru/shop)
 - [Онлайн-конструктор принта](https://studio.pnhd.ru/constructor)
-- [Шаблоны принтов](https://studio.pnhd.ru/shablony)
 - [Как заказать](https://studio.pnhd.ru/howto)
 - [Размерная сетка](https://studio.pnhd.ru/size_chart)
 - [Контакты](https://studio.pnhd.ru/contacts)

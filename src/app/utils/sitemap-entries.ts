@@ -83,7 +83,6 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     entry("/shop", maxDate(productList.map(productUpdatedAt))),
     entry("/methods"),
     entry("/constructor"),
-    entry("/shablony"),
   ];
 
   for (const category of CATEGORY_PAGES) {

@@ -26,9 +26,3 @@ test('окно шаблона каждый раз открывается зан�
   await expect(dialog.getByRole('button', { name: 'Ткань белая' })).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.getByRole('link', { name: /Открыть в\sконструкторе/ })).toHaveAttribute('href', '/constructor?template=label-introvert');
 });
-
-test('страница шаблонов открыта для поиска и есть в карте сайта', async ({ page, request }) => {
-  await page.goto('/shablony');
-  await expect(page.locator('meta[name=robots][content*=noindex]')).toHaveCount(0);
-  expect(await (await request.get('/sitemap.xml')).text()).toContain('https://studio.pnhd.ru/shablony');
-});

@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '@/features/constructor/ui/icons';
-import { templatesHref } from '@/components/site/links';
 import MoreLink from '../more-link/more-link';
 import { HOVER_INTENT_MS } from '@/styles/motion';
 import { beat, colorOrder, colors, garmentOrder, garments, prints, railSteps, sideLabels } from './data';
@@ -264,9 +263,6 @@ const ConstructorLive: React.FC<Props> = ({ href }) => {
         <MoreLink href={href} size="l" stretch>
           Открыть конструктор
         </MoreLink>
-        <p className={styles.templates}>
-          Нет своей картинки? Возьми <Link href={templatesHref}>готовый шаблон</Link>
-        </p>
       </div>
 
       <div className={styles.frame}>

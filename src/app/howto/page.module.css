@@ -106,12 +106,6 @@
   color: var(--color-white-80);
 }
 
-.tipText a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 .bar {
   display: flex;
   align-items: center;
