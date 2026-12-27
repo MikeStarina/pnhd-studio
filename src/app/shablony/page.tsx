@@ -5,7 +5,7 @@ import Breadcrumbs from '@/components/shared-components/breadcrumbs/Breadcrumbs'
 import Section from '@/components/home/section/section';
 import SectionHead from '@/components/home/section-head/section-head';
 import { ogImageHref } from '@/components/site/links';
-import { CARDS } from './cards';
+import { BANNER, CARDS } from './cards';
 import { getOffers } from './offers';
 import TemplatesCatalog from './templates-catalog';
 import { cardView } from './view';
@@ -25,6 +25,7 @@ export const metadata: Metadata = {
 /** «Шаблоны принтов»: витрина готовых композиций, у каждой — своя страница с выбором вещи и цвета. */
 const Page = async () => {
   const offers = await getOffers();
+  const banner = BANNER.flatMap(({ slug, ...look }) => CARDS.filter((card) => card.slug === slug).map((card) => cardView({ ...card, ...look }, offers)));
   return (
     <div data-layout="wide" data-inner-page>
       <Section tone="white" labelledBy="templates-title">
@@ -37,7 +38,10 @@ const Page = async () => {
           title="Шаблоны принтов"
           lead="Выбери шаблон, вставь своё фото и&nbsp;текст в&nbsp;конструкторе&nbsp;— принт готов к&nbsp;заказу"
         />
-        <TemplatesCatalog cards={CARDS.map((card) => ({ ...cardView(card, offers), kind: card.kind, categories: card.categories }))} />
+        <TemplatesCatalog
+          banner={banner}
+          cards={CARDS.map((card) => ({ ...cardView(card, offers), kind: card.kind, categories: card.categories }))}
+        />
       </Section>
     </div>
   );

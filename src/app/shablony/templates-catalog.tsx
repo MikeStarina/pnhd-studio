@@ -16,7 +16,7 @@ const PARAM = 'povod';
 
 export type CatalogCard = CardView & { kind: KindId; categories: TemplateCategory[] };
 
-export default function TemplatesCatalog({ cards }: { cards: CatalogCard[] }) {
+export default function TemplatesCatalog({ cards, banner }: { cards: CatalogCard[]; banner: CardView[] }) {
   const [category, setCategory] = useState<string>(ALL);
   useEffect(() => {
     const fromUrl = new URLSearchParams(window.location.search).get(PARAM);
@@ -30,7 +30,6 @@ export default function TemplatesCatalog({ cards }: { cards: CatalogCard[] }) {
     window.history.replaceState(null, '', url);
   };
   const fits = (card: CatalogCard) => (card.categories as string[]).includes(category);
-  const season = cards.filter((card) => card.kind === 'season');
 
   return (
     <>
@@ -43,7 +42,7 @@ export default function TemplatesCatalog({ cards }: { cards: CatalogCard[] }) {
       </div>
       {category === ALL ? (
         <>
-          <Season cards={season} />
+          <Banner cards={banner} />
           {KINDS.map((kind) => {
             const list = cards.filter((card) => card.kind === kind.id);
             return (
@@ -71,36 +70,35 @@ function Grid({ cards, titleAs }: { cards: CatalogCard[]; titleAs?: 'h2' | 'h3' 
   );
 }
 
-/** Главный подарок сезонного блока: средняя вещь, цена и кнопка — его. */
-const SEASON_MAIN = 'ny-photo-tree';
-
-/** Сезонный блок: новогодние шаблоны на вещах, каждая вещь ведёт на свой шаблон. */
-function Season({ cards }: { cards: CatalogCard[] }) {
-  const main = cards.find((card) => card.slug === SEASON_MAIN);
-  if (!main) return null;
+/** Баннер: шаблоны с фото на вещах, каждая вещь ведёт на свой шаблон, кнопка — к разделу с фото. */
+function Banner({ cards }: { cards: CardView[] }) {
+  if (!cards.length) return null;
+  const prices = cards.flatMap((card) => card.price ?? []);
   return (
-    <section className={styles.season} aria-labelledby="season-title">
-      <div className={styles.seasonText}>
-        <h2 id="season-title" className={styles.seasonTitle}>{typograph('Новый год всей семьёй')}</h2>
-        <p className={styles.seasonLead}>
-          {typograph('Собери ёлку из своих фото, впиши фамилию и имена. Каждому — своя футболка, все в одном заказе.')}
-        </p>
-        <div className={styles.seasonBuy}>
-          <Link href={templateHref(main.slug)} className={styles.seasonButton}>Собрать ёлку</Link>
-          {main.price !== null && (
-            <p className={styles.seasonPrice}>
-              <span className={styles.seasonNote}>на&nbsp;футболке от</span> <span className={styles.seasonSum}>{rub(main.price)}</span>
+    <section className={styles.banner} aria-labelledby="banner-title">
+      <div className={styles.bannerText}>
+        <div>
+          <h2 id="banner-title" className={styles.bannerTitle}>{typograph('Футболка с твоим фото')}</h2>
+          <p className={styles.bannerLead}>{typograph('Вставь снимок и впиши своё имя. Подарок маме, папе и всей семье к Новому году.')}</p>
+        </div>
+        <div className={styles.bannerBuy}>
+          {prices.length > 0 && (
+            <p className={styles.bannerPrice}>
+              <span className={styles.bannerNote}>с&nbsp;печатью от</span> <span className={styles.bannerSum}>{rub(Math.min(...prices))}</span>
             </p>
           )}
+          <a href="#kind-photo" className={styles.bannerButton}>Выбрать шаблон</a>
         </div>
       </div>
-      <div className={styles.seasonShirts}>
+      <ul className={styles.bannerShirts}>
         {cards.map((card) => (
-          <Link key={card.slug} href={templateHref(card.slug)} className={styles.seasonShirt} aria-label={card.title}>
-            <TemplateOnGarment tpl={card.tpl} shapeId={card.shape} hex={card.hex} light={isLight(card.hex)} large />
-          </Link>
+          <li key={card.slug} className={styles.bannerItem}>
+            <Link href={templateHref(card.slug)} className={styles.bannerShirt} aria-label={card.title}>
+              <TemplateOnGarment tpl={card.tpl} shapeId={card.shape} hex={card.hex} light={isLight(card.hex)} large />
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

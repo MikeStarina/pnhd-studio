@@ -6,6 +6,7 @@ const MANY = ['friends-1', 'close-couple', 'friends-3', 'close-kids', 'friends-2
 const KIDS = ['kid-boy', 'kid-girl'];
 
 const SAMPLES: Record<string, string[]> = {
+  'ny-family-photo': ['family'],
   'ny-photo-tree': ['family', 'dad-child', 'mom-child', 'close-kids', 'close-parents', 'kid-girl'],
   'kid-coffee': ['kid-boy'], 'kid-character': ['kid-girl'], 'kid-monday': ['kid-boy'], 'kid-plan': ['kid-girl'],
   'kid-nap': KIDS, 'kid-grow-up': ['kid-girl', 'kid-boy'], 'patronymic-photo': ['kid-boy'],

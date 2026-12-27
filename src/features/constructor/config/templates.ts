@@ -261,7 +261,7 @@ const kidPhoto = (id: string, variant: string, top: string, bottom: string, dood
       { kind: 'art', art: 'tape', x: 0.02, y: 0.2, w: 0.28, tilt: { deg: -24, px: 0.16, py: 0.24 } },
       { kind: 'art', art: 'tape', x: 0.72, y: 0.9, w: 0.26, tilt: { deg: -18, px: 0.85, py: 0.94 } },
       { kind: 'text', text: top, font: MARKER, size: 0.18, cx: 0.47, cy: 0.1, fit: 0.9, tone: 'blue' },
-      { kind: 'text', text: bottom, font: MARKER, size: 0.14, cx: 0.5, cy: 1.18, fit: 0.96, lineHeight: 0.95, tone: 'accent' },
+      { kind: 'text', text: bottom, font: MARKER, size: 0.14, cx: 0.5, cy: 1.18, fit: 0.96, lineHeight: 0.95 },
       { kind: 'art', art: doodle, x: 0.83, y: 0.15, w: 0.17 },
       { kind: 'art', art: 'scribbleHeart', x: 0, y: 0.92, w: 0.12 },
     ],
@@ -301,6 +301,15 @@ export const TEMPLATES: PrintTemplate[] = [
     ],
   },
   {
+    id: 'ny-family-photo', title: 'Семейное фото к Новому году', categories: ['Новый год', 'Маме', 'Папе'], height: 1.36,
+    items: [
+      { kind: 'text', text: 'НОВЫЙ ГОД', font: POSTER, size: 0.4, cx: 0.5, cy: 0.13, fit: 1 },
+      { kind: 'photo', x: 0, y: 0.27, w: 1, aspect: 0.96 },
+      { kind: 'text', text: 'ИВАНОВЫ', font: 'Montserrat', bold: true, size: 0.075, cx: 0, cy: 1.3, align: 'left', fit: 0.6 },
+      { kind: 'text', text: '2027', font: 'Montserrat', bold: true, size: 0.075, cx: 1, cy: 1.3, align: 'right' },
+    ],
+  },
+  {
     id: 'ny-photo-tree', title: 'Ёлка из фото', categories: ['Новый год', 'Маме', 'Папе'], height: 1.5,
     items: [
       { kind: 'art', art: 'bow', x: 0.37, y: 0, w: 0.26 },
@@ -324,8 +333,8 @@ export const TEMPLATES: PrintTemplate[] = [
   },
 
   // ─── Детское фото с подписью ───
-  kidPhoto('kid-coffee', 'До кофе', 'ЭТО Я ДО КОФЕ', 'с тех пор ничего\nне изменилось', 'sun'),
   kidPhoto('kid-character', 'Характер', 'ХАРАКТЕР', 'сформирован\nв песочнице', 'crown'),
+  kidPhoto('kid-coffee', 'До кофе', 'ЭТО Я ДО КОФЕ', 'с тех пор ничего\nне изменилось', 'sun'),
   kidPhoto('kid-monday', 'Понедельник', 'Я ЕЩЁ НЕ ЗНАЮ', 'что такое\nпонедельник', 'scribbleStar'),
   kidPhoto('kid-plan', 'План на день', 'ПЛАН НА ДЕНЬ', 'каша, мультик,\nтихий час', 'sun'),
   kidPhotoPair('kid-nap', 'Он и она', 'уже тогда был\nсерьёзным', 'уже тогда знала,\nчто он мой'),
@@ -343,7 +352,7 @@ export const TEMPLATES: PrintTemplate[] = [
     id: 'photo-each-letter', title: 'Мама из фото', categories: ['Маме'], height: 0.6,
     items: [
       { kind: 'letters', text: 'МАМА', font: POSTER, x: 0.03, y: 0.03, w: 0.94, mono: true, solid: true },
-      { kind: 'text', text: 'САМАЯ ЛЮБИМАЯ', font: 'Montserrat', bold: true, size: 0.085, cx: 0.5, cy: 0.45, fit: 0.86, tone: 'accent' },
+      { kind: 'text', text: 'САМАЯ ЛЮБИМАЯ', font: 'Montserrat', bold: true, size: 0.085, cx: 0.5, cy: 0.45, fit: 0.86 },
     ],
   },
   {

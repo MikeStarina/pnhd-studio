@@ -3,18 +3,20 @@ import { TEMPLATES, type PrintTemplate, type TemplateCategory } from '@/features
 
 /** Разделы витрины — по виду принта; поводы («Папе», «Паре») — фильтр поверх них. */
 export const KINDS = [
+  { id: 'season', title: 'Новый год' },
   { id: 'photo', title: 'С фото и текстом' },
   { id: 'collage', title: 'Коллажи' },
   { id: 'label', title: 'Принт-этикетка' },
   { id: 'text', title: 'Надписи' },
   { id: 'team', title: 'Для команды' },
 ] as const;
-export type KindId = (typeof KINDS)[number]['id'] | 'season';
+export type KindId = (typeof KINDS)[number]['id'];
 
 /** Описание карточки: раздел, строка текста и вещь, на которой она показана (цвет — как в каталоге). */
 interface Look { kind: KindId; about: string; shape: ShapeId; color: string }
 
 const LOOKS: Record<string, Look> = {
+  'ny-family-photo': { kind: 'season', about: 'Большое семейное фото, фамилия и год.', shape: 'tshirt_regular', color: 'белый' },
   'ny-family-back': { kind: 'season', about: 'Рисунки от руки, фамилия и год — на спину, одна на всю семью.', shape: 'tshirt_regular', color: 'желтый' },
   'ny-photo-tree': { kind: 'season', about: 'Шесть семейных фото складываются в ёлку.', shape: 'tshirt_regular', color: 'белый' },
   'ny-badge': { kind: 'season', about: 'Новогодний рисунок и имя под ним. Каждому в семье — свой.', shape: 'tshirt_regular', color: 'голубой' },
@@ -71,6 +73,15 @@ export const CARDS: TemplateCard[] = Object.entries(LOOKS).flatMap(([slug, look]
     ? [{ ...look, slug, variants, title: variants[0].group?.title ?? variants[0].title, categories: [...new Set(variants.flatMap((tpl) => tpl.categories))] }]
     : [];
 });
+
+/** Вещи баннера слева направо: шаблоны с живыми фото на ярких тканях. */
+export const BANNER: Array<{ slug: string; shape: ShapeId; color: string }> = [
+  { slug: 'patronymic-photo', shape: 'tshirt_regular', color: 'желтый' },
+  { slug: 'photo-each-letter', shape: 'tshirt_regular', color: 'розовый' },
+  { slug: 'ny-family-photo', shape: 'tshirt_regular', color: 'белый' },
+  { slug: 'polaroid', shape: 'tshirt_regular', color: 'голубой' },
+  { slug: 'kid-photo', shape: 'tshirt_regular', color: 'молочный' },
+];
 
 export const templateHref = (slug: string) => `/shablony/${slug}`;
 
