@@ -14,17 +14,17 @@ export async function templateLayers(tpl: PrintTemplate, garment: Garment, side:
   return layersForArea(tpl, printAreaFor(garment, side), side, light);
 }
 
-const maxWidthOf = (tpl: PrintTemplate, pa: PrintArea) => Math.min(START_MAX_CM, tpl.maxCm ?? Infinity) / pa.widthCm;
+const maxWidthOf = (pa: PrintArea) => START_MAX_CM / pa.widthCm;
 const aspectOf = (pa: PrintArea) => (pa.height * FRAME.h) / (pa.width * FRAME.w);
 
-/** Слои шаблона в зоне печати: размер и место — как у нового принта (не шире START_MAX_CM и maxCm шаблона, под горловиной). */
+/** Слои шаблона в зоне печати: размер и место — как у нового принта (не шире START_MAX_CM, под горловиной). */
 export function layersForArea(tpl: PrintTemplate, pa: PrintArea, side: Side, light: boolean): BuiltLayer[] {
-  return buildTemplate(tpl, aspectOf(pa), light, { maxWidth: maxWidthOf(tpl, pa), top: startTop(pa, side) });
+  return buildTemplate(tpl, aspectOf(pa), light, { maxWidth: maxWidthOf(pa), top: startTop(pa, side) });
 }
 
 /** Размер принта на изделии без измерения шрифтов: по нему считается цена на витрине (в том числе на сервере). */
 export function templateSizeCm(tpl: PrintTemplate, pa: PrintArea) {
-  const unit = compositionWidth(tpl, aspectOf(pa), maxWidthOf(tpl, pa)) * pa.widthCm;
+  const unit = compositionWidth(tpl, aspectOf(pa), maxWidthOf(pa)) * pa.widthCm;
   const ink = tpl.ink ?? { w: 1, h: tpl.height };
   return { wCm: unit * ink.w, hCm: unit * ink.h };
 }

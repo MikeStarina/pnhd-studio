@@ -11,7 +11,7 @@ const SAMPLES: Record<string, string[]> = {
   'kid-coffee': ['kid-boy'], 'kid-character': ['kid-girl'], 'kid-monday': ['kid-boy'], 'kid-plan': ['kid-girl'],
   'kid-nap': KIDS, 'kid-grow-up': ['kid-girl', 'kid-boy'], 'patronymic-photo': ['kid-boy'],
   'papa-letters': ['tall-dad', 'close-kids', 'tall-boy', 'dad-child'], 'photo-each-letter': ['tall-mom', 'kid-girl', 'mom-child', 'tall-girl'],
-  polaroid: ['couple-1'], 'two-photos': ['couple-1', 'couple-2'], 'best-dad': ['tall-dad', 'tall-boy', 'tall-girl', 'tall-mom'],
+  'name-photo': ['close-girl'], polaroid: ['couple-1'], 'two-photos': ['couple-1', 'couple-2'], 'best-dad': ['tall-dad', 'tall-boy', 'tall-girl', 'tall-mom'],
   player: ['couple-2'], pet: ['cat'], 'mom-letter': ['tall-mom', 'mom-child', 'tall-girl'], poster: ['friends-2'], car: ['car'],
   'collage-6': ['close-couple', 'couple-2', 'close-party', 'couple-1', 'close-friends', 'friends-2'],
   'photo-strips': ['close-couple', 'close-friends', 'couple-2', 'close-party', 'close-parents'],

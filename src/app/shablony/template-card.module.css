@@ -16,6 +16,27 @@
   overflow: hidden;
 }
 
+/* Парный шаблон: две вещи целиком внахлёст, первая — слева сверху. Кадр той же высоты, что у соседних карточек */
+.pair {
+  position: relative;
+  aspect-ratio: 190 / 218.5;
+}
+
+.half {
+  position: absolute;
+  right: -8%;
+  bottom: 1%;
+  width: 76%;
+  filter: var(--shadow-cutout);
+}
+
+.half + .half {
+  top: 5%;
+  right: auto;
+  bottom: auto;
+  left: -8%;
+}
+
 .stage canvas {
   transition: transform var(--duration-slow) var(--ease);
 }

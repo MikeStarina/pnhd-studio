@@ -66,8 +66,6 @@ export interface PrintTemplate {
   categories: TemplateCategory[];
   /** Шаблон для спины: со страницы шаблонов конструктор ставит его на спину. */
   side?: 'back';
-  /** Предельная ширина принта на изделии, см: небольшой принт на груди. */
-  maxCm?: number;
   /** Вариант общей карточки на странице шаблонов: шаблоны с одним id группы показываются одной карточкой с переключателем. */
   group?: { id: string; title: string; variant: string };
   /** Высота композиции в долях её ширины. */
@@ -225,25 +223,20 @@ const nutritionLabel = (title: string, subtitle: string, rows: [string, string, 
 ]);
 
 /** Имя или отчество в несколько строк: верхняя залита, следующие контуром (формат с Pinterest). */
-const echoRows = (text: string, rows: number, top: number, bottom: number, width: number, filledLast = false): TplItem[] =>
+const echoRows = (text: string, rows: number, top: number, bottom: number, width: number): TplItem[] =>
   Array.from({ length: rows }, (_, i): TplItem => ({
     kind: 'text', text, font: 'Montserrat', bold: true, size: 0, cx: width / 2, cy: 0, fit: width - 40, link: 'echo', block: { top, bottom },
-    ...(i === 0 || (filledLast && i === rows - 1) ? null : { hollow: true }),
+    ...(i === 0 ? null : { hollow: true }),
   }));
 
-/** Парная надпись: сердце, слово в две строки и дата. */
-const pairPrint = (text: string): TplItem[] => [
-  { kind: 'art', art: 'scribbleHeart', x: 0.42, y: 0, w: 0.16 },
-  { kind: 'text', text, font: POSTER, size: 0.27, cx: 0.5, cy: 0.37, lineHeight: 0.85 },
-  { kind: 'text', text: 'вместе с 2019 года', font: MARKER, size: 0.085, cx: 0.5, cy: 0.64, tone: 'accent' },
-];
-
-/** Новогодний рисунок и имя прописью под ним: принт на грудь для семейного набора. */
-const nameBadge = (id: string, variant: string, art: ArtId, name: string): PrintTemplate => ({
-  id, title: `${variant} с именем`, group: { id: 'ny-badge', title: 'Рисунок с именем', variant }, categories: ['Новый год'], maxCm: 20, height: 0.78, ink: { w: 0.61, h: 0.74 },
+/** Футболка пары «Игрок 1 / Игрок 2»: номер, геймпад и своя половина общей фразы. */
+const playerTee = (player: 1 | 2, phrase: string): PrintTemplate => ({
+  id: `pair-${player}`, title: `Парные: игрок ${player}`, group: { id: 'pair', title: 'Парные футболки', variant: `Игрок ${player}` },
+  categories: ['Паре', 'Друзьям'], height: 0.86,
   items: [
-    { kind: 'art', art, x: 0.24, y: 0, w: 0.52 },
-    { kind: 'text', text: name, font: MARKER, size: 0.2, cx: 0.5, cy: 0.71, fit: 0.86, tone: 'festive' },
+    { kind: 'text', text: `ИГРОК ${player}`, font: 'Rubik Mono One', size: 0.18, cx: 0.5, cy: 0.09, fit: 1 },
+    { kind: 'art', art: 'gamepad', x: 0.1, y: 0.23, w: 0.8 },
+    { kind: 'text', text: phrase, font: 'Rubik Mono One', size: 0.07, cx: 0.5, cy: 0.79, fit: 0.9 },
   ],
 });
 
@@ -281,14 +274,8 @@ const kidPhotoPair = (id: string, variant: string, left: string, right: string):
   }),
 });
 
-const pairGroup = (variant: string) => ({ id: 'pair', title: 'Парные надписи', variant });
-
 export const TEMPLATES: PrintTemplate[] = [
-  // ─── Новый год семьёй: у каждого рисунок и имя на груди, на спине общая надпись в рамке ───
-  nameBadge('ny-gingerbread', 'Пряник', 'gingerbread', 'Мама'),
-  nameBadge('ny-deer', 'Олень', 'deer', 'Папа'),
-  nameBadge('ny-tree', 'Ёлка', 'tree', 'Маша'),
-  nameBadge('ny-mitten', 'Варежка', 'mitten', 'Ваня'),
+  // ─── Новый год ───
   {
     id: 'ny-family-back', title: 'Новогодняя банда', categories: ['Новый год'], side: 'back', height: 1.3,
     items: [
@@ -356,6 +343,17 @@ export const TEMPLATES: PrintTemplate[] = [
     ],
   },
   {
+    // Цветное имя во всю грудь, портрет в круге заходит на буквы.
+    id: 'name-photo', title: 'Имя и портрет', categories: ['Друзьям', 'Праздник', 'Маме'], height: 1.3,
+    items: [
+      { kind: 'text', text: 'СОФИЯ', font: POSTER, size: 0.7, cx: 0.5, cy: 0.2, fit: 1, tone: 'blue' },
+      { kind: 'photo', x: 0.12, y: 0.32, w: 0.76, aspect: 1, mask: { kind: 'shape', shape: 'circle' } },
+      { kind: 'art', art: 'spark', x: 0.01, y: 0.48, w: 0.09 },
+      { kind: 'art', art: 'spark', x: 0.9, y: 0.82, w: 0.09 },
+      { kind: 'text', text: 'ТАКАЯ ОДНА', font: POSTER, size: 0.17, cx: 0.5, cy: 1.2, fit: 1, tone: 'blue' },
+    ],
+  },
+  {
     // Макет 712 × 994: отчество в три строки, под ним детское фото, слева имя, штрихкод и дата, справа фраза.
     id: 'patronymic-photo', title: 'Отчество с детским фото', categories: ['Папе', 'Маме', 'Выпускной'], height: 994 / 712,
     items: px(712, [
@@ -407,13 +405,13 @@ export const TEMPLATES: PrintTemplate[] = [
     ]),
   },
   {
-    // Кличка во всю ширину, снимок аркой заходит на буквы, подпись — поверх снимка.
-    id: 'pet', title: 'Питомец', categories: ['Питомцы', 'Друзьям'], height: 1.36,
+    // Кличка во всю ширину, снимок аркой заходит на буквы, «должность» — под снимком.
+    id: 'pet', title: 'Питомец', categories: ['Питомцы', 'Друзьям'], height: 1.42,
     items: [
       { kind: 'text', text: 'БАРСИК', font: POSTER, size: 0.6, cx: 0.5, cy: 0.2, fit: 1 },
       { kind: 'photo', x: 0.14, y: 0.3, w: 0.72, aspect: 1.15, mono: true, mask: { kind: 'shape', shape: 'arch' } },
-      { kind: 'text', text: 'ГЛАВНЫЙ В ДОМЕ', font: POSTER, size: 0.2, cx: 0.5, cy: 1.08, fit: 1, tone: 'accent' },
-      { kind: 'text', text: 'НА ДИВАНЕ С 2019 ГОДА', font: 'Montserrat', bold: true, size: 0.045, cx: 0.5, cy: 1.3 },
+      { kind: 'text', text: 'СОТРУДНИК МЕСЯЦА', font: POSTER, size: 0.2, cx: 0.5, cy: 1.235, fit: 1 },
+      { kind: 'text', text: 'СПИТ 18 ЧАСОВ В СУТКИ', font: 'Montserrat', bold: true, size: 0.045, cx: 0.5, cy: 1.375 },
     ],
   },
   {
@@ -538,76 +536,9 @@ export const TEMPLATES: PrintTemplate[] = [
     ],
   },
 
-  // ─── Надписи ───
-  {
-    id: 'patronymic', title: 'Имя эхом', categories: ['Друзьям', 'Папе', 'Маме'], height: 0.95,
-    items: px(600, echoRows('СОФИЯ', 5, 10, 560, 600, true)),
-  },
-  {
-    id: 'established', title: 'Год основания', categories: ['Праздник', 'Папе'], height: 0.66,
-    items: [
-      { kind: 'art', art: 'rule', x: 0.1, y: 0.02, w: 0.8 },
-      { kind: 'text', text: 'ОСНОВАНО В', font: 'Oswald', bold: true, size: 0.065, cx: 0.5, cy: 0.12 },
-      { kind: 'text', text: '1996', font: 'Playfair Display', bold: true, size: 0.3, cx: 0.5, cy: 0.35, tone: 'accent' },
-      { kind: 'text', text: 'САНКТ-ПЕТЕРБУРГ', font: 'Oswald', size: 0.055, cx: 0.5, cy: 0.56 },
-      { kind: 'art', art: 'rule', x: 0.1, y: 0.63, w: 0.8 },
-    ],
-  },
-  {
-    id: 'with-love', title: 'Сделано с любовью', categories: ['Паре', 'Маме'], height: 0.5, ink: { w: 0.842, h: 0.421 },
-    items: [
-      { kind: 'text', text: 'сделано\nс любовью', font: MARKER, size: 0.15, cx: 0.5, cy: 0.2, lineHeight: 1 },
-      { kind: 'art', art: 'heart', x: 0.44, y: 0.4, w: 0.12 },
-    ],
-  },
-  { id: 'pair-he', title: 'Парные: он', group: pairGroup('Он'), categories: ['Паре'], height: 0.68, items: pairPrint('ОН\nМОЙ') },
-  { id: 'pair-she', title: 'Парные: она', group: pairGroup('Она'), categories: ['Паре'], height: 0.68, items: pairPrint('ОНА\nМОЯ') },
-
-  // ─── Команда и праздник ───
-  {
-    id: 'emblem', title: 'Эмблема', categories: ['Команда'], height: 0.84,
-    items: [
-      { kind: 'art', art: 'ring', x: 0.08, y: 0, w: 0.84 },
-      { kind: 'text', text: 'НАША КОМАНДА', font: 'Oswald', bold: true, size: 0.075, cx: 0.5, cy: 0.155, arc: 78 },
-      { kind: 'art', art: 'star', x: 0.43, y: 0.28, w: 0.14 },
-      { kind: 'text', text: 'НК', font: 'Unbounded', bold: true, size: 0.15, cx: 0.5, cy: 0.5 },
-      { kind: 'text', text: 'С 2026 ГОДА', font: 'Oswald', bold: true, size: 0.06, cx: 0.5, cy: 0.69, arc: -62 },
-    ],
-  },
-  {
-    id: 'player-number', title: 'Игрок и номер', categories: ['Команда'], height: 0.86, ink: { w: 0.6, h: 0.83 },
-    items: [
-      { kind: 'text', text: 'ИВАНОВ', font: 'Oswald', bold: true, size: 0.13, cx: 0.5, cy: 0.1, arc: 40 },
-      { kind: 'text', text: '10', font: POSTER, size: 0.68, cx: 0.5, cy: 0.47 },
-      { kind: 'art', art: 'stripes', x: 0.2, y: 0.78, w: 0.6 },
-    ],
-  },
-  {
-    id: 'crew', title: 'Свои люди', categories: ['Команда', 'Друзьям'], height: 0.46,
-    items: [
-      { kind: 'art', art: 'stripes', x: 0.3, y: 0, w: 0.4 },
-      { kind: 'text', text: 'СВОИ ЛЮДИ', font: 'Rubik Mono One', size: 0.105, cx: 0.5, cy: 0.19 },
-      { kind: 'text', text: 'команда, сезон 2026', font: 'Montserrat', size: 0.048, cx: 0.5, cy: 0.34, tone: 'accent' },
-    ],
-  },
-  {
-    id: 'birthday-number', title: 'Юбилей', categories: ['Праздник'], height: 0.82, ink: { w: 0.72, h: 0.71 },
-    items: [
-      { kind: 'text', text: 'с днём рождения', font: 'Playfair Display', bold: true, size: 0.095, cx: 0.5, cy: 0.07 },
-      { kind: 'text', text: '30', font: POSTER, size: 0.62, cx: 0.5, cy: 0.39, tone: 'accent' },
-      { kind: 'art', art: 'rule', x: 0.2, y: 0.63, w: 0.6 },
-      { kind: 'text', text: 'и это только начало', font: 'Montserrat', bold: true, size: 0.05, cx: 0.5, cy: 0.72 },
-    ],
-  },
-  {
-    id: 'graduate', title: 'Выпуск', categories: ['Выпускной'], height: 0.7,
-    items: [
-      { kind: 'art', art: 'star', x: 0.44, y: 0, w: 0.12 },
-      { kind: 'text', text: 'ВЫПУСК', font: POSTER, size: 0.3, cx: 0.5, cy: 0.22 },
-      { kind: 'text', text: '2026', font: POSTER, size: 0.3, cx: 0.5, cy: 0.44, tone: 'accent' },
-      { kind: 'text', text: '11 «А», мы это сделали', font: MARKER, size: 0.075, cx: 0.5, cy: 0.62 },
-    ],
-  },
+  // ─── Для двоих ───
+  playerTee(1, 'В ОДНОЙ КОМАНДЕ'),
+  playerTee(2, 'С 2019 ГОДА'),
 ];
 
 /**

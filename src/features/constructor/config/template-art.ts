@@ -43,10 +43,37 @@ const filled = (color: string, paths: string, shift = 3) =>
 /** Рисунок линией: контуры без заливки, скруглённые концы. */
 const line = (color: string, width: number, paths: string) =>
   `<g fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${paths}</g>`;
-const dots = (color: string, at: Array<[number, number]>, r: number) =>
-  at.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`).join('');
+
+/** Пиксельный геймпад: X — корпус, точка — просвет, цифры — цветные кнопки. */
+const GAMEPAD = [
+  '....XXXXX......XXXXX....',
+  '..XXXXXXXXXXXXXXXXXXXX..',
+  '.XXXXXXXXXXXXXXXXXXXXXX.',
+  '.XXXX..XXXXXXXXXXX11XXX.',
+  'XXXXX..XXXXXXXXXXX11XXXX',
+  'XXX......XX..XXX22XX33XX',
+  'XXX......XX..XXX22XX33XX',
+  'XXXXX..XXXXXXXXXXX44XXXX',
+  'XXXXX..XXXXXXXXXXX44XXXX',
+  'XXXXXXXXXXXXXXXXXXXXXXXX',
+  'XXXXXXXX........XXXXXXXX',
+  'XXXXXX............XXXXXX',
+  '.XXXX..............XXXX.',
+];
+const GAMEPAD_BUTTONS: Record<string, string> = { 1: '#ffb800', 2: '#2f7de1', 3: '#ff6fae', 4: '#2fae5f' };
 
 const ART = {
+  /** Геймпад для парных футболок. */
+  gamepad: {
+    w: 24, h: 13,
+    body: (c) => {
+      const runs = (row: string, y: number) => [...row.matchAll(/X+|1+|2+|3+|4+/g)].map(({ 0: run, index }) =>
+        `<rect x="${index}" y="${y}" width="${run.length}" height="1" fill="${GAMEPAD_BUTTONS[run[0]] ?? c.ink}"/>`);
+      // Стыки рядов закрыты полосами там, где цвет один и тот же: иначе при масштабе видны щели.
+      const seam = (row: string, next = '') => [...row].map((ch, x) => (ch === next[x] ? ch : '.')).join('');
+      return GAMEPAD.flatMap((row, y) => [...runs(row, y), ...runs(seam(row, GAMEPAD[y + 1]), y + 0.5)]).join('');
+    },
+  },
   /** Карточка моментального фото: белое поле, окно под снимок сверху, место под подпись снизу. */
   polaroid: {
     w: 100, h: 120,
@@ -112,12 +139,6 @@ const ART = {
         + bars(396, 626, 50, [6, 2, 4, 2, 8, 2, 2, 6, 4, 2, 2, 4, 6, 2, 4, 8, 2, 2, 4, 2, 6, 4, 2, 4, 2, 6, 2, 4].map((w, i) => (i % 2 ? w + 2 : w)), c.ink);
     },
   },
-  /** Лапка: подушечка и четыре пальца. */
-  paw: {
-    w: 60, h: 56,
-    body: (c) => `<rect x="12" y="28" width="36" height="28" rx="14" fill="${c.ink}"/>`
-      + [[0, 10], [15, 0], [32, 0], [47, 10]].map(([x, y]) => `<rect x="${x}" y="${y}" width="13" height="16" rx="6.5" fill="${c.ink}"/>`).join(''),
-  },
   /** Двойное кольцо эмблемы. */
   ring: {
     w: 100, h: 100,
@@ -141,63 +162,6 @@ const ART = {
     body: (c) => `<path d="M12 21C4 15 0 11 0 6.3 0 2.8 2.7 0 6.2 0 8.5 0 10.7 1.2 12 3.2 13.300 1.2 15.5 0 17.8 0 21.3 0 24 2.8 24 6.300c0 4.700-4 8.700-12 14.700z" fill="${c.accent}"/>`,
   },
   // ─── Новый год: рисунки одной линией в праздничный цвет (красный на светлой ткани, белый на тёмной) ───
-  /** Пряничный человечек: контур, глазурь, пуговицы. */
-  gingerbread: {
-    w: 100, h: 100,
-    body: (c) => filled('#e08a3c', '<path d="M42 30A12 12 0 1 1 58 30L74 38A7 7 0 0 1 72 52L62 50L64 68L72 86A7 7 0 0 1 60 92L50 76L40 92A7 7 0 0 1 28 86L36 68L38 50L28 52A7 7 0 0 1 26 38Z"/>', 0) + line(c.light ? '#3a1d12' : '#ffffff', 3,
-      '<path d="M42 30A12 12 0 1 1 58 30L74 38A7 7 0 0 1 72 52L62 50L64 68L72 86A7 7 0 0 1 60 92L50 76L40 92A7 7 0 0 1 28 86L36 68L38 50L28 52A7 7 0 0 1 26 38Z"/>'
-      + '<path d="M45 24.5q5 4 10 0M68 41l2 4-2 4M32 41l-2 4 2 4M63 84l3 3 3-3M31 84l3 3 3-3"/>'
-      + '<circle cx="50" cy="44" r="2.4"/><circle cx="50" cy="55" r="2.4"/>')
-      + dots(c.light ? '#3a1d12' : '#ffffff', [[45.5, 18], [54.5, 18]], 2.1),
-  },
-  /** Олень: мордочка, уши, ветвистые рога, нос. */
-  deer: {
-    w: 100, h: 100,
-    body: (c) => {
-      const horn = 'M42 38C36 30 33 22 35 12M37 26C30 25 26 21 24 15M35 18C39 15 41 11 41 7';
-      const ear = 'M38 46C30 42 21 43 17 49C24 54 32 54 38 51';
-      return line(festive(c), 3,
-        `<path d="${horn}"/><path d="${horn}" transform="matrix(-1 0 0 1 100 0)"/>`
-        + `<path d="${ear}"/><path d="${ear}" transform="matrix(-1 0 0 1 100 0)"/>`
-        + '<path d="M38 42C31 47 31 62 36 74C40 84 45 90 50 90C55 90 60 84 64 74C69 62 69 47 62 42C56 38 44 38 38 42Z"/>'
-        + '<path d="M44 85q6 3 12 0"/>')
-        + dots(festive(c), [[43.5, 60], [56.5, 60]], 2.3) + dots(festive(c), [[50, 77]], 5.2);
-    },
-  },
-  /** Ёлка: ярусы, звезда, гирлянда и шары. */
-  tree: {
-    w: 100, h: 100,
-    body: (c) => filled('#2f9e57', '<path d="M50 16L63 33H57L70 51H63L78 72H22L37 51H30L43 33H37Z"/>', 0) + line(c.light ? '#3a1d12' : '#ffffff', 3,
-      '<path d="M50 16L63 33H57L70 51H63L78 72H22L37 51H30L43 33H37Z"/><path d="M45 72V84H55V72"/>'
-      + '<path d="M50 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>'
-      + '<path d="M40 40q10 6 18-2M34 58q16 8 32-3"/>')
-      + dots(c.light ? '#3a1d12' : '#ffffff', [[46, 46], [60, 63], [38, 65], [53, 30]], 2.3),
-  },
-  /** Варежка: вязаная резинка, снежинка, зигзаг. */
-  mitten: {
-    w: 100, h: 100,
-    body: (c) => filled('#e0262b', '<path d="M31 78V40C31 21 42 10 54 10C67 10 75 21 74 37L73 48C77 43 85 43 87 50C89 58 82 67 74 71L72 78Z"/>', 0) + line(c.light ? '#3a1d12' : '#ffffff', 3,
-      '<path d="M31 78V40C31 21 42 10 54 10C67 10 75 21 74 37L73 48C77 43 85 43 87 50C89 58 82 67 74 71L72 78Z"/>'
-      + '<rect x="27" y="78" width="49" height="15" rx="4"/><path d="M35 81v9M43 81v9M51 81v9M59 81v9M67 81v9"/>'
-      + '<path d="M36 66l5-4 5 4 5-4 5 4 5-4 5 4"/>'
-      + [0, 60, 120].map((a) => `<path d="M52 28V50M52 31l-3-3M52 31l3-3M52 47l-3 3M52 47l3 3" transform="rotate(${a} 52 39)"/>`).join('')),
-  },
-  /** Снежинка. */
-  snowflake: {
-    w: 40, h: 40,
-    body: (c) => line(festive(c), 2.6,
-      [0, 60, 120].map((a) => `<path d="M20 3V37M20 9l-4.5-4.5M20 9l4.5-4.5M20 31l-4.5 4.5M20 31l4.5 4.5" transform="rotate(${a} 20 20)"/>`).join('')),
-  },
-  /** Рамка в два ряда шахматных клеток. */
-  checker: {
-    w: 100, h: 95,
-    body: (c) => {
-      const cells = Array.from({ length: 20 * 19 }, (_, k) => [k % 20, Math.floor(k / 20)] as const)
-        .filter(([i, j]) => (i < 2 || i > 17 || j < 2 || j > 16) && (i + j) % 2 === 0)
-        .map(([i, j]) => `<rect x="${i * 5}" y="${j * 5}" width="5" height="5"/>`).join('');
-      return `<g fill="${festive(c)}">${cells}</g>`;
-    },
-  },
   /** Бумажная карточка-подложка под снимок. */
   print: {
     w: 100, h: 100,
@@ -267,7 +231,7 @@ const ART = {
         // кружка
         art(green, 173, 206, 0.5, 6, '<path d="M16 38C36 34 56 34 74 38L70 84C54 92 36 92 21 84ZM74 48C92 42 96 68 71 72M16 38C20 28 30 32 32 27C36 18 48 20 50 27C56 20 70 26 74 38M34 14C30 8 38 6 34 0M52 14C48 8 56 6 52 0"/><path d="M45 56C40 51 34 56 37 62C39 67 45 71 45 71C45 71 52 67 53 61C54 55 48 52 45 56Z"/>'),
         flake(52, 58, 0.17, red), flake(150, 60, 0.17, green), flake(100, 232, 0.13, red), flake(52, 178, 0.15, green), flake(150, 176, 0.17, red),
-        star(101, 54, 0.12, green), star(51, 22, 0.1, red), star(150, 14, 0.1, red), star(100, 10, 0.12, green), star(52, 124, 0.1, red), star(148, 122, 0.1, green),
+        star(101, 54, 0.12, green), star(51, 22, 0.1, red), star(150, 14, 0.1, red), star(100, 10, 0.12, green),
         star(101, 184, 0.12, red), star(150, 226, 0.1, green), star(50, 230, 0.1, red),
       ].join('');
     },

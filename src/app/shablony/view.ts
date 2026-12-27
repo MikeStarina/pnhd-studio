@@ -9,11 +9,13 @@ const TAGS = 2;
 export const cardView = (card: TemplateCard, offers: GarmentOffer[]): CardView => {
   const tpl = card.variants[0];
   const tee = offers.find((offer) => offer.shape === 'tshirt_regular');
-  const color = offers.find((offer) => offer.shape === card.shape)?.colors.find((item) => item.color.replace('ё', 'е') === card.color);
+  const hexOf = (name: string) => offers.find((offer) => offer.shape === card.shape)?.colors.find((item) => item.color.replace('ё', 'е') === name)?.hex;
+  const hex = hexOf(card.color);
   return {
     slug: card.slug, title: card.title, about: card.about, tags: card.categories.slice(0, TAGS), tpl,
     // Вещи или цвета нет в наличии — показываем на белой футболке, а не на том, чего не купить.
-    shape: color ? card.shape : 'tshirt_regular', hex: color?.hex ?? WHITE,
+    shape: hex ? card.shape : 'tshirt_regular', hex: hex ?? WHITE,
+    mate: card.mateColor ? { tpl: card.variants[1], hex: hexOf(card.mateColor) ?? WHITE } : null,
     price: tee ? cheapest(tee) + printPrice(tpl, 'tshirt_regular') : null,
   };
 };

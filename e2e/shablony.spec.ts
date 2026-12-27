@@ -29,11 +29,11 @@ test('повод остаётся выбранным после возврата
 /** Вещь, цвет и вариант, выбранные на странице шаблона, доезжают до конструктора. */
 test('страница шаблона открывает конструктор с выбранными вещью, цветом и вариантом', async ({ page }) => {
   await page.goto('/shablony/pair');
-  await page.getByRole('button', { name: 'Она' }).click();
+  await page.getByRole('button', { name: 'Игрок 2' }).click();
   await page.getByRole('button', { name: 'Худи', exact: true }).click();
   await page.getByRole('button', { name: /^ч[её]рный$/ }).click();
   const link = page.getByRole('link', { name: /Открыть в\sконструкторе/ });
-  await expect(link).toHaveAttribute('href', /^\/constructor\?product=hudi-.+&template=pair-she$/);
+  await expect(link).toHaveAttribute('href', /^\/constructor\?product=hudi-.+&template=pair-2$/);
   await link.click();
   await expect(page).toHaveURL(/\/constructor$/);
   await expect.poll(() => layerCount(page), { timeout: 15_000 }).toBeGreaterThan(0);
