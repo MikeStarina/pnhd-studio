@@ -14,7 +14,9 @@ function layerLook(l: DesignLayer, imageId: string): unknown[] {
   const flips = [!!l.flipX, !!l.flipY];
   return l.kind === 'image'
     ? ['image', imageId, l.mask ?? null, l.cropped ? l.crop ?? null : null, ...flips]
-    : ['text', l.text, l.fontFamily, l.fill, !!l.bold, !!l.italic, l.strokeWidth ? [l.strokeWidth, l.strokeColor] : null, l.arc || 0, !!l.hollow, l.repeat || 1, ...flips];
+    : ['text', l.text, l.fontFamily, l.fill, !!l.bold, !!l.italic, l.strokeWidth ? [l.strokeWidth, l.strokeColor] : null, l.arc || 0, !!l.hollow, l.repeat || 1,
+      // У надписи в одну строку выравнивание и межстрочный шаг не видны.
+      l.text.includes('\n') || (l.repeat || 1) > 1 ? [l.align, l.lineHeight] : null, ...flips];
 }
 
 /**

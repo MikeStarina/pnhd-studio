@@ -95,10 +95,14 @@ const CartPersist: React.FC = () => {
         // Картинки позиций, удалённых без этой вкладки или брошенных на полпути.
         collectGarbage(store.getState().cartDesigns.items.map((d) => d.id)).catch(() => undefined);
 
-        // Позиции, добавленные до появления отпечатков: без них одинаковые принты не сложились бы в один тираж.
-        for (const design of store.getState().cartDesigns.items.filter((d) => !d.printKeys)) {
-            void designPrintKeys(design).then((printKeys) => dispatch(designActions.setPrintKeys({ id: design.id, printKeys })));
-        }
+        // Позиции без отпечатков (добавлены до их появления, в том числе вкладкой со старой версией сайта):
+        // без них одинаковые принты не сложились бы в один тираж.
+        const fillPrintKeys = () => {
+            for (const design of store.getState().cartDesigns.items.filter((d) => !d.printKeys)) {
+                void designPrintKeys(design).then((printKeys) => printKeys && dispatch(designActions.setPrintKeys({ id: design.id, printKeys })));
+            }
+        };
+        fillPrintKeys();
 
         const last = { order: store.getState().cart.order, designs: store.getState().cartDesigns.items };
         const unsubscribe = store.subscribe(() => {
@@ -125,6 +129,7 @@ const CartPersist: React.FC = () => {
                 // Картинки удалённых там позиций уже убрала та вкладка.
                 dispatch(designActions.restore(readDesigns(event.newValue ?? localStorage.getItem(DESIGNS_KEY))));
                 last.designs = store.getState().cartDesigns.items;
+                fillPrintKeys();
             }
         };
         // Браузер вернул страницу из своей памяти (bfcache) — в Redux корзина того времени, возможно уже оформленная.
@@ -135,6 +140,7 @@ const CartPersist: React.FC = () => {
             last.order = store.getState().cart.order;
             last.designs = store.getState().cartDesigns.items;
             ordered = false;
+            fillPrintKeys();
         };
         window.addEventListener('storage', onStorage);
         window.addEventListener('pageshow', onPageShow);

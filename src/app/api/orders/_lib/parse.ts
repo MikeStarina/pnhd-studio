@@ -7,7 +7,7 @@ import type { SideBounds } from '@/features/constructor/model/pricing';
 import { printKeys, printRuns, type PrintKeys } from '@/features/constructor/model/printRun';
 import { methodsLabel, type DesignLayer, type Garment, type PrintMethod, type Side } from '@/features/constructor/model/types';
 import { newOrderNumber, ORDER_NUMBER } from './number';
-import { priceOrder, type RequestedLine } from './price';
+import { priceOrder, requestedQty, type RequestedLine } from './price';
 import { findPromocode } from './promocode';
 import { designPromoRatio, designPromoTotal } from '@/features/constructor/cart/promocode';
 import { printPdf } from './print-pdf';
@@ -271,8 +271,9 @@ export async function parseOrder(req: Request): Promise<Order> {
     form = await req.formData();
     raw = obj(JSON.parse(String(form.get('order') ?? '')));
     // Аналитика в отпечаток не входит: номер посетителя Метрика может отдать только со второй попытки, а заявка та же.
-    const content = Object.entries(raw).filter(([key]) => !ANALYTICS_FIELDS.has(key));
-    fingerprint = createHash('sha256').update(JSON.stringify(content)).digest('hex');
+    // runExtra (и у изделий в items) — про соседние заявки заказа: их могли поправить перед повтором, а эта прежняя.
+    const content = Object.entries(raw).filter(([key]) => !ANALYTICS_FIELDS.has(key) && key !== 'runExtra');
+    fingerprint = createHash('sha256').update(JSON.stringify(content, (key, v) => (key === 'runExtra' ? undefined : v))).digest('hex');
   } catch {
     throw new BadOrder('bad_request');
   }
@@ -470,7 +471,7 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
         .filter(([key, n]) => key && n > 0 && n <= 999)),
     })).filter((l) => l.productId && Object.keys(l.sizes).length);
     if (!requested.length) throw new BadOrder('no_sizes');
-    return { requested, qty: requested.flatMap((l) => Object.values(l.sizes)).reduce((sum, n) => sum + n, 0) };
+    return { requested, qty: requestedQty(catalog, requested) };
   });
   // Тираж одинаковых принтов сервер считает сам, по содержимому картинок.
   const runs = printRuns(rawItems.map((x, k) => ({

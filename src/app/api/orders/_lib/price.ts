@@ -8,6 +8,12 @@ const PRINT_DPI = 300;
 
 export interface RequestedLine { productId: string; sizes: SizeQuantities }
 
+/** Сколько вещей попадёт в заказ: размеры, которых у цвета в каталоге нет, расчёт отбрасывает — и в тираж они не входят. */
+export const requestedQty = (catalog: Garment[], requested: RequestedLine[]): number => {
+  const variants = new Map(catalog.flatMap((g) => g.variants.map((v) => [v.productId, v.sizes] as const)));
+  return requested.reduce((sum, l) => sum + (variants.get(l.productId) ?? []).reduce((n, size) => n + (l.sizes[size] ?? 0), 0), 0);
+};
+
 export interface PricedOrder {
   garmentName: string;
   garmentType: Garment['type'];

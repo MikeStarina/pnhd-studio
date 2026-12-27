@@ -23,6 +23,10 @@ interface Item {
   /** Поверх слоя картинки: поворот, кадр, отражение. */
   layer?: Record<string, unknown>;
   text?: string;
+  /** Поверх слоя надписи: выравнивание, межстрочный шаг. */
+  textLayer?: Record<string, unknown>;
+  /** Размеры, которых нет в каталоге: в заказ они не попадают. */
+  unknownSizes?: Record<string, number>;
 }
 interface StoredItem { qty: number; total: number; lines: Array<{ sides: Array<{ side: string; price: number }> }> }
 
@@ -33,10 +37,13 @@ async function whiteProduct(request: APIRequestContext, type: Item['garment']): 
   return found._id;
 }
 
-/** Шлёт заявку так же, как оформление; возвращает цену печати за штуку по вещам и сторонам, как её посчитал сервер. */
-async function serverPrices(request: APIRequestContext, items: Item[], extra: (item: Item, i: number) => Record<string, unknown> = () => ({})) {
+const issueNumber = async (request: APIRequestContext) => String((await (await request.post('/api/orders/number')).json()).number);
+
+/** Шлёт заявку так же, как оформление; возвращает ответ сервера. */
+async function sendOrder(
+  request: APIRequestContext, number: string, items: Item[], extra: (item: Item, i: number) => Record<string, unknown> = () => ({}),
+): Promise<{ number: string; duplicate?: boolean }> {
   const ids = { tshirt: await whiteProduct(request, 'tshirt'), hoodie: await whiteProduct(request, 'hoodie') };
-  const number = String((await (await request.post('/api/orders/number')).json()).number);
   const files: Record<string, { name: string; mimeType: string; buffer: Buffer }> = {};
   const parts = items.map((item, i) => {
     const field = (name: string) => (i ? `i${i}_${name}` : name);
@@ -48,11 +55,11 @@ async function serverPrices(request: APIRequestContext, items: Item[], extra: (i
     });
     const layers = prints.flatMap(([side], n) => [
       { kind: 'image', id: `l${i}${n}`, side, x: 0.1 * i, y: 0.2, width: 0.3, rotation: 0, fileName: 'x.png', original: n, isVector: false, naturalWidth: 400, naturalHeight: 400, ...item.layer },
-      ...(item.text ? [{ kind: 'text', id: `t${i}${n}`, side, x: 0.5, y: 0.5, rotation: 0, text: item.text, fontFamily: 'Roboto', fontSize: 0.1, fill: '#000000' }] : []),
+      ...(item.text ? [{ kind: 'text', id: `t${i}${n}`, side, x: 0.5, y: 0.5, rotation: 0, text: item.text, fontFamily: 'Roboto', fontSize: 0.1, fill: '#000000', ...item.textLayer }] : []),
     ]);
     files[field('design_json')] = { name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, method: item.method ?? 'dtf', layers })) };
     return {
-      method: item.method ?? 'dtf', lines: [{ productId: ids[item.garment], sizes: { M: item.qty } }],
+      method: item.method ?? 'dtf', lines: [{ productId: ids[item.garment], sizes: { M: item.qty, ...item.unknownSizes } }],
       printSizes: prints.map(([side]) => ({ side, wCm: 9, hCm: 9 })), ...extra(item, i),
     };
   });
@@ -60,6 +67,13 @@ async function serverPrices(request: APIRequestContext, items: Item[], extra: (i
     multipart: { order: JSON.stringify({ number, ...parts[0], ...(parts.length > 1 ? { items: parts.slice(1) } : {}), contacts: CONTACTS }), ...files },
   });
   expect(res.status(), await res.text()).toBe(200);
+  return res.json();
+}
+
+/** Цена печати за штуку по вещам и сторонам, как её посчитал сервер. */
+async function serverPrices(request: APIRequestContext, items: Item[], extra?: Parameters<typeof sendOrder>[3]) {
+  const number = await issueNumber(request);
+  await sendOrder(request, number, items, extra);
   const { meta } = await readStored(number);
   const order = meta.order as unknown as StoredItem & { items?: StoredItem[] };
   return {
@@ -114,6 +128,33 @@ test.describe('сервер', () => {
     expect((await serverPrices(request, pair({}, { layer: { flipX: true } }))).prices).toEqual([{ front: 450 }, { front: 450 }]);
     expect((await serverPrices(request, pair({}, { layer: { cropped: true, crop: { x: 0, y: 0, width: 200, height: 200 } } }))).prices)
       .toEqual([{ front: 450 }, { front: 450 }]);
+  });
+
+  test('у надписи в несколько строк выравнивание и межстрочный шаг меняют принт, у надписи в одну строку — нет', async ({ request }) => {
+    const pair = (text: string, a: Record<string, unknown>, b: Record<string, unknown>): Item[] => [
+      { garment: 'tshirt', qty: 6, prints: { front: PINK }, text, textLayer: { align: 'left', lineHeight: 1.1, ...a } },
+      { garment: 'hoodie', qty: 5, prints: { front: PINK }, text, textLayer: { align: 'left', lineHeight: 1.1, ...b } },
+    ];
+    const prices = async (...args: Parameters<typeof pair>) => (await serverPrices(request, pair(...args))).prices;
+    expect(await prices('Команда\nмечты', {}, {})).toEqual([{ front: 350 }, { front: 350 }]);
+    expect(await prices('Команда\nмечты', {}, { align: 'center' })).toEqual([{ front: 450 }, { front: 450 }]);
+    expect(await prices('Команда\nмечты', {}, { lineHeight: 1.6 })).toEqual([{ front: 450 }, { front: 450 }]);
+    expect(await prices('Команда', {}, { align: 'center', lineHeight: 1.6 })).toEqual([{ front: 350 }, { front: 350 }]);
+  });
+
+  test('размер, которого нет в каталоге, в тираж не входит', async ({ request }) => {
+    const { prices } = await serverPrices(request, [{ garment: 'tshirt', qty: 1, prints: { front: PINK }, unknownSizes: { 'Нет такого': 50 } }]);
+    expect(prices).toEqual([{ front: 450 }]);
+  });
+
+  test('повтор принятой заявки узнаётся, даже если изменилась соседняя часть заказа', async ({ request }) => {
+    const number = await issueNumber(request);
+    const items: Item[] = [{ garment: 'tshirt', qty: 2, prints: { front: PINK } }, { garment: 'hoodie', qty: 2, prints: { front: PINK } }];
+    await sendOrder(request, number, items, () => ({ runExtra: { front: 10 } }));
+    expect(await sendOrder(request, number, items, () => ({ runExtra: { front: 11 } }))).toMatchObject({ number, duplicate: true });
+    // Изменилась сама заявка — это уже другой заказ.
+    const changed = await sendOrder(request, number, [{ ...items[0], qty: 3 }, items[1]], () => ({ runExtra: { front: 10 } }));
+    expect(changed.number).not.toBe(number);
   });
 
   test('заявка со старой страницы, без данных о картинках: вещи считаются по отдельности', async ({ request }) => {
@@ -182,10 +223,39 @@ test('корзина: общий тираж виден и пересчитыва
   await expect(note(page)).toHaveCount(2);
 
   // Корзина, собранная до выкладки: отпечатков принтов в ней нет, сайт дописывает их сам.
-  await page.evaluate(() => {
+  const dropKeys = (target: Page) => target.evaluate(() => {
     const items = JSON.parse(localStorage.getItem('cart-designs')!) as Array<{ printKeys?: unknown }>;
     localStorage.setItem('cart-designs', JSON.stringify(items.map(({ printKeys, ...item }) => item)));
   });
+  await dropKeys(page);
+  await page.reload();
+  await expect(note(page)).toHaveCount(2);
+
+  // Соседняя вкладка со старой версией сайта записала корзину без отпечатков: дописываем без перезагрузки.
+  const other = await page.context().newPage();
+  await other.goto('/robots.txt');
+  await dropKeys(other);
+  await expect.poll(() => other.evaluate(() => (JSON.parse(localStorage.getItem('cart-designs')!) as Array<{ printKeys?: object }>)
+    .map((d) => Object.keys(d.printKeys ?? {})))).toEqual([['front'], ['front']]);
+  await other.close();
+  await expect(note(page)).toHaveCount(2);
+
+  // Картинка один раз не прочиталась: неполные отпечатки не сохраняются, следующая загрузка пробует снова.
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('e2e-broken-images')) return;
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function broken(key) {
+      if (String(key).includes('/original_')) throw new DOMException('e2e', 'UnknownError');
+      return get.call(this, key);
+    };
+  });
+  await dropKeys(page);
+  await page.evaluate(() => sessionStorage.setItem('e2e-broken-images', '1'));
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Изменить принт' })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /^Добавить M/ }).first()).toBeEnabled();
+  await expect(note(page)).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.removeItem('e2e-broken-images'));
   await page.reload();
   await expect(note(page)).toHaveCount(2);
 

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { printKeys, type PrintKeys } from '../model/printRun';
 import type { DesignLayer } from '../model/types';
+import { visibleLayers } from '../model/visibility';
 import { getAsset } from './assets';
 import type { CartDesign } from './types';
 
@@ -37,20 +38,24 @@ function idOf(src: string, read: () => Promise<Blob | undefined>): Promise<strin
 
 const imageSrcs = (layers: DesignLayer[]) => [...new Set(layers.flatMap((l) => (l.kind === 'image' ? [l.src] : [])))];
 
+/** Картинка не прочиталась — null: неполные отпечатки в корзину не сохраняем, следующая загрузка страницы попробует снова. */
+const allRead = (layers: DesignLayer[], ids: Map<string, string | null>): PrintKeys | null =>
+  visibleLayers(layers).some((l) => l.kind === 'image' && !ids.get(l.src)) ? null : printKeys(layers, (l) => ids.get(l.src) ?? null);
+
 /** Отпечатки принтов слоёв холста: свои файлы — по содержимому, готовые картинки сайта — по адресу. */
-export async function layersPrintKeys(layers: DesignLayer[]): Promise<PrintKeys> {
+export async function layersPrintKeys(layers: DesignLayer[]): Promise<PrintKeys | null> {
   const ids = new Map(await Promise.all(imageSrcs(layers).map(async (src): Promise<[string, string | null]> =>
     [src, isLocal(src) ? await idOf(src, async () => (await fetch(src)).blob()) : src])));
-  return printKeys(layers, (l) => ids.get(l.src) ?? null);
+  return allRead(layers, ids);
 }
 
 /** То же для позиции корзины: её картинки лежат в IndexedDB. */
-export async function designPrintKeys(design: CartDesign): Promise<PrintKeys> {
+export async function designPrintKeys(design: CartDesign): Promise<PrintKeys | null> {
   if (design.printKeys) return design.printKeys;
   const own = `${design.id}/`;
   const ids = new Map(await Promise.all(imageSrcs(design.layers).map(async (src): Promise<[string, string | null]> =>
     [src, src.startsWith(own) ? await idOf(src, () => getAsset(src)) : src])));
-  return printKeys(design.layers, (l) => ids.get(l.src) ?? null);
+  return allRead(design.layers, ids);
 }
 
 /** Отпечатки принтов на холсте. Пока файл читается, картинка узнаётся по адресу: у моделей конструктора принт и так один. */

@@ -105,7 +105,7 @@ export async function captureDesign(stage: RefObject<DesignStageHandle>, garment
     previews: previews.map(({ name, ...p }) => ({ ...p, asset: key(name) })),
     prints: prints.map(({ name, vectorName, ...p }) => ({ ...p, asset: key(name), ...(vectorName ? { vector: key(vectorName) } : {}) })),
     originals: [...local.values()].filter((o) => o.printed).map(({ name, file }) => ({ name, asset: key(file) })),
-    printKeys: await layersPrintKeys(layers.filter((l) => sides.includes(l.side))),
+    printKeys: (await layersPrintKeys(layers.filter((l) => sides.includes(l.side)))) ?? undefined,
     price: cartPrice(price),
   };
 }
