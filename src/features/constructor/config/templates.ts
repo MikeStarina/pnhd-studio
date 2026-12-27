@@ -72,6 +72,8 @@ export interface PrintTemplate {
   group?: { id: string; title: string; variant: string };
   /** Высота композиции в долях её ширины. */
   height: number;
+  /** Габарит самого рисунка в долях ширины композиции, если он заметно меньше рамки: по нему цена на витрине. */
+  ink?: { w: number; h: number };
   /** Элементы снизу вверх. */
   items: TplItem[];
 }
@@ -93,6 +95,10 @@ const HOLLOW_LINE = 0.03;
 const FILL = 0.9;
 const TOP = 0.1;
 
+/** Ширина композиции в долях ширины зоны: вписана в зону целиком и не шире maxWidth. */
+export const compositionWidth = (tpl: Pick<PrintTemplate, 'height'>, aspect: number, maxWidth = Infinity) =>
+  Math.min(FILL, (aspect * FILL) / tpl.height, maxWidth);
+
 /**
  * Переводит шаблон в слои для зоны печати.
  * aspect — высота зоны в долях её ширины; light — ткань светлая.
@@ -103,7 +109,7 @@ const TOP = 0.1;
  */
 export function buildTemplate(tpl: PrintTemplate, aspect: number, light: boolean, fit?: { maxWidth: number; top: number }): BuiltLayer[] {
   const c = colors(light);
-  const s = Math.min(FILL, (aspect * FILL) / tpl.height, fit?.maxWidth ?? Infinity);
+  const s = compositionWidth(tpl, aspect, fit?.maxWidth);
   const x0 = (1 - s) / 2;
   const y0 = fit ? Math.min(fit.top * aspect, aspect - tpl.height * s) : Math.min(TOP, (aspect - tpl.height * s) / 2);
   /** Точка композиции → доли зоны; с наклоном — после поворота вокруг опорной точки. */
@@ -259,7 +265,7 @@ const pairPrint = (text: string): TplItem[] => [
 
 /** Новогодний рисунок и имя прописью под ним: принт на грудь для семейного набора. */
 const nameBadge = (id: string, variant: string, art: ArtId, name: string): PrintTemplate => ({
-  id, title: `${variant} с именем`, group: { id: 'ny-badge', title: 'Новогодний рисунок с именем', variant }, categories: ['Новый год'], maxCm: 16, height: 0.78,
+  id, title: `${variant} с именем`, group: { id: 'ny-badge', title: 'Новогодний рисунок с именем', variant }, categories: ['Новый год'], maxCm: 16, height: 0.78, ink: { w: 0.61, h: 0.74 },
   items: [
     { kind: 'art', art, x: 0.24, y: 0, w: 0.52 },
     { kind: 'text', text: name, font: 'Marck Script', size: 0.24, cx: 0.5, cy: 0.64, fit: 1, tone: 'festive' },
@@ -268,7 +274,7 @@ const nameBadge = (id: string, variant: string, art: ArtId, name: string): Print
 
 /** Детское фото и подпись маркером: строка над фото и крупная строка под ним. */
 const kidPhoto = (id: string, variant: string, top: string, bottom: string): PrintTemplate => ({
-  id, title: `Детское фото: ${variant.toLowerCase()}`, group: { id: 'kid-photo', title: 'Детское фото с подписью', variant }, categories: ['Друзьям', 'Праздник'], height: 1.08,
+  id, title: `Детское фото: ${variant.toLowerCase()}`, group: { id: 'kid-photo', title: 'Детское фото с подписью', variant }, categories: ['Друзьям', 'Праздник'], height: 1.08, ink: { w: 0.83, h: 1.05 },
   items: [
     { kind: 'text', text: top, font: 'Caveat', bold: true, size: 0.085, cx: 0.22, cy: 0.12, align: 'left', fit: 0.7, lineHeight: 1.05, tone: 'marker', tilt: { deg: -2, px: 0.5, py: 0.12 } },
     { kind: 'photo', x: 0.1, y: 0.27, w: 0.8, aspect: 0.66, tilt: { deg: 2, px: 0.5, py: 0.53 } },
@@ -288,7 +294,6 @@ const kidPhotoPair = (id: string, variant: string, left: string, right: string):
   }),
 });
 
-const labelGroup = (variant: string) => ({ id: 'label', title: 'Этикетка «Состав»', variant });
 const pairGroup = (variant: string) => ({ id: 'pair', title: 'Парные надписи', variant });
 
 export const TEMPLATES: PrintTemplate[] = [
@@ -379,7 +384,7 @@ export const TEMPLATES: PrintTemplate[] = [
     ],
   },
   {
-    id: 'photo-heart', title: 'Фото с сердцем', categories: ['Паре', 'Маме'], height: 1.1,
+    id: 'photo-heart', title: 'Фото с сердцем', categories: ['Паре', 'Маме'], height: 1.1, ink: { w: 0.76, h: 0.97 },
     items: [
       { kind: 'photo', x: 0.12, y: 0, w: 0.76, aspect: 0.82, mask: { kind: 'shape', shape: 'rounded' } },
       { kind: 'text', text: 'люблю тебя', font: 'Caveat', bold: true, size: 0.12, cx: 0.5, cy: 0.74 },
@@ -406,7 +411,7 @@ export const TEMPLATES: PrintTemplate[] = [
     ],
   },
   {
-    id: 'photo-strips', title: 'Фото-полосы', categories: ['Друзьям', 'Паре'], height: 1.14,
+    id: 'photo-strips', title: 'Фото-полосы', categories: ['Друзьям', 'Паре'], height: 1.14, ink: { w: 0.8, h: 1.1 },
     items: [
       { kind: 'photo', x: 0.1, y: 0, w: 0.8, aspect: 1.2, mask: { kind: 'strips', count: 5, gap: 0.035 } },
       { kind: 'text', text: 'лучшие моменты', font: 'Montserrat', bold: true, size: 0.055, cx: 0.5, cy: 1.07 },
@@ -425,7 +430,7 @@ export const TEMPLATES: PrintTemplate[] = [
 
   // ─── Коллажи ───
   {
-    id: 'collage-4', title: 'Коллаж из 4 фото', categories: ['Друзьям', 'Паре'], height: 1.18,
+    id: 'collage-4', title: 'Коллаж из 4 фото', categories: ['Друзьям', 'Паре'], height: 1.18, ink: { w: 0.9, h: 1.14 },
     items: [
       ...grid(2, 2, 0.05, 0, 0.43, 0.04),
       { kind: 'text', text: 'ЛЕТО 2026', font: 'Russo One', size: 0.1, cx: 0.5, cy: 1.0 },
@@ -465,32 +470,32 @@ export const TEMPLATES: PrintTemplate[] = [
 
   // ─── Этикетки «Состав» ───
   {
-    id: 'label', title: 'Выпускник', group: labelGroup('Выпускник'), categories: ['Выпускной'], height: 820 / 600,
+    id: 'label', title: 'Выпускник', categories: ['Выпускной'], height: 820 / 600,
     items: nutritionLabel('ВЫПУСКНИК', 'Лимитированная серия 2026', ['Знания — 30%', 'Нервы — 25%', 'Кофе — 25%', 'Удача — 20%'],
       'Хранить вдали от экзаменов.\nГоден до сентября.'),
   },
   {
-    id: 'label-coder', title: 'Программист', group: labelGroup('Программист'), categories: ['Хобби и работа'], height: 820 / 600,
+    id: 'label-coder', title: 'Программист', categories: ['Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('ПРОГРАММИСТ', 'Работает на кофе и дедлайнах', ['Логика — 40%', 'Кофе — 30%', 'Терпение — 20%', 'Магия — 10%'],
       'Не беспокоить во время сборки проекта.'),
   },
   {
-    id: 'label-doctor', title: 'Доктор', group: labelGroup('Доктор'), categories: ['Хобби и работа'], height: 820 / 600,
+    id: 'label-doctor', title: 'Доктор', categories: ['Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('ДОКТОР', 'Лечит словом и делом', ['Знания — 40%', 'Терпение — 30%', 'Кофе — 20%', 'Почерк — 10%'],
       'Принимать по назначению.'),
   },
   {
-    id: 'label-runner', title: 'Бегун', group: labelGroup('Бегун'), categories: ['Хобби и работа'], height: 820 / 600,
+    id: 'label-runner', title: 'Бегун', categories: ['Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('БЕГУН', 'Километры вместо выходных', ['Выносливость — 40%', 'Упрямство — 30%', 'Кроссовки — 20%', 'Музыка — 10%'],
       'Не останавливать на дистанции.'),
   },
   {
-    id: 'label-introvert', title: 'Интроверт', group: labelGroup('Интроверт'), categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
+    id: 'label-introvert', title: 'Интроверт', categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('ИНТРОВЕРТ', 'Заряжается в тишине', ['Мысли — 40%', 'Книги — 30%', 'Плед — 20%', 'Люди — 10%'],
       'Беспокоить только по переписке.'),
   },
   {
-    id: 'zodiac', title: 'Знак зодиака', group: labelGroup('Знак зодиака'), categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
+    id: 'zodiac', title: 'Знак зодиака', categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
     items: nutritionLabel('ЛЕВ', '23 июля — 22 августа', ['Харизма — 40%', 'Уверенность — 30%', 'Щедрость — 20%', 'Драма — 10%'],
       'Требует восхищения ежедневно.'),
   },
@@ -524,7 +529,7 @@ export const TEMPLATES: PrintTemplate[] = [
     ],
   },
   {
-    id: 'with-love', title: 'Сделано с любовью', categories: ['Паре', 'Маме'], height: 0.5,
+    id: 'with-love', title: 'Сделано с любовью', categories: ['Паре', 'Маме'], height: 0.5, ink: { w: 0.64, h: 0.42 },
     items: [
       { kind: 'text', text: 'сделано\nс любовью', font: 'Marck Script', size: 0.16, cx: 0.5, cy: 0.2, lineHeight: 1 },
       { kind: 'art', art: 'heart', x: 0.44, y: 0.4, w: 0.12 },
@@ -545,7 +550,7 @@ export const TEMPLATES: PrintTemplate[] = [
     ],
   },
   {
-    id: 'player-number', title: 'Игрок и номер', categories: ['Команда'], height: 0.86,
+    id: 'player-number', title: 'Игрок и номер', categories: ['Команда'], height: 0.86, ink: { w: 0.6, h: 0.83 },
     items: [
       { kind: 'text', text: 'ИВАНОВ', font: 'Oswald', bold: true, size: 0.13, cx: 0.5, cy: 0.1, arc: 40 },
       { kind: 'text', text: '10', font: 'Russo One', size: 0.5, cx: 0.5, cy: 0.47 },
@@ -561,7 +566,7 @@ export const TEMPLATES: PrintTemplate[] = [
     ],
   },
   {
-    id: 'birthday-number', title: 'Юбилей', categories: ['Праздник'], height: 0.82,
+    id: 'birthday-number', title: 'Юбилей', categories: ['Праздник'], height: 0.82, ink: { w: 0.72, h: 0.71 },
     items: [
       { kind: 'text', text: 'с днём рождения', font: 'Lobster', size: 0.095, cx: 0.5, cy: 0.07 },
       { kind: 'text', text: '30', font: 'Unbounded', bold: true, size: 0.42, cx: 0.5, cy: 0.39, tone: 'accent' },

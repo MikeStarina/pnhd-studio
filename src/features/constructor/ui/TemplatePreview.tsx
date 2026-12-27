@@ -2,7 +2,7 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { drawMasked } from '../canvas/masked';
 import { buildTemplate, templateFonts, type BuiltLayer, type PrintTemplate } from '../config/templates';
-import { FRAME, SHAPES } from '../config/garment-shapes';
+import { FRAME, SHAPES, type ShapeId } from '../config/garment-shapes';
 import { layersForArea } from '../model/templateLayers';
 import { useTintedMockup } from '../canvas/tint';
 import { ensureFont, onFontLoaded } from '../model/fonts';
@@ -108,17 +108,23 @@ export function TemplatePreview({ tpl, hex, light, selected = false }: { tpl: Pr
 
 /** Растр превью на изделии: кадр мокапа ×2 — чётко на экранах с плотными пикселями. */
 const GARMENT_PX = 2;
-/** Кадр «крупно»: грудь и живот футболки в единицах мокапа, пропорции те же, что у всего кадра. */
-const CLOSE = { x: 70, y: 40, w: 260, h: 299 };
+/** Кадр «крупно» занимает карточку целиком — растр плотнее. */
+const CLOSE_PX = 4;
+/** Кадр «крупно»: грудь и живот изделия в единицах мокапа, пропорции те же, что у всего кадра. */
+const CLOSE = { x: 105, w: 190, h: 218.5 };
+/** Верх этого кадра: у худи зона печати ниже капюшона, у шоппера — ниже ручек. */
+const CLOSE_TOP: Record<ShapeId, number> = {
+  tshirt_regular: 55, tshirt_oversize: 55, longsleeve: 55, sweatshirt: 55, hoodie: 105, ziphoodie: 105, totebag: 190,
+};
 /** Рабочий холст принта — один на все превью: рисование синхронное, холст не делят во времени. */
 let printCanvas: HTMLCanvasElement | null = null;
 
 /**
- * Шаблон на футболке: мокап в цвете ткани, принт в зоне печати той стороны, куда шаблон ставится (перед или спина),
+ * Шаблон на изделии: мокап в цвете ткани, принт в зоне печати той стороны, куда шаблон ставится (перед или спина),
  * такого же размера и на том же месте, что и в конструкторе; складки ткани ложатся поверх принта.
  */
-export function TemplateOnGarment({ tpl, hex, light, label, close = false, onDark = false }: {
-  tpl: PrintTemplate; hex: string; light: boolean; label?: string;
+export function TemplateOnGarment({ tpl, shapeId = 'tshirt_regular', hex, light, label, close = false, onDark = false }: {
+  tpl: PrintTemplate; shapeId?: ShapeId; hex: string; light: boolean; label?: string;
   /** Крупно: без рукавов и низа, принт виден лучше. */
   close?: boolean;
   /** Превью стоит на тёмном фоне: без мокапа принт рисуется светлым. */
@@ -126,8 +132,9 @@ export function TemplateOnGarment({ tpl, hex, light, label, close = false, onDar
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [tick, redraw] = useReducer((n: number) => n + 1, 0);
+  const px = close ? CLOSE_PX : GARMENT_PX;
   const side = tpl.side ?? 'front';
-  const shape = SHAPES.tshirt_regular;
+  const shape = SHAPES[shapeId];
   const mockupUrl = shape.images[side];
   const mockup = useTintedMockup(mockupUrl, hex);
   useEffect(() => {
@@ -140,8 +147,8 @@ export function TemplateOnGarment({ tpl, hex, light, label, close = false, onDar
     // Пока готовится мокап другой стороны или другого цвета, хук отдаёт прежний: на нём принт не рисуем.
     if (!ctx || (mockup && (mockup.url !== mockupUrl || mockup.hex !== hex))) return;
     let stale = false;
-    const [W, H] = [FRAME.w * GARMENT_PX, FRAME.h * GARMENT_PX];
-    const pa = shape.areas[side];
+    const [W, H] = [FRAME.w * px, FRAME.h * px];
+    const pa = shape.areas[side]!;
     const zone = { x: pa.x * W, y: pa.y * H, w: pa.width * W, h: pa.height * H };
     // Мокапа нет (грузится или не загрузился) — принт рисуем один, в цветах под фон превью.
     const layers = layersForArea(tpl, pa, side, mockup ? light : !onDark);
@@ -157,21 +164,21 @@ export function TemplateOnGarment({ tpl, hex, light, label, close = false, onDar
         pc.globalCompositeOperation = 'source-atop';
         pc.drawImage(mockup.shade, 0, 0, W, H);
       }
-      const view = close ? CLOSE : { x: 0, y: 0, w: FRAME.w, h: FRAME.h };
+      const view = close ? { ...CLOSE, y: CLOSE_TOP[shapeId] } : { x: 0, y: 0, w: FRAME.w, h: FRAME.h };
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, view.w * GARMENT_PX, view.h * GARMENT_PX);
-      ctx.setTransform(GARMENT_PX, 0, 0, GARMENT_PX, -view.x * GARMENT_PX, -view.y * GARMENT_PX);
+      ctx.clearRect(0, 0, view.w * px, view.h * px);
+      ctx.setTransform(px, 0, 0, px, -view.x * px, -view.y * px);
       if (mockup) ctx.drawImage(mockup.garment, 0, 0, FRAME.w, FRAME.h);
       ctx.drawImage(print, 0, 0, FRAME.w, FRAME.h);
     }).catch(() => {});
     return () => { stale = true; };
-  }, [tpl, hex, light, onDark, mockup, side, shape, tick, close]);
+  }, [tpl, hex, light, onDark, mockup, mockupUrl, side, shape, shapeId, tick, close, px]);
   return (
     <canvas
       ref={ref}
       className={t.garment}
-      width={(close ? CLOSE.w : FRAME.w) * GARMENT_PX}
-      height={(close ? CLOSE.h : FRAME.h) * GARMENT_PX}
+      width={(close ? CLOSE.w : FRAME.w) * px}
+      height={(close ? CLOSE.h : FRAME.h) * px}
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
     />
   );

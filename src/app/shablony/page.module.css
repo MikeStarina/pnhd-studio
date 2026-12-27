@@ -56,8 +56,13 @@
   margin-top: 8px;
 }
 
-/* Действие (открыть окно), а не переход: таблетка без стрелки, на чёрном — белая */
+/* Таблетка на чёрном — белая */
 .seasonButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-decoration: none;
   min-height: var(--tap-target);
   padding: 0 24px;
   border: 0;
@@ -110,62 +115,80 @@
   color: var(--color-white);
 }
 
-/* ─── Сетка карточек ─── */
+/* ─── Разделы и сетка карточек ─── */
+.kind {
+  margin: 0 0 var(--block-gap);
+}
+
+.kind:last-child {
+  margin-bottom: 0;
+}
+
+.kindTitle {
+  margin: 0 0 24px;
+  font-family: var(--font-display);
+  font-size: var(--display-s);
+  font-weight: var(--weight-black);
+  line-height: var(--display-leading);
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
 .grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--grid-row-gap) var(--card-inset);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
+/* ─── На чём печатаем ─── */
+.garments {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 var(--card-inset);
   padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  list-style: none;
 }
 
-.stage {
-  display: block;
-  margin-bottom: 8px;
+.garment {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+  padding: 16px 8px;
   border-radius: var(--radius-card-s);
   background: var(--color-surface);
-  overflow: hidden;
+  color: var(--color-ink);
+  font-size: var(--text-s);
+  text-align: center;
+  text-decoration: none;
   transition: background-color var(--duration) var(--ease);
 }
 
-.stage canvas {
-  transition: transform var(--duration-slow) var(--ease);
+.garment img {
+  width: 72px;
+  height: auto;
+  margin-bottom: 8px;
 }
 
-.name {
-  font-size: var(--text-m);
+.garmentName {
   font-weight: var(--weight-semibold);
-  line-height: 1.25;
-  text-wrap: balance;
 }
 
-.meta {
+.garmentPrice {
   color: var(--color-ink-64);
   font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 @media (hover: hover) {
-  .card:hover .stage {
+  .garment:hover {
     background: var(--color-stage);
-  }
-
-  .card:hover .stage canvas {
-    transform: scale(var(--photo-hover-scale));
   }
 
   .seasonButton:hover {
@@ -173,150 +196,9 @@
   }
 }
 
-/* ─── Окно шаблона ─── */
-/* Крестик стоит на окне, листается только содержимое под ним */
-.dialog {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-radius: inherit;
-  overflow: hidden;
-}
-
-.dialogBody {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: var(--tap-target);
-  height: var(--tap-target);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--color-white);
-  color: var(--color-ink);
-  cursor: pointer;
-}
-
-.dialogStage {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  /* Низ — место под свотчи ткани с отступами */
-  padding: var(--card-pad) var(--card-inset) calc(var(--swatch-hit-l) + 2 * var(--card-inset));
-  background: var(--color-surface);
-}
-
-.fabrics {
-  position: absolute;
-  bottom: var(--card-inset);
-  left: 50%;
-  display: flex;
-  gap: 4px;
-  translate: -50% 0;
-}
-
-/* Свотч ткани: круг --swatch-size-l, зона нажатия --swatch-hit-l */
-.fabric {
-  width: var(--swatch-hit-l);
-  height: var(--swatch-hit-l);
-  padding: 0;
-  border: calc((var(--swatch-hit-l) - var(--swatch-size-l)) / 2) solid var(--color-surface);
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--color-ink-10);
-  cursor: pointer;
-}
-
-.fabric[aria-pressed='true'] {
-  outline: 2px solid var(--color-ink);
-  outline-offset: -2px;
-}
-
-.dialogInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: var(--card-pad);
-}
-
-.dialogTitle {
-  margin: 0;
-  padding-right: var(--tap-target);
-  font-family: var(--font-display);
-  font-size: var(--display-card);
-  font-weight: var(--weight-black);
-  line-height: var(--display-leading);
-  text-transform: uppercase;
-  text-wrap: balance;
-}
-
-.dialogHint {
-  margin: 0;
-  color: var(--color-ink-64);
-  font-size: var(--text-s);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
-/* Варианты — маленькие превью принта; превью из конструктора берёт линию и скругление из своих переменных */
-.thumbs {
-  --line: var(--color-line);
-  --r-sm: var(--radius-control);
-  --t-fast: var(--duration);
-  --ink: var(--color-ink);
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.thumb {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-ink-64);
-  font: inherit;
-  font-size: var(--text-2xs);
-  text-align: left;
-  cursor: pointer;
-}
-
-.thumb[aria-pressed='true'] {
-  color: var(--color-ink);
-  font-weight: var(--weight-semibold);
-}
-
-.thumbName {
-  line-height: 1.25;
-}
-
-.dialogAction {
-  display: flex;
-  flex-direction: column;
-  margin-top: auto;
-  padding-top: 8px;
-}
-
 .chip:focus-visible,
-.card:focus-visible,
-.seasonButton:focus-visible,
-.close:focus-visible,
-.fabric:focus-visible,
-.thumb:focus-visible {
+.garment:focus-visible,
+.seasonButton:focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 3px;
 }
@@ -325,10 +207,24 @@
   outline-color: var(--color-lime);
 }
 
-@media (max-width: 599px) {
+@media (max-width: 1023px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--card-inset);
+  }
+}
+
+@media (max-width: 599px) {
+  .grid {
+    gap: 8px;
+  }
+
+  .garments {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* В узкой плитке «с принтом» — отдельной строкой */
+  .garmentPrice span {
+    display: block;
   }
 
   .season {
@@ -339,40 +235,11 @@
   .seasonButton {
     width: 100%;
   }
-
-  /* Низ прокрутки занят прижатой кнопкой: фокус с клавиатуры докручивается выше неё */
-  .dialogBody {
-    grid-template-columns: 1fr;
-    scroll-padding-bottom: calc(var(--more-link) + 2 * var(--card-inset));
-  }
-
-  .dialogStage {
-    padding: var(--card-inset) 15% calc(var(--swatch-hit-l) + 2 * var(--card-inset));
-  }
-
-  .dialogInfo {
-    padding: var(--card-pad) var(--card-inset) 0;
-  }
-
-  /* Кнопка перехода прижата к низу листа и видна при любой длине содержимого */
-  .dialogAction {
-    position: sticky;
-    bottom: 0;
-    padding-bottom: var(--card-inset);
-    background: var(--color-white);
-  }
-}
-
-@media (min-width: 600px) and (max-width: 1023px) {
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .chip,
-  .stage,
-  .stage canvas,
+  .garment,
   .seasonButton {
     transition: none;
   }

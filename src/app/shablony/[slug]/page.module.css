@@ -1,0 +1,285 @@
+.crumbs :global(.breadcrumbs) {
+  margin: 0 0 24px;
+}
+
+/* Как страница товара: слева липкая вещь с принтом, справа выбор и цена */
+.layout {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.gallery {
+  grid-column: span 7;
+  position: sticky;
+  top: calc(var(--header-height) + 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Вещь целиком и не выше экрана: принт и выбор видны вместе */
+.stage {
+  display: flex;
+  justify-content: center;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.stage canvas {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(100svh - var(--header-height) - 200px);
+}
+
+.looks {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.look {
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.look[data-selected] {
+  box-shadow: inset 0 0 0 2px var(--color-ink);
+}
+
+.panel {
+  grid-column: 9 / span 4;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--display-s);
+  font-weight: var(--weight-black);
+  line-height: var(--display-leading);
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.about,
+.fits {
+  margin: 0;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.about {
+  color: var(--color-ink-64);
+  font-size: var(--text-l);
+}
+
+.fits {
+  font-size: var(--text-s);
+}
+
+.label {
+  margin: 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group > .label {
+  margin-bottom: 8px;
+}
+
+/* Превью из конструктора берёт линию и скругление из своих переменных */
+.variants {
+  --line: var(--color-line);
+  --r-sm: var(--radius-control);
+  --t-fast: var(--duration);
+  --ink: var(--color-ink);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.variant {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink-64);
+  font: inherit;
+  font-size: var(--text-2xs);
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.variant[aria-pressed='true'] {
+  color: var(--color-ink);
+}
+
+.types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.type {
+  min-height: var(--tap-target);
+  padding: 0 16px;
+  border: var(--border-control) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-s);
+  cursor: pointer;
+  transition: border-color var(--duration) var(--ease), background-color var(--duration) var(--ease);
+}
+
+.type[aria-pressed='true'] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-white);
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-left: calc((var(--swatch-hit-l) - var(--swatch-size-l)) / -2);
+}
+
+.swatch {
+  display: grid;
+  place-items: center;
+  width: var(--swatch-hit-l);
+  height: var(--swatch-hit-l);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.swatch::before {
+  content: '';
+  width: var(--swatch-size-l);
+  height: var(--swatch-size-l);
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px var(--color-ink-10);
+  transition: box-shadow var(--duration) var(--ease);
+}
+
+.swatch[aria-pressed='true']::before {
+  box-shadow:
+    inset 0 0 0 1px var(--color-ink-10),
+    0 0 0 2px var(--color-white),
+    0 0 0 3px var(--color-ink);
+}
+
+.price {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.priceMain {
+  font-size: var(--display-s-compact);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+.priceNote {
+  color: var(--color-ink-64);
+  font-size: var(--text-xs);
+}
+
+.how {
+  padding: 20px;
+  border-radius: var(--radius-card-s);
+  background: var(--color-surface);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding-left: 20px;
+  font-size: var(--text-s);
+  line-height: 1.4;
+}
+
+.similar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.type:focus-visible,
+.variant:focus-visible,
+.swatch:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1023px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .gallery,
+  .panel {
+    grid-column: auto;
+    position: static;
+  }
+
+  .stage canvas {
+    max-height: 60svh;
+  }
+}
+
+@media (max-width: 599px) {
+  .similar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .similar > :nth-child(3) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .type,
+  .swatch::before {
+    transition: none;
+  }
+}
