@@ -2,16 +2,20 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { drawMasked } from '../canvas/masked';
 import { buildTemplate, templateFonts, type BuiltLayer, type PrintTemplate } from '../config/templates';
+import { sampleSrc } from '../config/template-samples';
 import { FRAME, SHAPES, type ShapeId } from '../config/garment-shapes';
 import { layersForArea } from '../model/templateLayers';
 import { useTintedMockup } from '../canvas/tint';
 import { ensureFont, onFontLoaded } from '../model/fonts';
 import { drawHollowText } from '../canvas/hollowText';
+import { coverCrop } from '../model/slot';
 import { measureText, textFont } from '../model/trim';
 import t from './templates.module.css';
 
 /** Размер растра превью и поля вокруг зоны, в которую вписывается композиция. */
 const PREVIEW = { w: 360, h: 432, padX: 0.1, padY: 0.07 };
+/** Доля верхнего поля, которая остаётся при обрезке образца: 1 — ровно по центру. */
+const FACE_SHIFT = 0.6;
 const images = new Map<string, Promise<HTMLImageElement>>();
 const loadImage = (src: string) => {
   let p = images.get(src);
@@ -27,6 +31,16 @@ const loadImage = (src: string) => {
   return p;
 };
 
+/** Картинки слоёв по порядку: в местах под фото — образцы; образец не загрузился — заглушка. */
+function loadLayerImages(tpl: PrintTemplate, layers: BuiltLayer[]) {
+  const slots = layers.filter((l) => l.kind === 'image' && l.placeholder);
+  return Promise.all(layers.map((l) => {
+    if (l.kind !== 'image') return null;
+    const sample = l.placeholder ? sampleSrc(tpl.id, slots.indexOf(l)) : null;
+    return sample ? loadImage(sample).catch(() => loadImage(l.src)) : loadImage(l.src);
+  }));
+}
+
 /** Рисует слои шаблона в зоне (пиксели холста): тем же измерением текста, что редактор. */
 function drawLayers(ctx: CanvasRenderingContext2D, layers: BuiltLayer[], imgs: Array<HTMLImageElement | null>, zone: { x: number; y: number; w: number; h: number }) {
   layers.forEach((l, i) => {
@@ -36,8 +50,13 @@ function drawLayers(ctx: CanvasRenderingContext2D, layers: BuiltLayer[], imgs: A
     if (l.kind === 'image') {
       const w = l.width * zone.w;
       const h = (w * l.naturalHeight) / l.naturalWidth;
-      if (l.mask) drawMasked(ctx, imgs[i]!, { x: 0, y: 0, width: l.naturalWidth, height: l.naturalHeight }, w, h, l.mask);
-      else ctx.drawImage(imgs[i]!, 0, 0, w, h);
+      const img = imgs[i]!;
+      const cover = l.placeholder ? coverCrop(img.naturalWidth, img.naturalHeight, h / w) : null;
+      // Образец в месте под фото обрезается под окно со сдвигом вверх: лица — в верхней половине снимка.
+      const crop = cover ? { ...cover, y: cover.y * FACE_SHIFT } : { x: 0, y: 0, width: l.naturalWidth, height: l.naturalHeight };
+      if (l.mask) drawMasked(ctx, img, crop, w, h, l.mask);
+      else if (cover) ctx.drawImage(img, crop.x, crop.y, crop.width, crop.height, 0, 0, w, h);
+      else ctx.drawImage(img, 0, 0, w, h);
     } else {
       const fontPx = l.fontSize * zone.w;
       const box = measureText(l.text, l, fontPx);
@@ -92,7 +111,7 @@ export function TemplatePreview({ tpl, hex, light, selected = false }: { tpl: Pr
     const zx = (PREVIEW.w - zw) / 2;
     const zy = (PREVIEW.h - zh) / 2;
     const layers = buildTemplate(tpl, aspect, light);
-    Promise.all(layers.map((l) => (l.kind === 'image' ? loadImage(l.src) : null))).then((imgs) => {
+    loadLayerImages(tpl, layers).then((imgs) => {
       if (stale) return;
       ctx.clearRect(0, 0, PREVIEW.w, PREVIEW.h);
       drawLayers(ctx, layers, imgs, { x: zx, y: zy, w: zw, h: zh });
@@ -152,7 +171,7 @@ export function TemplateOnGarment({ tpl, shapeId = 'tshirt_regular', hex, light,
     const zone = { x: pa.x * W, y: pa.y * H, w: pa.width * W, h: pa.height * H };
     // Мокапа нет (грузится или не загрузился) — принт рисуем один, в цветах под фон превью.
     const layers = layersForArea(tpl, pa, side, mockup ? light : !onDark);
-    Promise.all(layers.map((l) => (l.kind === 'image' ? loadImage(l.src) : null))).then((imgs) => {
+    loadLayerImages(tpl, layers).then((imgs) => {
       if (stale) return;
       const print = printCanvas ??= document.createElement('canvas');
       // Присваивание размера очищает холст и сбрасывает режим наложения.

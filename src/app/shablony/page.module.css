@@ -143,61 +143,13 @@
   list-style: none;
 }
 
-/* ─── На чём печатаем ─── */
-.garments {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0 0 var(--card-inset);
-  padding: 0;
-  list-style: none;
-}
-
-.garment {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  height: 100%;
-  padding: 16px 8px;
-  border-radius: var(--radius-card-s);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font-size: var(--text-s);
-  text-align: center;
-  text-decoration: none;
-  transition: background-color var(--duration) var(--ease);
-}
-
-.garment img {
-  width: 72px;
-  height: auto;
-  margin-bottom: 8px;
-}
-
-.garmentName {
-  font-weight: var(--weight-semibold);
-}
-
-.garmentPrice {
-  color: var(--color-ink-64);
-  font-size: var(--text-xs);
-  white-space: nowrap;
-}
-
 @media (hover: hover) {
-  .garment:hover {
-    background: var(--color-stage);
-  }
-
   .seasonButton:hover {
     background: var(--color-lime);
   }
 }
 
 .chip:focus-visible,
-.garment:focus-visible,
 .seasonButton:focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 3px;
@@ -218,15 +170,6 @@
     gap: 8px;
   }
 
-  .garments {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  /* В узкой плитке «с принтом» — отдельной строкой */
-  .garmentPrice span {
-    display: block;
-  }
-
   .season {
     grid-template-columns: 1fr;
   }
@@ -239,7 +182,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .chip,
-  .garment,
   .seasonButton {
     transition: none;
   }
