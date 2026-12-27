@@ -232,6 +232,33 @@ const chooseCdek = async (page: Page, city: string) => {
   await page.getByLabel('Пункт выдачи').selectOption({ label: POINT.name });
 };
 
+test('сервер насчитал другую сумму: «Спасибо» и письмо покупателю показывают её, а не сумму из браузера', async ({ page }) => {
+  // Dev-сервер собирает страницу при первом запросе: прогреваем, чтобы сборка не съела ожидание.
+  await page.request.get('/thanks');
+  await mockCdek(page, 'ok');
+  await page.route('**/api/orders', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ id: 'test', paymentUrl: '', price: { items: [{ full: 1700, discounted: 1530 }], shipping: 640 } }),
+  }));
+  const confirmation = page.waitForRequest('**/api/orders/confirm');
+  await addOne(page);
+  await page.goto('/checkout');
+  await fillContacts(page);
+  await chooseCdek(page, 'Москва');
+  await expect(page.locator('main')).toContainText('518 ₽');
+  await page.getByRole('button', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/thanks\?from=checkout$/);
+
+  const list = page.getByRole('region', { name: 'В твоём заказе' });
+  await expect(list).toContainText('1 700 ₽');
+  await expect(list).toContainText('1 530 ₽');
+  await expect(list).toContainText('640 ₽');
+  await expect(list).toContainText('2 170 ₽');
+  expect((await confirmation).postDataJSON()).toMatchObject({
+    catalog: { items: [{ total: 1530, fullTotal: 1700 }] }, delivery: { price: 640 },
+  });
+});
+
 test('оформление: ник в Telegram по желанию — без него заказ уходит', async ({ page }) => {
   const bodies = await captureOrder(page);
   await addOne(page);

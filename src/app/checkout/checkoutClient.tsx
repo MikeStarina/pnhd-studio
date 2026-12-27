@@ -37,6 +37,7 @@ import { emailSuggestion } from '../utils/email';
 import { readRoistatVisitId } from '@/components/shared-components/telegram-link/telegram-link';
 import { trackPurchase } from '@/components/site/analytics';
 import type { TCartState } from '@/redux/cart-slice/cart.slice';
+import type { ICatalogPrice } from '../utils/types';
 import ConsentField from '@/components/site/consent-field/consent-field';
 import Amount from '@/components/pages-components/cart-page/amount';
 import { clearOrderSummary, clearSent, readSent, saveOrderNumbers, saveOrderSummary, saveSent, type OrderSummary, type SentOrders } from './sent-orders';
@@ -44,13 +45,19 @@ import styles from './page.module.css';
 import summary from '@/components/pages-components/cart-page/cart-summary/cart-summary.module.css';
 import form from '@/components/pages-components/checkout-page/form/form.module.css';
 
+/** Суммы товаров каталога для покупателя: от сервера, если заказ принят и сервер их вернул, иначе из корзины. */
+const catalogPrice = (cart: TCartState, done: SentOrders): ICatalogPrice =>
+  done.catalogPrice ?? { items: positionTotals(cart), shipping: deliveryPrice(cart) };
+
+const catalogTotal = ({ items, shipping }: ICatalogPrice) => items.reduce((sum, item) => sum + item.discounted, shipping ?? 0);
+
 /**
  * Письмо покупателю со всем заказом (api/orders/confirm). Переход на «Спасибо» его не ждёт: keepalive доносит запрос
  * и после ухода со страницы, а повтор того же оформления сервер второй раз не отправит.
  */
 const sendConfirmation = (cart: TCartState, done: SentOrders, delivery: OrderSummary['delivery']) => {
   const order = cart.order ?? [];
-  const totals = positionTotals(cart);
+  const totals = catalogPrice(cart, done).items;
   void fetch('/api/orders/confirm', {
     method: 'POST',
     keepalive: true,
@@ -75,10 +82,10 @@ const sendConfirmation = (cart: TCartState, done: SentOrders, delivery: OrderSum
 };
 
 /** Доставка для письма и страницы «Спасибо». Без товаров каталога СДЭК не считается, при сбое — тоже: цену назовёт менеджер. */
-const deliverySummary = (cart: TCartState): OrderSummary['delivery'] => {
+const deliverySummary = (cart: TCartState, shipping: number | null): OrderSummary['delivery'] => {
   if (!cart.isDelivery) return { kind: 'pickup', text: pickupLine(), price: 0 };
   const text = ['СДЭК', deliveryCity(cart), cart.deliveryParams.validDeliveryPoint?.name].filter(Boolean).join(', ');
-  return { kind: 'delivery', text, price: cart.order?.length ? deliveryPrice(cart) : null };
+  return { kind: 'delivery', text, price: cart.order?.length ? shipping : null };
 };
 
 const sizesText = (sizes: Array<[string, number]>) => sizes.map(([size, n]) => `${size}×${n}`).join(', ');
@@ -99,7 +106,7 @@ async function previewThumb(asset: string | undefined): Promise<string | undefin
 /** Состав заказа для страницы «Спасибо» — тот же, что в письме покупателю. */
 async function orderSummary(
   cart: TCartState, designs: CartDesign[], designPrices: Array<CartDesign['price']>, designTotals: number[],
-  delivery: OrderSummary['delivery'], total: number,
+  totals: ICatalogPrice['items'], delivery: OrderSummary['delivery'], total: number,
 ): Promise<OrderSummary> {
   const designItems = await Promise.all(designs.map(async (design, i) => ({
     name: `${design.garment.name} — свой принт`,
@@ -112,7 +119,6 @@ async function orderSummary(
     fullTotal: designPrices[i].total > designTotals[i] ? designPrices[i].total : undefined,
     image: await previewThumb(design.previews.find((p) => p.side === 'front')?.asset ?? design.previews[0]?.asset).catch(() => undefined),
   })));
-  const totals = positionTotals(cart);
   const catalogItems = (cart.order ?? []).map((elem, i) => {
     const { full, discounted } = totals[i];
     const prints = getPreviewArrFunc(elem.prints).length;
@@ -172,7 +178,7 @@ const failedSignal = (
   phone: cart.userData.phone,
   email: cart.userData.email.trim(),
   telegram: telegramNick(cart.userData.telegram) ?? '',
-  delivery: deliverySummary(cart).text,
+  delivery: deliverySummary(cart, null).text,
   items: [
     ...designs.map((design, i) =>
       `${design.garment.name} — свой принт, ${designPrices[i].lines.map((line) => `${line.color}: ${sizesText(line.sizes)}`).join('; ')}`),
@@ -414,6 +420,7 @@ const CheckoutPage: React.FC = () => {
         });
         if ('error' in result) throw catalogFailure(result.error);
         done.catalog = result.data.id;
+        done.catalogPrice = result.data.price;
         saveSent(cart.order, done);
       }
       for (let from = 0; from < waiting.length; from += MAX_ORDER_ITEMS) {
@@ -446,7 +453,7 @@ const CheckoutPage: React.FC = () => {
       if (designs.length) track('order_error', { message: String(err).slice(0, 100) });
       const failure = failureOf(stage, err, number);
       reportFailure(failure);
-      signalFailedOrder(failedSignal(cart, designs, designPrices, done, discounted + designDiscounted + delivery, err, failure));
+      signalFailedOrder(failedSignal(cart, designs, designPrices, done, catalogTotal(catalogPrice(cart, done)) + designDiscounted, err, failure));
       sending.current = false;
       setPending(false);
       setReason(failReason(err));
@@ -455,9 +462,11 @@ const CheckoutPage: React.FC = () => {
       return;
     }
     const signalDropped = resolveFailedOrder();
+    const price = catalogPrice(cart, done);
+    const orderTotal = catalogTotal(price) + designDiscounted;
     trackPurchase({
       id: done.catalog ?? [...done.designs.values()][0],
-      revenue: discounted + designDiscounted + delivery,
+      revenue: orderTotal,
       products: [
         ...order.map((elem) => ({
           id: elem.item._id,
@@ -475,14 +484,14 @@ const CheckoutPage: React.FC = () => {
         }))),
       ],
     });
-    const deliveryInfo = deliverySummary(cart);
+    const deliveryInfo = deliverySummary(cart, price.shipping);
     // Заказ уже принят: сбой письма или списка для «Спасибо» не должен оставить покупателя на оформлении.
     clearOrderSummary();
     try {
       sendConfirmation(cart, done, deliveryInfo);
       // Уменьшение превью не должно держать переход: не успело за 4 с — «Спасибо» откроется без списка.
       await Promise.race([
-        orderSummary(cart, designs, designPrices, designTotals, deliveryInfo, discounted + designDiscounted + delivery)
+        orderSummary(cart, designs, designPrices, designTotals, price.items, deliveryInfo, orderTotal)
           .then(saveOrderSummary)
           .catch((err) => console.error('[checkout] order summary failed', err)),
         new Promise((resolve) => setTimeout(resolve, 4000)),

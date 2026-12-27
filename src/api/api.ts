@@ -9,6 +9,7 @@ import { apiBaseUrl } from "@/app/utils/constants";
 import type { PromoBarAdmin } from "@/app/utils/promo-bar";
 import type { Utm } from "@/components/site/utm";
 import {
+  ICatalogPrice,
   ICdekCitySearchResponse,
   ICdekPointsResponse,
   ICdekPriceResponse,
@@ -35,6 +36,14 @@ import {
 
 /** Дольше этого ответа СДЭК не ждём: дальше покупатель считает, что оформление зависло. */
 const CDEK_TIMEOUT_MS = 15_000;
+
+/** Бэкенд до этой версии сумм не возвращает: тогда покупателю показываем суммы корзины. */
+const isCatalogPrice = (value: unknown, itemsCount: number): value is ICatalogPrice => {
+  const { items, shipping } = (value ?? {}) as Partial<ICatalogPrice>;
+  return Array.isArray(items) && items.length === itemsCount
+    && items.every((item) => Number.isFinite(item?.full) && Number.isFinite(item?.discounted))
+    && (shipping === null || Number.isFinite(shipping));
+};
 
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: apiBaseUrl,
@@ -267,7 +276,7 @@ export const api = createApi({
         return response;
       },
     }),
-    createOrder: builder.mutation<{id: string, paymentUrl: string}, IOrderBody>({
+    createOrder: builder.mutation<{id: string, price?: ICatalogPrice}, IOrderBody>({
       query: (data) => ({
         url: '/api/orders',
         method: 'POST',
@@ -276,6 +285,10 @@ export const api = createApi({
           'Content-Type': 'application/json',
           'Content-length': '',
         },
+      }),
+      transformResponse: ({ id, price }: { id: string; price?: unknown }, _meta, order) => ({
+        id,
+        price: isCatalogPrice(price, order.items.length) ? price : undefined,
       }),
     }),
     createLead: builder.mutation<
