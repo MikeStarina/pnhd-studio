@@ -22,7 +22,7 @@ import { applyCrop, applyShape, areaAspect } from '../model/crop';
 import { coverCrop, isLetterSlot, letterBoxes, maskAspect, refitSlot, sideSlots } from '../model/slot';
 import { contentBox } from '../model/trim';
 import { START_MAX_CM } from '../model/placement';
-import { methodsLabel, SIDE_LABEL, SIDE_TAB, type Garment, type GarmentVariant, type ImageLayer, type PhotoShape } from '../model/types';
+import { methodsLabel, SIDE_LABEL, SIDE_TAB, type Garment, type GarmentVariant, type ImageLayer, type PhotoShape, type Side } from '../model/types';
 import type { DesignStageHandle } from '../canvas/DesignStage';
 import type { CartDesign } from '../cart/types';
 import { captureDesign } from '../export/captureDesign';
@@ -507,10 +507,11 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
 
   // Место под фото из готового принта, в которое встанет следующий выбранный файл.
   const replaceId = useRef<string | null>(null);
+  /** Видимые места под фото стороны — как они есть сейчас. */
+  const slotsOf = (side: Side) => sideSlots(useConstructor.getState().layers, side).filter((l) => !l.hidden);
   /** Места, которые заполнит выбор: пустые начиная с этого по кругу; у вставленного фото — только оно само. */
   const slotTargets = (id: string) => {
-    const now = useConstructor.getState();
-    const slots = sideSlots(now.layers, now.side).filter((l) => !l.hidden);
+    const slots = slotsOf(useConstructor.getState().side);
     const at = slots.findIndex((l) => l.id === id);
     if (at < 0) return [];
     return slots[at].placeholder ? [...slots.slice(at), ...slots.slice(0, at)].filter((l) => l.placeholder) : [slots[at]];
@@ -595,6 +596,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     if (converting) return;
     const targets = slotTargets(id);
     if (!targets.length) return;
+    const { side } = targets[0];
+    const replaced = targets[0].placeholder ? null : targets[0].src;
     setConverting(true);
     setFileError(null);
     const photos: Array<{ f: File; url: string; w: number; h: number }> = [];
@@ -615,12 +618,17 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       }
     }
     setConverting(false);
-    const now = useConstructor.getState();
+    // Пока файлы открывались, фото могли переставить, место — удалить, а слово из букв — сменить: места берём заново.
+    // Замена находит своё фото по картинке, новые снимки встают только в пустые места.
+    const slots = slotsOf(side);
+    const first = Math.max(0, slots.findIndex((l) => l.id === id && l.placeholder));
+    const free = replaced
+      ? slots.filter((l) => l.src === replaced).sort((a, b) => Number(b.id === id) - Number(a.id === id)).slice(0, 1)
+      : [...slots.slice(first), ...slots.slice(0, first)].filter((l) => l.placeholder);
     const patches: Record<string, Partial<ImageLayer>> = {};
     photos.forEach(({ f, url, w, h }, i) => {
-      // Пока файлы открывались, место могли удалить.
-      const slot = now.layers.find((l) => l.id === targets[i].id);
-      if (slot?.kind !== 'image' || slot.slot === undefined) return URL.revokeObjectURL(url);
+      const slot = free[i];
+      if (!slot) return URL.revokeObjectURL(url);
       const crop = coverCrop(w, h, slot.slot);
       patches[slot.id] = {
         src: url, fileName: f.name, isVector: f.type === 'image/svg+xml', naturalWidth: crop.width, naturalHeight: crop.height, crop,
@@ -628,8 +636,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       };
       track('image_upload', { w, h, type: f.type, kb: Math.round(f.size / 1024), slot: true });
     });
-    if (Object.keys(patches).length) now.updateLayers(patches);
-    if (tried < files.length) setHint('Мест под\u00a0фото больше нет\u00a0— лишние снимки не\u00a0добавлены.');
+    if (Object.keys(patches).length) useConstructor.getState().updateLayers(patches);
+    if (tried < files.length || photos.length > free.length) setHint('Мест под\u00a0фото больше нет\u00a0— лишние снимки не\u00a0добавлены.');
   };
 
   /** Ставит файл на макет. Сторону, модель и слои читает из стора в момент вставки: пока файл открывался, их могли сменить. */

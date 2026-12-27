@@ -13,6 +13,17 @@ const DRAG_FROM = 6;
 /** Самая большая высота схемы, px. */
 const MAP_MAX_H = 220;
 
+/**
+ * Место, на которое вернуть фокус после действия с клавиатуры. Вне компонента: после выбора блок переезжает
+ * из «Слоёв» в настройки фото, и фокус ставит уже новый экземпляр.
+ */
+let focusNext: string | null = null;
+/** Схемы на экране после действия может не быть (телефон): просьба живёт только до ближайшей отрисовки. */
+const focusAfter = (id: string) => {
+  focusNext = id;
+  setTimeout(() => { focusNext = null; });
+};
+
 interface Props {
   /** Выбрать файлы: пустые места заполняются начиная с этого, вставленное фото заменяется. */
   onPick: (id: string) => void;
@@ -53,6 +64,12 @@ export function PhotoSlots({ onPick, onCrop }: Props) {
   // Выбрали место — блок переезжает из «Слоёв» в настройки фото: показываем схему, а не то, что оказалось под прокруткой.
   const hasSelected = layers.some((l) => l.id === selectedId && l.kind === 'image' && l.slot !== undefined);
   useEffect(() => { if (hasSelected) boxRef.current?.scrollIntoView({ block: 'nearest' }); }, [hasSelected]);
+  useEffect(() => {
+    const cell = focusNext && mapRef.current?.querySelector<HTMLElement>(`[data-slot="${focusNext}"]`);
+    if (!cell) return;
+    focusNext = null;
+    cell.focus();
+  });
 
   const slots = sideSlots(layers, side);
   if (!garment || !slots.length) return null;
@@ -120,8 +137,8 @@ export function PhotoSlots({ onPick, onCrop }: Props) {
     e.stopPropagation();
     const next = slots[i + step];
     if (!next || slots[i].placeholder) return;
+    focusAfter(next.id);
     swap(slots[i].id, next.id);
-    mapRef.current?.querySelector<HTMLElement>(`[data-slot="${next.id}"]`)?.focus();
   };
 
   return (
@@ -163,7 +180,12 @@ export function PhotoSlots({ onPick, onCrop }: Props) {
                 aria-keyshortcuts={l.placeholder ? undefined : 'Shift+ArrowLeft Shift+ArrowRight'}
                 onPointerDown={(e) => onDown(e, l)} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}
                 onKeyDown={(e) => onKey(e, i)}
-                onClick={() => { if (skipClick.current) { skipClick.current = false; return; } selectLayer(l.id); }}
+                onClick={(e) => {
+                  if (skipClick.current) { skipClick.current = false; return; }
+                  // detail 0 — нажатие с клавиатуры.
+                  if (e.detail === 0) focusAfter(l.id);
+                  selectLayer(l.id);
+                }}
               >
                 {!l.placeholder ? (
                   // eslint-disable-next-line @next/next/no-img-element

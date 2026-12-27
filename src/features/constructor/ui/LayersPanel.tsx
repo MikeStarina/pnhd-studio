@@ -44,6 +44,21 @@ export function LayersPanel({ hex, open = true, onToggle, embedded = false, onRe
   const top = [...sideLayers].reverse().filter((l) => !(photos && slots.some((x) => x.id === l.id))).filter((l, i, all) => !(l.kind === 'text' && l.link)
     || all.findIndex((x) => x.kind === 'text' && x.link === l.link) === i);
 
+  // Блок фото стоит в списке отдельно, поэтому строка, над которой на изделии лежат все фото, помечена «под фото».
+  const at = (l: DesignLayer) => sideLayers.indexOf(l);
+  const under = (l: DesignLayer) => photos && at(l) < Math.min(...slots.map(at));
+  const row = (l: DesignLayer) => (l.kind === 'text' && l.link ? sideLayers.filter((x) => x.kind === 'text' && x.link === l.link) : [l]).map((x) => x.id);
+  const move = (i: number, dir: 1 | -1) => {
+    const l = top[i];
+    if (!photos) return moveLayer(l.id, dir, true);
+    const next: DesignLayer | undefined = top[i - dir];
+    // Соседней строки по эту сторону фото нет — переходим через все фото.
+    if (!next || under(next) !== under(l)) return moveLayer(l.id, dir, true, slots.map((x) => x.id));
+    // Внутри одного принта «ниже» — это сосед встаёт выше: иначе надпись ушла бы под фото, стоящее между ними.
+    if (dir < 0 && next.group === l.group) return moveLayer(next.id, 1, true, row(l));
+    moveLayer(l.id, dir, true, row(next));
+  };
+
   // «Очистить всё» — по слоям всех сторон: кнопка нужна, даже если на этой стороне пусто.
   const clearBtn = layers.length > 0 && (
     <button type="button" className={d.clearBtn} onClick={() => setConfirmClear(true)}>
@@ -86,7 +101,7 @@ export function LayersPanel({ hex, open = true, onToggle, embedded = false, onRe
       )}
       {photos && (embedded || open) && <PhotoSlots onPick={onReplacePhoto} onCrop={onCrop} />}
       {/* s.layers нужен мобильной вёрстке: там список не сворачивается. */}
-      <ul className={`${s.layers} ${d.list} ${top.length === 1 ? d.single : ''}`} hidden={embedded ? undefined : !open}>
+      <ul className={`${s.layers} ${d.list} ${top.length === 1 && !photos ? d.single : ''}`} hidden={embedded ? undefined : !open}>
         {top.map((l, i) => {
           const lines = rows(l);
           const active = l.id === selectedId || (lines > 1 && l.kind === 'text'
@@ -107,13 +122,13 @@ export function LayersPanel({ hex, open = true, onToggle, embedded = false, onRe
                 </span>
                 <span className={d.names}>
                   <span className={d.name}>{label(l)}</span>
-                  <span className={d.kind}>{l.kind === 'image' ? 'Картинка' : lines > 1 ? `Текст, ${lines}\u00a0${lines < 5 ? 'строки' : 'строк'}` : 'Текст'}</span>
+                  <span className={d.kind}>{l.kind === 'image' ? 'Картинка' : lines > 1 ? `Текст, ${lines}\u00a0${lines < 5 ? 'строки' : 'строк'}` : 'Текст'}{under(l) && ', под\u00a0фото'}</span>
                 </span>
               </button>
               <div className={d.actions2}>
                 {/* При одном слое порядок менять нечего — на телефоне эти кнопки скрыты (.single) */}
-                <button type="button" className={`${d.act} ${d.reorder}`} onClick={() => moveLayer(l.id, 1, true)} disabled={i === 0} aria-label="Выше" title="Выше"><Icon name="arrowUp" size={18} /></button>
-                <button type="button" className={`${d.act} ${d.reorder}`} onClick={() => moveLayer(l.id, -1, true)} disabled={i === top.length - 1} aria-label="Ниже" title="Ниже"><Icon name="arrowDown" size={18} /></button>
+                <button type="button" className={`${d.act} ${d.reorder}`} onClick={() => move(i, 1)} disabled={i === 0 && !under(l)} aria-label="Выше" title="Выше"><Icon name="arrowUp" size={18} /></button>
+                <button type="button" className={`${d.act} ${d.reorder}`} onClick={() => move(i, -1)} disabled={i === top.length - 1 && (!photos || under(l))} aria-label="Ниже" title="Ниже"><Icon name="arrowDown" size={18} /></button>
                 <button type="button" className={d.act} onClick={() => duplicateLayer(l.id, true)} aria-label="Дублировать" title="Дублировать"><Icon name="copy" size={18} /></button>
                 <button type="button" className={`${d.act} ${d.actDanger}`} onClick={() => removeLayer(l.id, true)} aria-label="Удалить" title="Удалить"><Icon name="trash" size={18} /></button>
               </div>

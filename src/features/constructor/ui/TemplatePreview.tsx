@@ -5,12 +5,12 @@ import { buildTemplate, templateFonts, type BuiltLayer, type PrintTemplate } fro
 import { sampleSrc } from '../config/template-samples';
 import { FRAME, SHAPES, type ShapeId } from '../config/garment-shapes';
 import { layersForArea } from '../model/templateLayers';
-import { monoImage } from '../canvas/mono';
+import { drawMono } from '../canvas/mono';
 import { useTintedMockup } from '../canvas/tint';
 import { ensureFont, onFontLoaded } from '../model/fonts';
 import { drawHollowText } from '../canvas/hollowText';
 import { coverCrop } from '../model/slot';
-import { measureText, textFont } from '../model/trim';
+import { measureText, textFont, type CropRect } from '../model/trim';
 import t from './templates.module.css';
 
 /** Размер растра превью и поля вокруг зоны, в которую вписывается композиция. */
@@ -55,11 +55,14 @@ function drawLayers(ctx: CanvasRenderingContext2D, layers: BuiltLayer[], imgs: A
       const cover = l.placeholder ? coverCrop(img.naturalWidth, img.naturalHeight, h / w) : null;
       // Образец в месте под фото обрезается под окно со сдвигом вверх: лица — в верхней половине снимка.
       const crop = cover ? { ...cover, y: cover.y * FACE_SHIFT } : { x: 0, y: 0, width: l.naturalWidth, height: l.naturalHeight };
-      // Образец (jpg) в чёрно-белом месте — чёрно-белый; размер у него тот же: образцы меньше предела холста.
-      const pic = l.mono && !img.src.startsWith('data:') ? monoImage(img).image : img;
-      if (l.mask) drawMasked(ctx, pic, crop, w, h, l.mask);
-      else if (cover) ctx.drawImage(pic, crop.x, crop.y, crop.width, crop.height, 0, 0, w, h);
-      else ctx.drawImage(img, 0, 0, w, h);
+      const paint = (pic: CanvasImageSource, src: CropRect) => {
+        if (l.mask) drawMasked(ctx, pic, src, w, h, l.mask);
+        else if (cover) ctx.drawImage(pic, src.x, src.y, src.width, src.height, 0, 0, w, h);
+        else ctx.drawImage(pic, 0, 0, w, h);
+      };
+      // Образец (jpg) в чёрно-белом месте — чёрно-белый, заглушка — как есть.
+      if (l.mono && !img.src.startsWith('data:')) drawMono(ctx, img, crop, w, h, false, paint);
+      else paint(img, crop);
     } else {
       const fontPx = l.fontSize * zone.w;
       const box = measureText(l.text, l, fontPx);

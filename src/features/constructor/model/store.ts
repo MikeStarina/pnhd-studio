@@ -86,8 +86,11 @@ interface ConstructorState {
   clearAll: () => void;
   /** withLinked — копия всех связанных строк, со своим link. */
   duplicateLayer: (id: string, withLinked?: boolean) => void;
-  /** Поднять (+1) или опустить (−1) слой среди слоёв его стороны; withLinked — вместе со связанными строками. */
-  moveLayer: (id: string, dir: 1 | -1, withLinked?: boolean) => void;
+  /**
+   * Поднять (+1) или опустить (−1) слой среди слоёв его стороны; withLinked — вместе со связанными строками;
+   * past — слои, за которые встать (строка списка слоёв), без него — за соседний слой.
+   */
+  moveLayer: (id: string, dir: 1 | -1, withLinked?: boolean, past?: string[]) => void;
   selectLayer: (id: string | null) => void;
   /** Начать или закончить набор текста на макете. */
   startTyping: (id: string | null) => void;
@@ -351,15 +354,18 @@ export const useConstructor = create<ConstructorState>((set, get) => {
         const layers = [...s.layers.slice(0, last + 1), ...copies, ...s.layers.slice(last + 1)];
         return { ...record(s), layers, selectedLayerId: copies[0].id };
       }),
-    moveLayer: (id, dir, withLinked = false) =>
+    moveLayer: (id, dir, withLinked = false, past) =>
       set((s) => {
         const ids = linkedIds(s.layers, id, withLinked);
         const idx = s.layers.flatMap((l, n) => (ids.has(l.id) ? [n] : []));
         if (!idx.length) return {};
         const me = s.layers[idx[0]];
         // Соседний слой той же стороны в нужном направлении: слои других сторон порядок не задают.
-        let j = (dir > 0 ? idx[idx.length - 1] : idx[0]) + dir;
+        const from = dir > 0 ? idx[idx.length - 1] : idx[0];
+        let j = from + dir;
         while (j >= 0 && j < s.layers.length && (s.layers[j].side !== me.side || ids.has(s.layers[j].id))) j += dir;
+        if (past) j = s.layers.reduce((far, l, n) => (past.includes(l.id) && (n - far) * dir > 0 ? n : far), from);
+        if (j === from) return {};
         if (j < 0 || j >= s.layers.length) return {};
         const next = s.layers[j];
         // Внутри своей группы — встаём за соседа. За край группы — выходим из неё; чужую группу перепрыгиваем
