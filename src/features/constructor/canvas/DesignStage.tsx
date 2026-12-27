@@ -830,14 +830,15 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
     onImageError?.(id);
   };
 
-  // Готов ли холст к снимку: показана сторона из стора, её мокап и картинки всех слоёв загружены.
+  // Готов ли холст к снимку: показаны сторона и цвет из стора, мокап перекрашен, картинки всех слоёв загружены.
+  // Цвет сверяем отдельно от адреса: мокап у всех цветов один.
   const isReady = useRef<() => boolean>(() => false);
   isReady.current = () => {
     const st = useConstructor.getState();
     const g = printRef.current;
-    if (st.side !== side || !g) return false;
-    if (shape && mockup?.url !== shape.images[side]) return false;
-    if (overUrl && over?.url !== overUrl) return false;
+    if (st.side !== side || selectVariant(st) !== variant || !g) return false;
+    if (shape && (mockup?.url !== shape.images[side] || mockup?.hex !== hex)) return false;
+    if (overUrl && (over?.url !== overUrl || over.hex !== hex)) return false;
     return st.layers.filter((l) => l.side === side && !l.hidden).every((l) => {
       const n = g.findOne(`#${l.id}`);
       if (l.kind === 'text') return !!n && fontReady(l.fontFamily, l.bold, l.italic, l.text);
