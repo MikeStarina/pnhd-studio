@@ -37,7 +37,8 @@ const fly = { layout: { duration: motionSeconds('--duration-slow'), ease: EASE_O
 
 /** Миниатюра типа: мокап первой модели; без мокапа (кепка) — линейная иконка. */
 function TypeThumb({ garment, flyId }: { garment: Garment; flyId?: string }) {
-  const src = garment.shapeId ? SHAPES[garment.shapeId].images.front : null;
+  const shape = garment.shapeId ? SHAPES[garment.shapeId] : null;
+  const src = shape?.photo ?? shape?.images.front ?? null;
   return (
     <motion.span className={c.thumb} layoutId={flyId} transition={fly}>
       {src ? (

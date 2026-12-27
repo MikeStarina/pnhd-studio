@@ -2,16 +2,21 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { drawMasked } from '../canvas/masked';
 import { buildTemplate, templateFonts, type BuiltLayer, type PrintTemplate } from '../config/templates';
-import { FRAME, SHAPES } from '../config/garment-shapes';
+import { sampleSrc } from '../config/template-samples';
+import { FRAME, SHAPES, type ShapeId } from '../config/garment-shapes';
 import { layersForArea } from '../model/templateLayers';
+import { drawMono } from '../canvas/mono';
 import { useTintedMockup } from '../canvas/tint';
 import { ensureFont, onFontLoaded } from '../model/fonts';
 import { drawHollowText } from '../canvas/hollowText';
-import { measureText, textFont } from '../model/trim';
+import { coverCrop } from '../model/slot';
+import { measureText, textFont, type CropRect } from '../model/trim';
 import t from './templates.module.css';
 
 /** Размер растра превью и поля вокруг зоны, в которую вписывается композиция. */
 const PREVIEW = { w: 360, h: 432, padX: 0.1, padY: 0.07 };
+/** Доля верхнего поля, которая остаётся при обрезке образца: 1 — ровно по центру. */
+const FACE_SHIFT = 0.6;
 const images = new Map<string, Promise<HTMLImageElement>>();
 const loadImage = (src: string) => {
   let p = images.get(src);
@@ -27,6 +32,16 @@ const loadImage = (src: string) => {
   return p;
 };
 
+/** Картинки слоёв по порядку: в местах под фото — образцы; образец не загрузился — заглушка. */
+function loadLayerImages(tpl: PrintTemplate, layers: BuiltLayer[]) {
+  const slots = layers.filter((l) => l.kind === 'image' && l.placeholder);
+  return Promise.all(layers.map((l) => {
+    if (l.kind !== 'image') return null;
+    const sample = l.placeholder ? sampleSrc(tpl.id, slots.indexOf(l)) : null;
+    return sample ? loadImage(sample).catch(() => loadImage(l.src)) : loadImage(l.src);
+  }));
+}
+
 /** Рисует слои шаблона в зоне (пиксели холста): тем же измерением текста, что редактор. */
 function drawLayers(ctx: CanvasRenderingContext2D, layers: BuiltLayer[], imgs: Array<HTMLImageElement | null>, zone: { x: number; y: number; w: number; h: number }) {
   layers.forEach((l, i) => {
@@ -36,8 +51,18 @@ function drawLayers(ctx: CanvasRenderingContext2D, layers: BuiltLayer[], imgs: A
     if (l.kind === 'image') {
       const w = l.width * zone.w;
       const h = (w * l.naturalHeight) / l.naturalWidth;
-      if (l.mask) drawMasked(ctx, imgs[i]!, { x: 0, y: 0, width: l.naturalWidth, height: l.naturalHeight }, w, h, l.mask);
-      else ctx.drawImage(imgs[i]!, 0, 0, w, h);
+      const img = imgs[i]!;
+      const cover = l.placeholder ? coverCrop(img.naturalWidth, img.naturalHeight, h / w) : null;
+      // Образец в месте под фото обрезается под окно со сдвигом вверх: лица — в верхней половине снимка.
+      const crop = cover ? { ...cover, y: cover.y * FACE_SHIFT } : { x: 0, y: 0, width: l.naturalWidth, height: l.naturalHeight };
+      const paint = (pic: CanvasImageSource, src: CropRect) => {
+        if (l.mask) drawMasked(ctx, pic, src, w, h, l.mask);
+        else if (cover) ctx.drawImage(pic, src.x, src.y, src.width, src.height, 0, 0, w, h);
+        else ctx.drawImage(pic, 0, 0, w, h);
+      };
+      // Образец (jpg) в чёрно-белом месте — чёрно-белый, заглушка — как есть.
+      if (l.mono && !img.src.startsWith('data:')) drawMono(ctx, img, crop, w, h, false, paint);
+      else paint(img, crop);
     } else {
       const fontPx = l.fontSize * zone.w;
       const box = measureText(l.text, l, fontPx);
@@ -92,7 +117,7 @@ export function TemplatePreview({ tpl, hex, light, selected = false }: { tpl: Pr
     const zx = (PREVIEW.w - zw) / 2;
     const zy = (PREVIEW.h - zh) / 2;
     const layers = buildTemplate(tpl, aspect, light);
-    Promise.all(layers.map((l) => (l.kind === 'image' ? loadImage(l.src) : null))).then((imgs) => {
+    loadLayerImages(tpl, layers).then((imgs) => {
       if (stale) return;
       ctx.clearRect(0, 0, PREVIEW.w, PREVIEW.h);
       drawLayers(ctx, layers, imgs, { x: zx, y: zy, w: zw, h: zh });
@@ -108,28 +133,40 @@ export function TemplatePreview({ tpl, hex, light, selected = false }: { tpl: Pr
 
 /** Растр превью на изделии: кадр мокапа ×2 — чётко на экранах с плотными пикселями. */
 const GARMENT_PX = 2;
-/** Кадр «крупно»: грудь и живот футболки в единицах мокапа, пропорции те же, что у всего кадра. */
-const CLOSE = { x: 70, y: 40, w: 260, h: 299 };
+const LARGE_PX = 3;
+/** Кадр «крупно» занимает карточку целиком — растр плотнее. */
+const CLOSE_PX = 4;
+/** Кадр «крупно»: грудь и живот изделия в единицах мокапа, пропорции те же, что у всего кадра. */
+const CLOSE = { x: 105, w: 190, h: 218.5 };
+/** Верх этого кадра: у худи зона печати ниже капюшона, у шоппера — ниже ручек. */
+const CLOSE_TOP: Record<ShapeId, number> = {
+  tshirt_regular: 55, tshirt_oversize: 55, longsleeve: 55, sweatshirt: 55, hoodie: 105, ziphoodie: 105, totebag: 190,
+};
 /** Рабочий холст принта — один на все превью: рисование синхронное, холст не делят во времени. */
 let printCanvas: HTMLCanvasElement | null = null;
 
 /**
- * Шаблон на футболке: мокап в цвете ткани, принт в зоне печати той стороны, куда шаблон ставится (перед или спина),
+ * Шаблон на изделии: мокап в цвете ткани, принт в зоне печати той стороны, куда шаблон ставится (перед или спина),
  * такого же размера и на том же месте, что и в конструкторе; складки ткани ложатся поверх принта.
  */
-export function TemplateOnGarment({ tpl, hex, light, label, close = false, onDark = false }: {
-  tpl: PrintTemplate; hex: string; light: boolean; label?: string;
+export function TemplateOnGarment({ tpl, shapeId = 'tshirt_regular', hex, light, label, close = false, large = false, onDark = false }: {
+  tpl: PrintTemplate; shapeId?: ShapeId; hex: string; light: boolean; label?: string;
   /** Крупно: без рукавов и низа, принт виден лучше. */
   close?: boolean;
+  /** Вещь целиком стоит крупно (баннер): холст плотнее. */
+  large?: boolean;
   /** Превью стоит на тёмном фоне: без мокапа принт рисуется светлым. */
   onDark?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [tick, redraw] = useReducer((n: number) => n + 1, 0);
+  const px = close ? CLOSE_PX : large ? LARGE_PX : GARMENT_PX;
   const side = tpl.side ?? 'front';
-  const shape = SHAPES.tshirt_regular;
+  const shape = SHAPES[shapeId];
   const mockupUrl = shape.images[side];
   const mockup = useTintedMockup(mockupUrl, hex);
+  const overUrl = shape.over?.[side] ?? null;
+  const over = useTintedMockup(overUrl, hex);
   useEffect(() => {
     const off = onFontLoaded(redraw);
     for (const f of templateFonts(tpl)) ensureFont(f.family, f.bold, f.italic, f.text).catch(() => {});
@@ -139,13 +176,14 @@ export function TemplateOnGarment({ tpl, hex, light, label, close = false, onDar
     const ctx = ref.current?.getContext('2d');
     // Пока готовится мокап другой стороны или другого цвета, хук отдаёт прежний: на нём принт не рисуем.
     if (!ctx || (mockup && (mockup.url !== mockupUrl || mockup.hex !== hex))) return;
+    if (mockup && overUrl && (over?.url !== overUrl || over.hex !== hex)) return;
     let stale = false;
-    const [W, H] = [FRAME.w * GARMENT_PX, FRAME.h * GARMENT_PX];
-    const pa = shape.areas[side];
+    const [W, H] = [FRAME.w * px, FRAME.h * px];
+    const pa = shape.areas[side]!;
     const zone = { x: pa.x * W, y: pa.y * H, w: pa.width * W, h: pa.height * H };
     // Мокапа нет (грузится или не загрузился) — принт рисуем один, в цветах под фон превью.
     const layers = layersForArea(tpl, pa, side, mockup ? light : !onDark);
-    Promise.all(layers.map((l) => (l.kind === 'image' ? loadImage(l.src) : null))).then((imgs) => {
+    loadLayerImages(tpl, layers).then((imgs) => {
       if (stale) return;
       const print = printCanvas ??= document.createElement('canvas');
       // Присваивание размера очищает холст и сбрасывает режим наложения.
@@ -157,21 +195,25 @@ export function TemplateOnGarment({ tpl, hex, light, label, close = false, onDar
         pc.globalCompositeOperation = 'source-atop';
         pc.drawImage(mockup.shade, 0, 0, W, H);
       }
-      const view = close ? CLOSE : { x: 0, y: 0, w: FRAME.w, h: FRAME.h };
+      const view = close ? { ...CLOSE, y: CLOSE_TOP[shapeId] } : { x: 0, y: 0, w: FRAME.w, h: FRAME.h };
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, view.w * GARMENT_PX, view.h * GARMENT_PX);
-      ctx.setTransform(GARMENT_PX, 0, 0, GARMENT_PX, -view.x * GARMENT_PX, -view.y * GARMENT_PX);
-      if (mockup) ctx.drawImage(mockup.garment, 0, 0, FRAME.w, FRAME.h);
+      ctx.clearRect(0, 0, view.w * px, view.h * px);
+      ctx.setTransform(px, 0, 0, px, -view.x * px, -view.y * px);
+      if (mockup) {
+        ctx.drawImage(mockup.shadow, 0, 0, FRAME.w, FRAME.h);
+        ctx.drawImage(mockup.garment, 0, 0, FRAME.w, FRAME.h);
+      }
       ctx.drawImage(print, 0, 0, FRAME.w, FRAME.h);
+      if (mockup && over) ctx.drawImage(over.garment, 0, 0, FRAME.w, FRAME.h);
     }).catch(() => {});
     return () => { stale = true; };
-  }, [tpl, hex, light, onDark, mockup, side, shape, tick, close]);
+  }, [tpl, hex, light, onDark, mockup, mockupUrl, over, overUrl, side, shape, shapeId, tick, close, px]);
   return (
     <canvas
       ref={ref}
       className={t.garment}
-      width={(close ? CLOSE.w : FRAME.w) * GARMENT_PX}
-      height={(close ? CLOSE.h : FRAME.h) * GARMENT_PX}
+      width={(close ? CLOSE.w : FRAME.w) * px}
+      height={(close ? CLOSE.h : FRAME.h) * px}
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
     />
   );

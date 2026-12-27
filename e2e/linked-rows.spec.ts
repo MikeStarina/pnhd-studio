@@ -31,7 +31,7 @@ test('связанные строки отчества: текст и шрифт
   await entry.getByRole('button', { name: /СЕРГЕЕВИЧ/ }).click();
   await page.getByRole('button', { name: /Править на\sмакете/ }).click();
   await page.locator('textarea[data-canvas-text]').fill('ПЕТРОВНА');
-  await page.getByRole('button', { name: /Russo One/ }).click();
+  await page.getByRole('button', { name: 'ПЕТРОВНА Montserrat' }).click();
   await page.getByRole('button', { name: 'ПЕТРОВНА Oswald' }).click();
 
   await expect.poll(async () => (await rows(page)).map((r) => `${r.text}|${r.fontFamily}`))

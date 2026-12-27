@@ -5,7 +5,10 @@ import Breadcrumbs from '@/components/shared-components/breadcrumbs/Breadcrumbs'
 import Section from '@/components/home/section/section';
 import SectionHead from '@/components/home/section-head/section-head';
 import { ogImageHref } from '@/components/site/links';
-import TemplatesGrid from './templates-grid';
+import { BANNER, CARDS } from './cards';
+import { getOffers } from './offers';
+import TemplatesCatalog from './templates-catalog';
+import { cardView } from './view';
 import styles from './page.module.css';
 
 export const metadata: Metadata = {
@@ -19,22 +22,29 @@ export const metadata: Metadata = {
   openGraph: { type: 'website', siteName: SITE_INFO.name, title: 'Шаблоны принтов — Пинхэд Студия', images: ogImageHref },
 };
 
-/** «Шаблоны принтов»: каталог готовых композиций, каждая открывает конструктор с уже поставленным шаблоном. */
-const Page: React.FC = () => (
-  <div data-layout="wide" data-inner-page>
-    <Section tone="white" labelledBy="templates-title">
-      <div className={styles.crumbs}>
-        <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: 'Шаблоны принтов', href: '/shablony' }]} />
-      </div>
-      <SectionHead
-        as="h1"
-        titleId="templates-title"
-        title="Шаблоны принтов"
-        lead="Выбери шаблон, вставь своё фото и&nbsp;текст в&nbsp;конструкторе&nbsp;— принт готов к&nbsp;заказу"
-      />
-      <TemplatesGrid />
-    </Section>
-  </div>
-);
+/** «Шаблоны принтов»: витрина готовых композиций, у каждой — своя страница с выбором вещи и цвета. */
+const Page = async () => {
+  const offers = await getOffers();
+  const banner = BANNER.flatMap(({ slug, ...look }) => CARDS.filter((card) => card.slug === slug).map((card) => cardView({ ...card, ...look }, offers)));
+  return (
+    <div data-layout="wide" data-inner-page>
+      <Section tone="white" labelledBy="templates-title">
+        <div className={styles.crumbs}>
+          <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: 'Шаблоны принтов', href: '/shablony' }]} />
+        </div>
+        <SectionHead
+          as="h1"
+          titleId="templates-title"
+          title="Шаблоны принтов"
+          lead="Выбери шаблон, вставь своё фото и&nbsp;текст в&nbsp;конструкторе&nbsp;— принт готов к&nbsp;заказу"
+        />
+        <TemplatesCatalog
+          banner={banner}
+          cards={CARDS.map((card) => ({ ...cardView(card, offers), kind: card.kind, categories: card.categories }))}
+        />
+      </Section>
+    </div>
+  );
+};
 
 export default Page;

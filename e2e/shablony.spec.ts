@@ -1,28 +1,40 @@
 import { expect, test } from './fixtures';
+import { layerCount } from './helpers';
 
-/**
- * Окно помнило выбранный вариант после закрытия: в категории у карточки вариантов меньше,
- * и повторное открытие с прежним номером варианта роняло страницу.
- */
-test('окно шаблона каждый раз открывается заново: первый вариант, белая ткань', async ({ page }) => {
+test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
+});
+
+/** Витрина в тестовом режиме: в поиск не попадают ни она, ни страницы шаблонов. */
+test('витрина и страница шаблона закрыты от поиска, чужого адреса нет', async ({ page }) => {
+  for (const path of ['/shablony', '/shablony/polaroid']) {
+    await page.goto(path);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  }
+  expect((await page.goto('/shablony/net-takogo'))?.status()).toBe(404);
+});
+
+test('повод остаётся выбранным после возврата со страницы шаблона', async ({ page }) => {
   await page.goto('/shablony');
+  const chips = page.getByRole('group', { name: 'Кому и на какой повод' });
+  await chips.getByRole('button', { name: 'Питомцы' }).click();
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await page.getByRole('link', { name: 'Питомец' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Питомец' })).toBeVisible();
+  await page.goBack();
+  await expect(chips.getByRole('button', { name: 'Питомцы' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('article')).toHaveCount(1);
+});
 
-  const card = page.getByRole('button', { name: /Этикетка «Состав»/ });
-  const dialog = page.getByRole('dialog', { name: /Этикетка «Состав»/ });
-  await card.click();
-  await dialog.getByRole('button', { name: 'Интроверт' }).click();
-  await dialog.getByRole('button', { name: 'Ткань чёрная' }).click();
-  await expect(dialog.getByRole('button', { name: 'Ткань чёрная' })).toHaveAttribute('aria-pressed', 'true');
-  await dialog.getByRole('button', { name: 'Закрыть' }).click();
-  await expect(dialog).toBeHidden();
-
-  await page.getByRole('group', { name: 'Категории шаблонов' }).getByRole('button', { name: 'Друзьям' }).click();
-  await card.click();
-  await expect(dialog).toBeVisible();
-  const variants = dialog.getByRole('group', { name: 'Варианты' }).getByRole('button');
-  await expect(variants).toHaveText(['Интроверт', 'Знак зодиака']);
-  await expect(variants.first()).toHaveAttribute('aria-pressed', 'true');
-  await expect(dialog.getByRole('button', { name: 'Ткань белая' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(dialog.getByRole('link', { name: /Открыть в\sконструкторе/ })).toHaveAttribute('href', '/constructor?template=label-introvert');
+/** Вещь, цвет и вариант, выбранные на странице шаблона, доезжают до конструктора. */
+test('страница шаблона открывает конструктор с выбранными вещью, цветом и вариантом', async ({ page }) => {
+  await page.goto('/shablony/pair');
+  await page.getByRole('button', { name: 'Игрок 2' }).click();
+  await page.getByRole('button', { name: 'Худи', exact: true }).click();
+  await page.getByRole('button', { name: /^ч[её]рный$/ }).click();
+  const link = page.getByRole('link', { name: /Открыть в\sконструкторе/ });
+  await expect(link).toHaveAttribute('href', /^\/constructor\?product=hudi-.+&template=pair-2$/);
+  await link.click();
+  await expect(page).toHaveURL(/\/constructor$/);
+  await expect.poll(() => layerCount(page), { timeout: 15_000 }).toBeGreaterThan(0);
 });

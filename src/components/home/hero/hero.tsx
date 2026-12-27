@@ -10,9 +10,9 @@ import styles from './hero.module.css';
 
 /** Вещи мини-конструктора: мокап из конструктора и белый вариант из каталога, с которым он откроется. */
 const picks = [
-  { id: 'tshirt', label: 'Футболка', mockup: '/home/constructor/tshirt_regular.webp', slug: 'futbolka-regular-belaya' },
-  { id: 'hoodie', label: 'Худи', mockup: '/home/constructor/hoodie.webp', slug: 'hudi-classic-belyj-man' },
-  { id: 'longsleeve', label: 'Лонгслив', mockup: '/home/constructor/longsleeve.webp', slug: 'longsliv-classic-belyj-woman' },
+  { id: 'tshirt', label: 'Футболка', mockup: '/home/constructor/tshirt_regular_folds.webp', slug: 'futbolka-regular-belaya' },
+  { id: 'hoodie', label: 'Худи', mockup: '/home/constructor/hoodie_folds.webp', slug: 'hudi-classic-belyj-man' },
+  { id: 'longsleeve', label: 'Лонгслив', mockup: '/home/constructor/longsleeve_folds.webp', slug: 'longsliv-classic-belyj-woman' },
 ];
 
 const steps = ['Выбери одежду из\u00a0каталога', 'Расположи принт', 'Оформи заказ', 'Дождись и\u00a0забери заказ'];

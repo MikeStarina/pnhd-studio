@@ -316,12 +316,14 @@ const ConstructorLive: React.FC<Props> = ({ href }) => {
               <div className={styles.scene}>
                 {garments.map((g, i) => (
                   <div key={g.id} className={i === garmentIdx ? `${styles.layer} ${styles.layerOn}` : styles.layer}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={g.shadow} alt="" className={styles.shadow} loading="lazy" draggable={false} />
                     <div className={styles.fabric} style={{ '--mock': `url(${g.file})` } as React.CSSProperties}>
                       {colors.map((c, k) => (
                         <span key={c.name} className={styles.tint} data-on={k === colorIdx || undefined} style={{ background: c.hex }} />
                       ))}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={g.file} alt="" className={styles.shade} loading="lazy" draggable={false} />
+                      <img src={g.file} alt="" className={styles.folds} loading="lazy" draggable={false} />
                     </div>
                     <div
                       className={styles.zone}
@@ -336,6 +338,17 @@ const ConstructorLive: React.FC<Props> = ({ href }) => {
                         </span>
                       ))}
                     </div>
+                    {g.cords && (
+                      <div className={styles.over}>
+                        <div className={styles.fabric} style={{ '--mock': `url(${g.cords})` } as React.CSSProperties}>
+                          {colors.map((c, k) => (
+                            <span key={c.name} className={styles.tint} data-on={k === colorIdx || undefined} style={{ background: c.hex }} />
+                          ))}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={g.cords} alt="" className={styles.folds} loading="lazy" draggable={false} />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

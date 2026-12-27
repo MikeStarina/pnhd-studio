@@ -1,0 +1,38 @@
+/* Места под фото готового принта: схема раскладки, загрузка пачкой, обмен местами. */
+.box {
+  display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--ink); border-radius: var(--r-lg);
+  background: #fff; scroll-margin: 88px 0 12px;
+}
+.head { display: flex; align-items: center; gap: 8px; }
+.title { margin: 0; font-size: var(--fs-md); font-weight: 800; }
+.count { margin-left: auto; font-size: var(--fs-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+.eye { margin: -6px -6px -6px 0; }
+.note { margin: 0; font-size: var(--fs-xs); color: var(--muted); text-wrap: pretty; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.map { position: relative; width: 100%; margin: 0 auto; }
+.place { position: absolute; transform-origin: 0 0; transition: translate var(--t-base) var(--ease-out); }
+.place[data-dragged] { z-index: 2; pointer-events: none; transition: none; }
+.cell {
+  position: relative; display: grid; place-items: center; width: 100%; height: 100%; padding: 0; overflow: hidden; border: 0;
+  border-radius: 6px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted);
+  font: inherit; font-weight: 800; cursor: pointer; transition: box-shadow var(--t-fast), background-color var(--t-fast);
+}
+.cell[data-empty]:hover { background: var(--lime-soft); color: var(--ink); }
+/* Фото тянут пальцем: прокрутка панели с него не начинается, с пустых мест и полей — как обычно. */
+.cell:not([data-empty]) { cursor: grab; touch-action: none; }
+.place[data-dragged] .cell { cursor: grabbing; box-shadow: var(--shadow-fab); }
+.cell[data-hidden] { opacity: .45; cursor: default; }
+.photo { position: absolute; max-width: none; pointer-events: none; user-select: none; animation: appear var(--t-base) var(--ease-out) backwards; }
+.photo[data-mono] { filter: grayscale(1); }
+/* Рамка поверх снимка: у самой кнопки тень внутри закрыта фотографией */
+.cell[aria-pressed='true']::after, .cell[data-over]::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 5px var(--lime);
+}
+@keyframes appear { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .place { transition: none; }
+  .photo { animation: none; }
+}

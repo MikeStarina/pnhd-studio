@@ -5,20 +5,28 @@ import { hexToRgb } from '../model/color';
 /**
  * Перекраска серых мокапов. Пиксель s = яркость/128:
  *   s ≤ 1 → цвет × s (складки и тени), s > 1 → цвет к белому (блики).
+ * На светлой ткани складки глубже (FOLD_DEPTH): иначе белая вещь выглядит плоской.
  * «Тень» для принта — чёрный с альфой (1 − s): рисуется поверх принта в режиме source-atop,
  * это эквивалент умножения на s, но только там, где есть принт.
  */
 const baseCache = new Map<string, Promise<ImageData>>();
 const tintCache = new Map<string, HTMLCanvasElement>();
 const shadeCache = new Map<string, HTMLCanvasElement>();
+const shadowCache = new Map<string, HTMLCanvasElement>();
+/** Во сколько раз углубляются складки на белом; на чёрном — без изменений, между ними — по яркости цвета. */
+const FOLD_DEPTH = 0.6;
+/** Тень вещи на фоне, в пикселях мокапа: близкая сажает вещь на фон, дальняя даёт объём. */
+const SHADOWS = [{ y: 10, blur: 16, alpha: 0.14 }, { y: 34, blur: 68, alpha: 0.18 }];
+/** Тень размыта, ей хватает четверти размера мокапа. */
+const SHADOW_SCALE = 0.25;
 /**
  * Сколько перекрасок и исходников держим: каждая — холст или пиксели размером с мокап (около 6,6 МБ).
- * Восемь перекрасок — все стороны изделия в двух цветах; давние вытесняются. Вытесненный холст остаётся у того,
+ * Десять перекрасок — все стороны изделия и шнурки капюшона в двух цветах; давние вытесняются. Вытесненный холст остаётся у того,
  * кто его уже показывает, и освобождается вместе с ним.
  */
-const TINT_KEEP = 8;
+const TINT_KEEP = 10;
 const BASE_KEEP = 4;
-type Tinted = { url: string; hex: string; garment: HTMLCanvasElement; shade: HTMLCanvasElement };
+type Tinted = { url: string; hex: string; garment: HTMLCanvasElement; shade: HTMLCanvasElement; shadow: HTMLCanvasElement };
 /** Перекраски в работе: одновременные запросы одного мокапа и цвета ждут один расчёт, а не считают каждый свой. */
 const tintJobs = new Map<string, Promise<Tinted>>();
 
@@ -59,6 +67,22 @@ function toCanvas(data: Uint8ClampedArray<ArrayBuffer>, w: number, h: number) {
   return c;
 }
 
+/** Тень по контуру вещи без самой вещи: рисунок уводим за край холста, на холст попадает только его тень. */
+function castShadow(garment: HTMLCanvasElement) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(garment.width * SHADOW_SCALE);
+  c.height = Math.round(garment.height * SHADOW_SCALE);
+  const ctx = c.getContext('2d')!;
+  for (const { y, blur, alpha } of SHADOWS) {
+    ctx.shadowColor = `rgba(0, 0, 0, ${alpha})`;
+    ctx.shadowBlur = blur * SHADOW_SCALE;
+    ctx.shadowOffsetX = c.width * 2;
+    ctx.shadowOffsetY = y * SHADOW_SCALE;
+    ctx.drawImage(garment, -c.width * 2, 0, c.width, c.height);
+  }
+  return c;
+}
+
 /** Готовая перекраска из кэша — без ожидания. */
 function tinted(url: string, hex: string): Tinted | null {
   const key = `${url}|${hex}`;
@@ -67,15 +91,15 @@ function tinted(url: string, hex: string): Tinted | null {
   // Нужная перекраска — в конец очереди на вытеснение.
   tintCache.delete(key);
   tintCache.set(key, garment);
-  return { url, hex, garment, shade: shadeCache.get(url)! };
+  return { url, hex, garment, shade: shadeCache.get(url)!, shadow: shadowCache.get(url)! };
 }
 
-/** Кладёт перекраску в кэш и вытесняет давние; маска складок мокапа живёт, пока есть хоть одна его перекраска. */
+/** Кладёт перекраску в кэш и вытесняет давние; маска складок и тень мокапа живут, пока есть хоть одна его перекраска. */
 function remember(key: string, garment: HTMLCanvasElement) {
   tintCache.set(key, garment);
   for (const old of [...tintCache.keys()].slice(0, -TINT_KEEP)) tintCache.delete(old);
   const urls = new Set([...tintCache.keys()].map((k) => k.slice(0, k.lastIndexOf('|'))));
-  for (const url of [...shadeCache.keys()]) if (!urls.has(url)) shadeCache.delete(url);
+  for (const url of [...shadeCache.keys()]) if (!urls.has(url)) { shadeCache.delete(url); shadowCache.delete(url); }
 }
 
 function tint(url: string, hex: string): Promise<Tinted> {
@@ -95,9 +119,11 @@ async function paint(url: string, hex: string, key: string): Promise<Tinted> {
   const base = await loadBase(url);
   const rgb = hexToRgb(hex);
   const src = base.data;
+  const depth = 1 + FOLD_DEPTH * (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+  const folds = Array.from({ length: 129 }, (_, v) => (v / 128) ** depth);
   const out = new Uint8ClampedArray(src.length);
   for (let i = 0; i < src.length; i += 4) {
-    const s = src[i] / 128;
+    const s = folds[src[i]] ?? src[i] / 128;
     for (let k = 0; k < 3; k++) {
       const c = rgb[k];
       out[i + k] = s <= 1 ? c * s : c + (255 - c) * (s - 1);
@@ -115,8 +141,10 @@ async function paint(url: string, hex: string, key: string): Promise<Tinted> {
     shadeCache.set(url, toCanvas(sh, base.width, base.height));
   }
   const shade = shadeCache.get(url)!;
+  if (!shadowCache.has(url)) shadowCache.set(url, castShadow(garment));
+  const shadow = shadowCache.get(url)!;
   remember(key, garment);
-  return { url, hex, garment, shade };
+  return { url, hex, garment, shade, shadow };
 }
 
 /**

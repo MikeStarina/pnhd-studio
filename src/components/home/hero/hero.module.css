@@ -301,7 +301,7 @@
   width: 84%;
   height: 84%;
   object-fit: contain;
-  filter: brightness(1.9) drop-shadow(0 8px 16px rgba(0, 0, 0, 0.2));
+  filter: brightness(2) var(--shadow-cutout-blue);
   opacity: 0;
   transition: opacity var(--duration-slow) var(--ease);
 }

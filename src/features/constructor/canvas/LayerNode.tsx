@@ -4,8 +4,9 @@ import { Image as KImage, Shape } from 'react-konva';
 import useImage from 'use-image';
 import type Konva from 'konva';
 import { drawHollowText } from './hollowText';
-import { measureText, textFont } from '../model/trim';
+import { measureText, textFont, type CropRect } from '../model/trim';
 import { drawMasked } from './masked';
+import { drawMono } from './mono';
 import type { DesignLayer } from '../model/types';
 
 interface Props {
@@ -75,17 +76,23 @@ export function LayerNode({ layer, area, onSelect, onTap, draggable = true, onCh
 
   if (layer.kind === 'image') {
     const mask = layer.mask;
+    const mono = layer.mono && !layer.placeholder;
     return (
       <KImage
         {...common}
-        sceneFunc={mask ? (ctx, shape) => {
+        sceneFunc={mask || mono ? (ctx, shape) => {
           const image = (shape as Konva.Image).image() as HTMLImageElement | undefined;
           if (!image) return;
           const c = ctx._context;
+          const [w, h] = [shape.width(), shape.height()];
+          const paint = (pic: CanvasImageSource, src: CropRect) => (mask
+            ? drawMasked(c, pic, src, w, h, mask)
+            : c.drawImage(pic, src.x, src.y, src.width, src.height, 0, 0, w, h));
           const src = layer.crop ?? { x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight };
           c.save();
-          mirror(c, shape.width(), shape.height(), layer.flipX, layer.flipY);
-          drawMasked(c, image, src, shape.width(), shape.height(), mask);
+          mirror(c, w, h, layer.flipX, layer.flipY);
+          if (mono) drawMono(c, image, src, w, h, layer.isVector, paint);
+          else paint(image, src);
           c.restore();
         } : layer.flipX || layer.flipY ? flippedImage : undefined}
         flipX={layer.flipX}

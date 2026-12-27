@@ -1,6 +1,6 @@
 import { photoPlaceholder } from '../config/template-art';
 import { measureText, textFont } from './trim';
-import type { ImageLayer, ImageMask } from './types';
+import type { DesignLayer, ImageLayer, ImageMask, Side } from './types';
 
 /** Обрезка снимка iw×ih по центру под окно с пропорциями aspect (высота в долях ширины). */
 export function coverCrop(iw: number, ih: number, aspect: number) {
@@ -27,6 +27,23 @@ export function refitSlot(layer: ImageLayer, aspect: number): Partial<ImageLayer
   if (layer.placeholder || !layer.srcSize) return { slot: aspect, ...photoPlaceholder(aspect, !!layer.mask) };
   const crop = coverCrop(layer.srcSize.w, layer.srcSize.h, aspect);
   return { slot: aspect, crop, naturalWidth: crop.width, naturalHeight: crop.height };
+}
+
+/** Места под фото стороны — по порядку раскладки. */
+export const sideSlots = (layers: DesignLayer[], side: Side) =>
+  layers.filter((l): l is ImageLayer & { slot: number } => l.side === side && l.kind === 'image' && l.slot !== undefined);
+
+/**
+ * Снимок слоя from для места to: кадр сохраняется, пока у окон одни пропорции, иначе — заново по центру.
+ * Чёрно-белый он или цветной, переезжает вместе с ним — если оба места это умеют.
+ */
+export function slotContent(from: ImageLayer, to: ImageLayer): Partial<ImageLayer> {
+  const aspect = to.slot!;
+  const { src, fileName, isVector, naturalWidth, naturalHeight, crop, placeholder, srcSize, cropped, flipX, flipY } = from;
+  const content = { src, fileName, isVector, naturalWidth, naturalHeight, crop, placeholder, srcSize, cropped, flipX, flipY,
+    ...(from.mono !== undefined && to.mono !== undefined ? { mono: from.mono } : null) };
+  if (!placeholder && (!srcSize || Math.abs(from.slot! / aspect - 1) < 0.01)) return content;
+  return { ...content, ...refitSlot({ ...from, mask: to.mask }, aspect) };
 }
 
 /** Габарит одной буквы слова: x, y, w, h — в долях ширины всего слова (по буквам, без пустых полей). */

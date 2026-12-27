@@ -27,6 +27,50 @@ function scratch(bw: number, bh: number): { canvas: HTMLCanvasElement; ctx: Canv
   return { canvas, ctx, once };
 }
 
+/** Сторона картинки с просветами, px: край просвета закрыт самой буквой, поэтому точность печати не нужна. */
+const HOLE_SIDE = 512;
+const holes = new Map<string, HTMLCanvasElement>();
+
+/**
+ * Просветы внутри букв (как у «А») отдельной картинкой в рамке слова. Пустые места, до которых можно дойти
+ * от края рамки, — фон; остальные — просветы. Запас в 2 px заходит под саму букву, чтобы не было шва.
+ */
+function letterHoles(box: ReturnType<typeof measureText>, font: string) {
+  // Ширина слова в ключе: до загрузки шрифта слово измерено запасным, и такая картинка не должна остаться.
+  const key = `${font}|${box.width}|${box.items.map((it) => it.text).join('|')}`;
+  const hit = holes.get(key);
+  if (hit) return hit;
+  const k = HOLE_SIDE / Math.max(box.width, box.height);
+  // Поле в 1 px вокруг слова: заливка фона обходит буквы, прижатые к краю.
+  const [w, h] = [Math.ceil(box.width * k) + 2, Math.ceil(box.height * k) + 2];
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const c = canvas.getContext('2d')!;
+  c.setTransform((w - 2) / box.width, 0, 0, (h - 2) / box.height, 1, 1);
+  c.font = font;
+  c.textBaseline = 'alphabetic';
+  for (const it of box.items) c.fillText(it.text, it.x, it.y);
+  const image = c.getImageData(0, 0, w, h);
+  const outside = new Uint8Array(w * h);
+  const queue = [0];
+  outside[0] = 1;
+  for (let i = queue.pop(); i !== undefined; i = queue.pop()) {
+    const x = i % w;
+    for (const n of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+      if (n < 0 || n >= w * h || outside[n] || image.data[n * 4 + 3]! > 127) continue;
+      outside[n] = 1;
+      queue.push(n);
+    }
+  }
+  const inner = Array.from(outside, (out, i) => !out && image.data[i * 4 + 3]! <= 127);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, w, h);
+  inner.forEach((hole, i) => { if (hole) c.fillRect((i % w) - 2, Math.floor(i / w) - 2, 5, 5); });
+  holes.set(key, canvas);
+  return canvas;
+}
+
 const shapePaths = new Map<string, Path2D>();
 
 type Src = { x: number; y: number; width: number; height: number };
@@ -80,6 +124,10 @@ export function drawMasked(c: CanvasRenderingContext2D, img: CanvasImageSource, 
   b.textBaseline = 'alphabetic';
   b.fillStyle = '#000';
   for (const it of box.items) b.fillText(it.text, it.x, it.y);
+  if (mask.solid) {
+    const inner = letterHoles(box, b.font);
+    b.drawImage(inner, 1, 1, inner.width - 2, inner.height - 2, 0, 0, box.width, box.height);
+  }
   b.restore();
   b.globalCompositeOperation = 'source-in';
   b.drawImage(img, src.x, src.y, src.width, src.height, 0, 0, bw, bh);

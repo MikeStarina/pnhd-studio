@@ -19,10 +19,10 @@ import { canRedo, canUndo, selectGarment, selectVariant, useConstructor, variant
 import { PHOTO_SHAPE } from '../config/photo-shapes';
 import { maskOverlay } from '../canvas/masked';
 import { applyCrop, applyShape, areaAspect } from '../model/crop';
-import { coverCrop, isLetterSlot, letterBoxes, maskAspect, refitSlot } from '../model/slot';
+import { coverCrop, isLetterSlot, letterBoxes, maskAspect, refitSlot, sideSlots } from '../model/slot';
 import { contentBox } from '../model/trim';
 import { START_MAX_CM } from '../model/placement';
-import { methodsLabel, SIDE_LABEL, SIDE_TAB, type Garment, type GarmentVariant, type ImageLayer, type PhotoShape } from '../model/types';
+import { methodsLabel, SIDE_LABEL, SIDE_TAB, type Garment, type GarmentVariant, type ImageLayer, type PhotoShape, type Side } from '../model/types';
 import type { DesignStageHandle } from '../canvas/DesignStage';
 import type { CartDesign } from '../cart/types';
 import { useLayersPrintKeys } from '../cart/printKeys';
@@ -83,6 +83,13 @@ type Tool = 'garment' | 'color' | 'layers' | 'font' | 'fill' | 'style' | 'place'
 /** Кнопка строки инструментов на телефоне: открывает свою панель (tool) или сразу выполняет действие (run). */
 type ToolItem = { key: string; label: string; icon?: IconName; swatch?: string; tool?: Tool; run?: () => void; danger?: boolean };
 const NO_PRINT_HINT = 'Сначала добавь принт: картинку, текст или\u00a0готовый принт.';
+/** Размер картинки в пикселях; у SVG без размеров — условный. null — файл не открылся. */
+const imageSize = (url: string) => new Promise<{ w: number; h: number } | null>((done) => {
+  const img = new window.Image();
+  img.onload = () => done({ w: img.naturalWidth || 1000, h: img.naturalHeight || 1000 });
+  img.onerror = () => done(null);
+  img.src = url;
+});
 const imageFailedHint = (fileName: string) => `Картинка «${fileName}» не\u00a0загрузилась. Загрузи её заново или\u00a0удали слой.`;
 /** Подсказка, когда «В корзину» нажали, а холст не загрузился: кнопка — на месте холста. */
 const STAGE_FAILED_HINT = 'Редактор не\u00a0загрузился. Нажми кнопку на\u00a0его месте, чтобы загрузить заново.';
@@ -519,7 +526,21 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
 
   // Место под фото из готового принта, в которое встанет следующий выбранный файл.
   const replaceId = useRef<string | null>(null);
-  const pickPhotoFor = (id: string) => { if (converting) return; replaceId.current = id; fileRef.current?.click(); };
+  /** Видимые места под фото стороны — как они есть сейчас. */
+  const slotsOf = (side: Side) => sideSlots(useConstructor.getState().layers, side).filter((l) => !l.hidden);
+  /** Места, которые заполнит выбор: пустые начиная с этого по кругу; у вставленного фото — только оно само. */
+  const slotTargets = (id: string) => {
+    const slots = slotsOf(useConstructor.getState().side);
+    const at = slots.findIndex((l) => l.id === id);
+    if (at < 0) return [];
+    return slots[at].placeholder ? [...slots.slice(at), ...slots.slice(0, at)].filter((l) => l.placeholder) : [slots[at]];
+  };
+  const openFiles = (multiple: boolean) => {
+    if (!fileRef.current) return;
+    fileRef.current.multiple = multiple;
+    fileRef.current.click();
+  };
+  const pickPhotoFor = (id: string) => { if (converting) return; replaceId.current = id; openFiles(slotTargets(id).length > 1); };
   /** Новое слово для фото в буквах: окно под фото меняет пропорции вместе со словом. */
   const setMaskText = (id: string, text: string) => {
     const l = st.layers.find((x) => x.id === id);
@@ -535,7 +556,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     const letters = st.layers.filter((l): l is ImageLayer => l.group === group && isLetterSlot(l));
     const first = letters[0];
     if (!first || first.mask?.kind !== 'text' || !garment) return;
-    const font = { fontFamily: first.mask.fontFamily, bold: first.mask.bold };
+    const font = { fontFamily: first.mask.fontFamily, bold: first.mask.bold, solid: first.mask.solid };
     const aspect = areaAspect(garment, first);
     const old = letterBoxes(letters.map((l) => (l.mask as { text: string }).text).join(''), font);
     const next = letterBoxes(word, font);
@@ -548,8 +569,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     // Та же высота букв, но не шире зоны (длинное слово уменьшается) и внутри неё по горизонтали.
     const newUnit = Math.min(oldH / Math.max(...next.map((b) => b.y + b.h)), 0.96);
     const newLeft = Math.min(1 - newUnit, Math.max(0, left + unit / 2 - newUnit / 2));
-    const fresh = letterSlots(word, font, newLeft, top, newUnit, aspect).map((l, i) => {
+    const fresh = letterSlots(word, font, newLeft, top, newUnit, aspect).map((slot, i) => {
       const was = letters[i];
+      const mono = (was ?? first).mono;
+      const l = mono === undefined ? slot : { ...slot, mono };
       if (!was || was.placeholder || !was.srcSize) return l;
       return { ...l, src: was.src, fileName: was.fileName, isVector: was.isVector, srcSize: was.srcSize, placeholder: false, ...refitSlot(was, l.slot!) };
     });
@@ -571,7 +594,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     img.onerror = () => setHint('Не\u00a0получилось открыть картинку\u00a0— форма не\u00a0применена.');
     img.src = l.src;
   };
-  const pickFile = () => { if (converting) return; replaceId.current = null; fileRef.current?.click(); };
+  const pickFile = () => { if (converting) return; replaceId.current = null; openFiles(false); };
 
   /** Выбранный файл: фото с iPhone (HEIC) сначала перерисовываем в JPEG, дальше всё как обычно. */
   const onFile = (f?: File) => {
@@ -579,15 +602,65 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     if (!f || !isHeic(f)) return loadFile(f);
     const err = validateFile(f);
     setFileError(err);
-    if (err) { replaceId.current = null; return; }
+    if (err) return;
     setConverting(true);
-    convertHeic(f).then(loadFile, (e: Error) => { replaceId.current = null; setFileError(e.message); }).finally(() => setConverting(false));
+    convertHeic(f).then(loadFile, (e: Error) => setFileError(e.message)).finally(() => setConverting(false));
+  };
+
+  /**
+   * Фото — в места готового принта, одним шагом истории. Снимок обрезается по центру под пропорции окна,
+   * положение и размер места не меняются. Неподходящий файл пропускаем, остальные встают.
+   */
+  const loadPhotos = async (files: File[], id: string) => {
+    if (converting) return;
+    const targets = slotTargets(id);
+    if (!targets.length) return;
+    const { side } = targets[0];
+    const replaced = targets[0].placeholder ? null : targets[0].src;
+    setConverting(true);
+    setFileError(null);
+    const photos: Array<{ f: File; url: string; w: number; h: number }> = [];
+    let tried = 0;
+    for (const file of files) {
+      if (photos.length === targets.length) break;
+      tried += 1;
+      const err = validateFile(file);
+      if (err) { setFileError(err); continue; }
+      try {
+        const f = isHeic(file) ? await convertHeic(file) : file;
+        const url = URL.createObjectURL(f);
+        const size = await imageSize(url);
+        if (size) photos.push({ f, url, ...size });
+        else { URL.revokeObjectURL(url); setFileError('Не\u00a0получилось открыть файл. Попробуй PNG или\u00a0JPG.'); }
+      } catch (e) {
+        setFileError((e as Error).message);
+      }
+    }
+    setConverting(false);
+    // Пока файлы открывались, фото могли переставить, место — удалить, а слово из букв — сменить: места берём заново.
+    // Замена находит своё фото по картинке, новые снимки встают только в пустые места.
+    const slots = slotsOf(side);
+    const first = Math.max(0, slots.findIndex((l) => l.id === id && l.placeholder));
+    const free = replaced
+      ? slots.filter((l) => l.src === replaced).sort((a, b) => Number(b.id === id) - Number(a.id === id)).slice(0, 1)
+      : [...slots.slice(first), ...slots.slice(0, first)].filter((l) => l.placeholder);
+    const patches: Record<string, Partial<ImageLayer>> = {};
+    photos.forEach(({ f, url, w, h }, i) => {
+      const slot = free[i];
+      if (!slot) return URL.revokeObjectURL(url);
+      const crop = coverCrop(w, h, slot.slot);
+      patches[slot.id] = {
+        src: url, fileName: f.name, isVector: f.type === 'image/svg+xml', naturalWidth: crop.width, naturalHeight: crop.height, crop,
+        placeholder: false, srcSize: { w, h }, cropped: undefined,
+      };
+      track('image_upload', { w, h, type: f.type, kb: Math.round(f.size / 1024), slot: true });
+    });
+    if (Object.keys(patches).length) useConstructor.getState().updateLayers(patches);
+    if (tried < files.length || photos.length > free.length) setHint('Мест под\u00a0фото больше нет\u00a0— лишние снимки не\u00a0добавлены.');
   };
 
   /** Ставит файл на макет. Сторону, модель и слои читает из стора в момент вставки: пока файл открывался, их могли сменить. */
   const loadFile = (f?: File) => {
-    const slotId = replaceId.current;
-    replaceId.current = null;
     if (!f || !selectGarment(useConstructor.getState())) return;
     const err = validateFile(f);
     setFileError(err);
@@ -599,18 +672,6 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       const model = selectGarment(now);
       if (!model) return URL.revokeObjectURL(url);
       const isVector = f.type === 'image/svg+xml';
-      const slot = now.layers.find((l) => l.id === slotId);
-      if (slot?.kind === 'image' && slot.slot !== undefined) {
-        // Фото встаёт в окно шаблона: обрезаем по центру под пропорции окна, положение и размер слоя не меняются.
-        const [iw, ih] = [img.naturalWidth || 1000, img.naturalHeight || 1000];
-        const crop = coverCrop(iw, ih, slot.slot);
-        now.updateLayer(slot.id, {
-          src: url, fileName: f.name, isVector, naturalWidth: crop.width, naturalHeight: crop.height, crop, placeholder: false,
-          srcSize: { w: iw, h: ih },
-        });
-        track('image_upload', { w: iw, h: ih, type: f.type, kb: Math.round(f.size / 1024), slot: true });
-        return;
-      }
       // Пустые поля по краям в размер принта не идут — обрезаем их сразу.
       const crop = contentBox(img) ?? undefined;
       const nw = crop?.width ?? (img.naturalWidth || 1000);
@@ -660,7 +721,9 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     st.selectLayer(null);
     requestAnimationFrame(() => scrollInPanel(sizesRef.current));
   };
-  const sideLayerCount = st.layers.filter((l) => l.side === st.side).length;
+  // Места под фото, когда их несколько, — одна запись списка слоёв.
+  const slotCount = sideSlots(st.layers, st.side).length;
+  const sideLayerCount = st.layers.filter((l) => l.side === st.side).length - Math.max(0, slotCount - 1);
 
   // Скрытые слои дизайном не считаются: сторона только с ними — пустая.
   const shown = useMemo(() => visibleLayers(st.layers), [st.layers]);
@@ -851,6 +914,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   ] : selected?.kind === 'image' ? [
     ...(selected.slot !== undefined ? [{ key: 'photo', label: selected.placeholder ? 'Фото' : 'Заменить', icon: 'upload' as const, run: () => pickPhotoFor(selected.id) }] : []),
     ...(!selected.placeholder ? [{ key: 'crop', label: 'Кадр', icon: 'crop' as const, run: () => setCropId(selected.id) }] : []),
+    ...(!selected.placeholder && selected.mono !== undefined ? [{ key: 'mono', label: selected.mono ? 'Цвет' : 'Ч/б', icon: 'image' as const, run: () => st.updateLayer(selected.id, { mono: !selected.mono }) }] : []),
     ...(shapeable ? [{ key: 'shape', label: 'Форма', icon: 'star' as const, tool: 'shape' as const }] : []),
     ...(selected.mask?.kind === 'text' ? [{ key: 'word', label: 'Слово', icon: 'text' as const, tool: 'word' as const }] : []),
     { key: 'place', label: 'Место', icon: 'fit', tool: 'place' },
@@ -1055,7 +1119,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
                 </>
               )}
               {openTool === 'color' && colorOptions}
-              {openTool === 'layers' && <LayersPanel embedded hex={hex} />}
+              {openTool === 'layers' && <LayersPanel embedded hex={hex} onReplacePhoto={pickPhotoFor} onCrop={setCropId} />}
               {layerTool && (
                 <DesignPanel
                   stage={stageRef} fileError={fileError} onUpload={pickFile} onAddText={addText}
@@ -1103,7 +1167,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
               <SumRow title="Слои" meta={sideLayerCount ? `${sideLayerCount} на\u00a0стороне` : 'пусто'} onClick={() => finishTo('layers')} />
             </div>
             <div className={s.full}>
-              <LayersPanel hex={hex} open={layersOpen} onToggle={() => setLayersOpen((v) => !v)} />
+              <LayersPanel hex={hex} open={layersOpen} onToggle={() => setLayersOpen((v) => !v)} onReplacePhoto={pickPhotoFor} onCrop={setCropId} />
             </div>
           </section>
 
@@ -1128,7 +1192,14 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
 
       <input
         ref={fileRef} type="file" hidden accept={ACCEPT_ATTR}
-        onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }}
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          const slotId = replaceId.current;
+          e.target.value = '';
+          replaceId.current = null;
+          if (slotId && files.length) loadPhotos(files, slotId);
+          else onFile(files[0]);
+        }}
       />
 
       {/* Телефон: окно заказа — размеры, нанесение, итог и кнопка «В корзину» */}

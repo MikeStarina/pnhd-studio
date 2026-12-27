@@ -198,6 +198,9 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   const shape = garment?.shapeId ? SHAPES[garment.shapeId] : null;
   const hex = variant?.hex ?? '#e4e4e4';
   const mockup = useTintedMockup(shape?.images[side] ?? null, hex);
+  // Шнурки капюшона лежат поверх принта; берём их только в паре со своим мокапом — той же стороны и цвета.
+  const overUrl = shape?.over?.[side] ?? null;
+  const over = useTintedMockup(overUrl, hex);
   // Текущая сторона готова — остальные стороны в этом цвете готовим заранее, чтобы поворот не ждал.
   const mockupReady = !!mockup && mockup.url === shape?.images[side];
   useEffect(() => {
@@ -834,6 +837,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
     const g = printRef.current;
     if (st.side !== side || !g) return false;
     if (shape && mockup?.url !== shape.images[side]) return false;
+    if (overUrl && over?.url !== overUrl) return false;
     return st.layers.filter((l) => l.side === side && !l.hidden).every((l) => {
       const n = g.findOne(`#${l.id}`);
       if (l.kind === 'text') return !!n && fontReady(l.fontFamily, l.bold, l.italic, l.text);
@@ -843,7 +847,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
 
   mockupRef.current = mockup;
   // Новый кадр готов: мокап другой, чем при снимке, и это мокап текущей стороны (у силуэта без мокапа — сразу).
-  fadeReady.current = (base) => !shape || (!!mockup && mockup !== base && mockup.url === shape.images[side]);
+  fadeReady.current = (base) => !shape || (!!mockup && mockup !== base && mockup.url === shape.images[side] && (!overUrl || over?.url === overUrl));
 
   /** Временно прячет служебные узлы на время снимка. */
   const withHidden = <T,>(nodes: Array<Konva.Node | null>, fn: () => T): T => {
@@ -998,7 +1002,12 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
       >
         <Layer>
           {shape ? (
-            mockup && <KImage name="bg" image={mockup.garment} width={size.w} height={size.h} />
+            mockup && (
+              <>
+                <KImage image={mockup.shadow} width={size.w} height={size.h} listening={false} />
+                <KImage name="bg" image={mockup.garment} width={size.w} height={size.h} />
+              </>
+            )
           ) : garment ? (
             <Path
               name="bg"
@@ -1054,7 +1063,8 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
                         groupWasSelected.current = useConstructor.getState().selectedGroup === run.group;
                         selectGroup(run.group!);
                       }}
-                      onTap={!inside ? () => { if (groupWasSelected.current) selectLayer(l.id); }
+                      // Пустое место под фото открывается с первого нажатия: с ним одно действие — вставить снимок.
+                      onTap={!inside ? () => { if (groupWasSelected.current || (l.kind === 'image' && l.placeholder)) selectLayer(l.id); }
                         : l.kind === 'text' ? onTextTap(l.id) : undefined}
                       onChange={(p) => { if (!pinchBusy.current) updateLayer(l.id, p); }}
                       onDrag={onDrag}
@@ -1096,6 +1106,9 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
                 />
               )}
             </Group>
+          )}
+          {over && over.url === overUrl && mockup?.hex === over.hex && (
+            <KImage image={over.garment} width={size.w} height={size.h} listening={false} />
           )}
         </Layer>
         <Layer>
