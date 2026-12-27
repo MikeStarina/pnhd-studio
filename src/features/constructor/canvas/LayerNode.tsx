@@ -6,6 +6,7 @@ import type Konva from 'konva';
 import { drawHollowText } from './hollowText';
 import { measureText, textFont } from '../model/trim';
 import { drawMasked } from './masked';
+import { monoImage } from './mono';
 import type { DesignLayer } from '../model/types';
 
 interface Props {
@@ -75,14 +76,19 @@ export function LayerNode({ layer, area, onSelect, onTap, draggable = true, onCh
 
   if (layer.kind === 'image') {
     const mask = layer.mask;
+    const mono = layer.mono && !layer.placeholder && img ? monoImage(img) : null;
+    const k = mono?.scale ?? 1;
+    const crop = layer.crop && { x: layer.crop.x * k, y: layer.crop.y * k, width: layer.crop.width * k, height: layer.crop.height * k };
     return (
       <KImage
         {...common}
         sceneFunc={mask ? (ctx, shape) => {
-          const image = (shape as Konva.Image).image() as HTMLImageElement | undefined;
+          const image = (shape as Konva.Image).image() as HTMLImageElement | HTMLCanvasElement | undefined;
           if (!image) return;
           const c = ctx._context;
-          const src = layer.crop ?? { x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight };
+          const src = crop ?? (image instanceof HTMLImageElement
+            ? { x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight }
+            : { x: 0, y: 0, width: image.width, height: image.height });
           c.save();
           mirror(c, shape.width(), shape.height(), layer.flipX, layer.flipY);
           drawMasked(c, image, src, shape.width(), shape.height(), mask);
@@ -90,8 +96,8 @@ export function LayerNode({ layer, area, onSelect, onTap, draggable = true, onCh
         } : layer.flipX || layer.flipY ? flippedImage : undefined}
         flipX={layer.flipX}
         flipY={layer.flipY}
-        image={img}
-        crop={layer.crop}
+        image={mono?.image ?? img}
+        crop={crop}
         width={layer.width * area.w}
         height={(layer.width * area.w * layer.naturalHeight) / layer.naturalWidth}
       />

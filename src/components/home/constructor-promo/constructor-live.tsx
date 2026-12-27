@@ -336,6 +336,17 @@ const ConstructorLive: React.FC<Props> = ({ href }) => {
                         </span>
                       ))}
                     </div>
+                    {g.cords && (
+                      <div className={styles.over}>
+                        <div className={styles.fabric} style={{ '--mock': `url(${g.cords})` } as React.CSSProperties}>
+                          {colors.map((c, k) => (
+                            <span key={c.name} className={styles.tint} data-on={k === colorIdx || undefined} style={{ background: c.hex }} />
+                          ))}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={g.file} alt="" className={styles.shade} loading="lazy" draggable={false} />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

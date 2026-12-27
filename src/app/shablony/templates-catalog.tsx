@@ -1,9 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { rub } from '@/components/catalog/data';
 import { typograph } from '@/components/site/typograph';
+import { isLight } from '@/features/constructor/canvas/tint';
 import { TemplateOnGarment } from '@/features/constructor/ui/TemplatePreview';
-import { TEMPLATE_CATEGORIES, type PrintTemplate, type TemplateCategory } from '@/features/constructor/config/templates';
+import { TEMPLATE_CATEGORIES, type TemplateCategory } from '@/features/constructor/config/templates';
 import { KINDS, templateHref, type KindId } from './cards';
 import TemplateCard, { type CardView } from './template-card';
 import styles from './page.module.css';
@@ -11,7 +13,6 @@ import styles from './page.module.css';
 const ALL = 'Все';
 /** Повод в адресе: возврат со страницы шаблона открывает витрину с тем же фильтром. */
 const PARAM = 'povod';
-const WHITE = '#ffffff';
 
 export type CatalogCard = CardView & { kind: KindId; categories: TemplateCategory[] };
 
@@ -70,24 +71,35 @@ function Grid({ cards, titleAs }: { cards: CatalogCard[]; titleAs?: 'h2' | 'h3' 
   );
 }
 
-/** Сезонный блок: семейный новогодний набор — рисунок с именем на грудь и общая надпись на спину. */
+/** Главный подарок сезонного блока: средняя вещь, цена и кнопка — его. */
+const SEASON_MAIN = 'ny-photo-tree';
+
+/** Сезонный блок: новогодние шаблоны на вещах, каждая вещь ведёт на свой шаблон. */
 function Season({ cards }: { cards: CatalogCard[] }) {
-  if (!cards.length) return null;
-  const label = (tpl: PrintTemplate) => (tpl.side === 'back' ? 'Надпись на\u00a0спину' : 'Рисунок с\u00a0именем');
+  const main = cards.find((card) => card.slug === SEASON_MAIN);
+  if (!main) return null;
   return (
     <section className={styles.season} aria-labelledby="season-title">
       <div className={styles.seasonText}>
-        <p className={styles.seasonLabel}>Новый год</p>
-        <h2 id="season-title" className={styles.seasonTitle}>{typograph('Набор на всю семью')}</h2>
+        <h2 id="season-title" className={styles.seasonTitle}>{typograph('Новый год всей семьёй')}</h2>
         <p className={styles.seasonLead}>
-          {typograph('Каждому — рисунок с именем на грудь, всем — общая надпись на спину. Все футболки — в одной заявке.')}
+          {typograph('Собери ёлку из своих фото, впиши фамилию и имена. Каждому — своя футболка, все в одном заказе.')}
         </p>
-        <div className={styles.seasonActions}>
-          {cards.map((card) => <Link key={card.slug} href={templateHref(card.slug)} className={styles.seasonButton}>{label(card.tpl)}</Link>)}
+        <div className={styles.seasonBuy}>
+          <Link href={templateHref(main.slug)} className={styles.seasonButton}>Собрать ёлку</Link>
+          {main.price !== null && (
+            <p className={styles.seasonPrice}>
+              <span className={styles.seasonNote}>на&nbsp;футболке от</span> <span className={styles.seasonSum}>{rub(main.price)}</span>
+            </p>
+          )}
         </div>
       </div>
-      <div className={styles.seasonShirts} aria-hidden="true">
-        {cards.map((card) => <TemplateOnGarment key={card.slug} tpl={card.tpl} hex={WHITE} light onDark />)}
+      <div className={styles.seasonShirts}>
+        {cards.map((card) => (
+          <Link key={card.slug} href={templateHref(card.slug)} className={styles.seasonShirt} aria-label={card.title}>
+            <TemplateOnGarment tpl={card.tpl} shapeId={card.shape} hex={card.hex} light={isLight(card.hex)} large />
+          </Link>
+        ))}
       </div>
     </section>
   );

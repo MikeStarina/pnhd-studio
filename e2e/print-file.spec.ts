@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { dragLayer, openConstructor, orderAndSubmit, readStored, solidPng, uploadImage } from './helpers';
+import { dragLayer, layerCount, openConstructor, orderAndSubmit, readStored, solidPng, uploadImage } from './helpers';
 
 /** Рамка пикселей заданного цвета на картинке (считается в браузере через canvas). */
 async function colorBox(page: Page, png: Buffer, color: 'red' | 'blue') {
@@ -60,6 +60,57 @@ test('файл печати совпадает с превью и с разме�
   const rel = (r: typeof pr, b: typeof pr) => ({ dx: (b.cx - r.cx) / r.w, dy: (b.cy - r.cy) / r.w, bw: b.w / r.w, bh: b.h / r.w, rh: r.h / r.w });
   const [p, v] = [rel(pr, pb), rel(vr, vb)];
   for (const k of ['dx', 'dy', 'bw', 'bh', 'rh'] as const) expect(Math.abs(p[k] - v[k]), `${k}: печать ${p[k]}, превью ${v[k]}`).toBeLessThan(0.04);
+});
+
+/** Доля синих пикселей в верхней половине синего прямоугольника: единица — сверху ничего не лежит. */
+const blueFill = (page: Page, png: Buffer) => page.evaluate(async (b64) => {
+  const img = new Image();
+  img.src = `data:image/png;base64,${b64}`;
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(img, 0, 0);
+  const { data } = ctx.getImageData(0, 0, c.width, c.height);
+  const hits: Array<[number, number]> = [];
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    const i = (y * c.width + x) * 4;
+    if (data[i + 3] > 200 && data[i + 2] > 150 && data[i] < 90 && data[i + 1] < 90) hits.push([x, y]);
+  }
+  if (!hits.length) return 0;
+  const [xs, ys] = [hits.map((h) => h[0]), hits.map((h) => h[1])];
+  const edge = (list: number[], pick: (a: number, b: number) => number) => list.reduce((a, b) => pick(a, b));
+  const [x1, x2, y1, y2] = [edge(xs, Math.min), edge(xs, Math.max), edge(ys, Math.min), edge(ys, Math.max)];
+  const half = Math.floor((y2 - y1 + 1) / 2);
+  return hits.filter(([, y]) => y < y1 + half).length / ((x2 - x1 + 1) * half);
+}, png.toString('base64'));
+
+/** Шнурки худи лежат на превью поверх принта, но в файл печати не попадают; фото из шаблона — ч/б, пока клиент не вернул цвет. */
+test('худи: шнурки поверх принта только на превью, чёрно-белое фото возвращается в цвет', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
+  await page.goto('/shablony/car');
+  await page.getByRole('button', { name: 'Худи', exact: true }).click();
+  await page.getByRole('link', { name: /Открыть в\sконструкторе/ }).click();
+  await expect.poll(() => layerCount(page), { timeout: 60_000 }).toBeGreaterThan(1);
+
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: /Место под фото/ }).first().click();
+  await page.getByRole('button', { name: /Вставить своё фото/ }).first().click();
+  await (await chooser).setFiles({ name: 'blue.png', mimeType: 'image/png', buffer: solidPng(2400, 1650, [20, 20, 230]) });
+
+  const stage = async () => Buffer.from((await page.evaluate(() =>
+    (window as unknown as { Konva: { stages: Array<{ toDataURL(): string }> } }).Konva.stages[0]!.toDataURL())).split(',')[1]!, 'base64');
+  const color = page.getByRole('button', { name: 'Вернуть цвет', exact: true });
+  await expect(color).toBeVisible();
+  expect(await blueFill(page, await stage())).toBe(0);
+  await color.click();
+  await expect.poll(async () => blueFill(page, await stage())).toBeGreaterThan(0.5);
+
+  const number = await orderAndSubmit(page, { M: 1 });
+  const { file } = await readStored(number);
+  expect(await blueFill(page, (await file('print_front')).buf)).toBeGreaterThan(0.99);
+  expect(await blueFill(page, (await file('preview_0_front')).buf)).toBeLessThan(0.97);
 });
 
 /** Стороны при «В корзину» снимаются программно: файл печати каждой — в её размере, а не в размере открытой стороны. */

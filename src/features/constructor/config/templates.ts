@@ -13,7 +13,7 @@ import { artAspect, artImage, festive, photoPlaceholder, type ArtColors, type Ar
  * Шаблоны по макетам с пиксельной сеткой записаны в пикселях и переводятся в доли через px().
  * Цвета в шаблоне не хранятся: элемент помечен тоном, цвет выбирается по ткани.
  */
-export type TemplateTone = 'main' | 'accent' | 'dark' | 'white' | 'festive' | 'marker';
+export type TemplateTone = 'main' | 'accent' | 'dark' | 'white' | 'festive' | 'blue' | 'sand';
 
 /** Наклон элемента вместе с группой: поворот на deg вокруг точки (px, py). */
 type Tilt = { deg: number; px: number; py: number };
@@ -51,9 +51,9 @@ interface TplText {
 interface TplArt { kind: 'art'; art: ArtId; x: number; y: number; w: number; tilt?: Tilt }
 /** Место под фото клиента: aspect — высота в долях ширины. */
 /** С маской-словом пропорции окна считаются по буквам, aspect — только ориентир для раскладки. */
-interface TplPhoto { kind: 'photo'; x: number; y: number; w: number; aspect: number; mask?: ImageMask; tilt?: Tilt }
+interface TplPhoto { kind: 'photo'; x: number; y: number; w: number; aspect: number; mask?: ImageMask; tilt?: Tilt; mono?: boolean }
 /** Слово, в каждой букве которого — своё место под фото (буква — отдельный слой, все вместе — группа принта). */
-interface TplLetters { kind: 'letters'; text: string; font: string; bold?: boolean; x: number; y: number; w: number }
+interface TplLetters { kind: 'letters'; text: string; font: string; bold?: boolean; x: number; y: number; w: number; mono?: boolean; /** Просветы внутри букв залиты. */ solid?: boolean }
 type TplItem = TplText | TplArt | TplPhoto | TplLetters;
 
 /** Поводы витрины, как в приложении студии: один шаблон подходит к нескольким. */
@@ -81,12 +81,10 @@ export interface PrintTemplate {
 /** Слой, готовый к добавлению в дизайн: без id и стороны. */
 export type BuiltLayer = Omit<TextLayer, 'id' | 'side'> | Omit<ImageLayer, 'id' | 'side'>;
 
-const colors = (light: boolean): ArtColors => ({ ink: light ? '#111111' : '#ffffff', accent: light ? '#2f6b00' : '#99ff00', light });
-/** Синий маркер: подписи от руки на детских фото. */
-const marker = (c: ArtColors) => (c.light ? '#1f3aa8' : '#b4c4ff');
+const colors = (light: boolean): ArtColors => ({ ink: light ? '#111111' : '#ffffff', accent: light ? '#c8102e' : '#e5343d', light });
 const fill = (tone: TemplateTone, c: ArtColors) =>
   tone === 'accent' ? c.accent : tone === 'dark' ? '#111111' : tone === 'white' ? '#ffffff'
-    : tone === 'festive' ? festive(c) : tone === 'marker' ? marker(c) : c.ink;
+    : tone === 'festive' ? festive(c) : tone === 'blue' ? (c.light ? '#1d4fb8' : '#9db9ff') : tone === 'sand' ? (c.light ? '#9a6b1e' : '#d9a94e') : c.ink;
 
 /** Толщина линии контурных букв в долях кегля. */
 const HOLLOW_LINE = 0.03;
@@ -142,7 +140,8 @@ export function buildTemplate(tpl: PrintTemplate, aspect: number, light: boolean
   }
 
   return tpl.items.flatMap((it): BuiltLayer | BuiltLayer[] => {
-    if (it.kind === 'letters') return letterSlots(it.text, { fontFamily: it.font, bold: !!it.bold }, place(it.x, it.y).x, place(it.x, it.y).y * aspect, it.w * s, aspect);
+    if (it.kind === 'letters') return letterSlots(it.text, { fontFamily: it.font, bold: !!it.bold, solid: it.solid }, place(it.x, it.y).x, place(it.x, it.y).y * aspect, it.w * s, aspect)
+      .map((l) => (it.mono ? { ...l, mono: true } : l));
     const rotation = it.tilt?.deg ?? 0;
     if (it.kind === 'text') {
       const color = fill(it.tone ?? 'main', c);
@@ -168,7 +167,7 @@ export function buildTemplate(tpl: PrintTemplate, aspect: number, light: boolean
     const slotAspect = it.mask?.kind === 'text' ? maskAspect(it.mask) : it.aspect;
     return {
       kind: 'image', ...photoPlaceholder(slotAspect, !!it.mask), fileName: 'Место под фото', isVector: true, width: it.w * s, rotation, ...pos,
-      slot: slotAspect, placeholder: true, ...(it.mask ? { mask: it.mask } : null),
+      slot: slotAspect, placeholder: true, ...(it.mask ? { mask: it.mask } : null), ...(it.mono ? { mono: true } : null),
     };
   });
 }
@@ -201,41 +200,17 @@ const polaroid = (x: number, y: number, w: number, caption: string, deg = 0): Tp
   return [
     { kind: 'art', art: 'polaroid', x, y, w, tilt },
     { kind: 'photo', x: x + w * 0.07, y: y + w * 0.07, w: w * 0.86, aspect: 1, tilt },
-    { kind: 'text', text: caption, font: 'Caveat', bold: true, size: w * 0.13, cx: x + w / 2, cy: y + w * 1.065, tone: 'dark', tilt },
+    { kind: 'text', text: caption, font: MARKER, size: w * 0.1, cx: x + w / 2, cy: y + w * 1.065, tone: 'dark', tilt },
   ];
 };
 
-/** Сетка фото cols × rows: квадратные окна шириной w с просветом gap, первое — в (x, y). */
-const grid = (cols: number, rows: number, x: number, y: number, w: number, gap: number): TplItem[] =>
-  Array.from({ length: cols * rows }, (_, i): TplItem => ({
-    kind: 'photo', x: x + (i % cols) * (w + gap), y: y + Math.floor(i / cols) * (w + gap), w, aspect: 1, mask: { kind: 'shape', shape: 'rounded' },
-  }));
-
-/** Круглые фото диаметром d с центрами в точках. */
-const circles = (centers: Array<[number, number]>, d: number): TplItem[] =>
-  centers.map(([cx, cy]): TplItem => ({ kind: 'photo', x: cx - d / 2, y: cy - d / 2, w: d, aspect: 1, mask: { kind: 'shape', shape: 'circle' } }));
-
-/** n точек, равномерно расставленных по контуру сердца: ширина контура 0.8, верх — top. */
-const heartPoints = (n: number, top: number): Array<[number, number]> => {
-  const at = (t: number): [number, number] => {
-    const x = 16 * Math.sin(t) ** 3;
-    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
-    return [0.5 + (x / 16) * 0.4, top + ((12 - y) / 16) * 0.4];
-  };
-  // Параметр t идёт по контуру неравномерно: точки берём через равные отрезки длины.
-  const dense = Array.from({ length: 721 }, (_, i) => at((2 * Math.PI * i) / 720));
-  const acc = dense.reduce<number[]>((a, p, i) => [...a, i ? a[i - 1]! + Math.hypot(p[0] - dense[i - 1]![0], p[1] - dense[i - 1]![1]) : 0], []);
-  const total = acc[acc.length - 1]!;
-  return Array.from({ length: n }, (_, k) => dense[acc.findIndex((d) => d >= (total * k) / n)]!);
-};
-
 /**
- * Этикетка «Состав» (макет 600 × 820): заголовок, подзаголовок, четыре строки «название — доля»
+ * Этикетка «Состав» (макет 600 × 720): заголовок, подзаголовок, четыре строки «название — доля»
  * под линейками, предупреждение и штрихкод. rows — «Логика — 40%».
  */
 const nutritionLabel = (title: string, subtitle: string, rows: [string, string, string, string], warning: string): TplItem[] => px(600, [
   { kind: 'art', art: 'nutrition', x: 0, y: 0, w: 600 },
-  { kind: 'text', text: title, font: 'Russo One', size: 110, cx: 44, cy: 103, align: 'left', fit: 512 },
+  { kind: 'text', text: title, font: POSTER, size: 130, cx: 44, cy: 100, align: 'left', fit: 512 },
   { kind: 'text', text: subtitle, font: 'Roboto', size: 26, cx: 44, cy: 187, align: 'left', fit: 512 },
   { kind: 'text', text: 'СОСТАВ', font: 'Montserrat', bold: true, size: 24, cx: 44, cy: 261, align: 'left' },
   ...rows.flatMap((row, i): TplItem[] => {
@@ -252,44 +227,56 @@ const nutritionLabel = (title: string, subtitle: string, rows: [string, string, 
 /** Имя или отчество в несколько строк: верхняя залита, следующие контуром (формат с Pinterest). */
 const echoRows = (text: string, rows: number, top: number, bottom: number, width: number, filledLast = false): TplItem[] =>
   Array.from({ length: rows }, (_, i): TplItem => ({
-    kind: 'text', text, font: 'Russo One', size: 0, cx: width / 2, cy: 0, fit: width - 40, link: 'echo', block: { top, bottom },
+    kind: 'text', text, font: 'Montserrat', bold: true, size: 0, cx: width / 2, cy: 0, fit: width - 40, link: 'echo', block: { top, bottom },
     ...(i === 0 || (filledLast && i === rows - 1) ? null : { hollow: true }),
   }));
 
 /** Парная надпись: сердце, слово в две строки и дата. */
 const pairPrint = (text: string): TplItem[] => [
-  { kind: 'art', art: 'heart', x: 0.42, y: 0, w: 0.16 },
-  { kind: 'text', text, font: 'Russo One', size: 0.17, cx: 0.5, cy: 0.37, lineHeight: 1.05 },
-  { kind: 'text', text: 'вместе с 2019 года', font: 'Caveat', bold: true, size: 0.085, cx: 0.5, cy: 0.64, tone: 'accent' },
+  { kind: 'art', art: 'scribbleHeart', x: 0.42, y: 0, w: 0.16 },
+  { kind: 'text', text, font: POSTER, size: 0.27, cx: 0.5, cy: 0.37, lineHeight: 0.85 },
+  { kind: 'text', text: 'вместе с 2019 года', font: MARKER, size: 0.085, cx: 0.5, cy: 0.64, tone: 'accent' },
 ];
 
 /** Новогодний рисунок и имя прописью под ним: принт на грудь для семейного набора. */
 const nameBadge = (id: string, variant: string, art: ArtId, name: string): PrintTemplate => ({
-  id, title: `${variant} с именем`, group: { id: 'ny-badge', title: 'Новогодний рисунок с именем', variant }, categories: ['Новый год'], maxCm: 16, height: 0.78, ink: { w: 0.61, h: 0.74 },
+  id, title: `${variant} с именем`, group: { id: 'ny-badge', title: 'Рисунок с именем', variant }, categories: ['Новый год'], maxCm: 20, height: 0.78, ink: { w: 0.61, h: 0.74 },
   items: [
     { kind: 'art', art, x: 0.24, y: 0, w: 0.52 },
-    { kind: 'text', text: name, font: 'Marck Script', size: 0.24, cx: 0.5, cy: 0.64, fit: 1, tone: 'festive' },
+    { kind: 'text', text: name, font: MARKER, size: 0.2, cx: 0.5, cy: 0.71, fit: 0.86, tone: 'festive' },
   ],
 });
 
-/** Детское фото и подпись маркером: строка над фото и крупная строка под ним. */
-const kidPhoto = (id: string, variant: string, top: string, bottom: string): PrintTemplate => ({
-  id, title: `Детское фото: ${variant.toLowerCase()}`, group: { id: 'kid-photo', title: 'Детское фото с подписью', variant }, categories: ['Друзьям', 'Праздник'], height: 1.08, ink: { w: 0.83, h: 1.05 },
-  items: [
-    { kind: 'text', text: top, font: 'Caveat', bold: true, size: 0.085, cx: 0.22, cy: 0.12, align: 'left', fit: 0.7, lineHeight: 1.05, tone: 'marker', tilt: { deg: -2, px: 0.5, py: 0.12 } },
-    { kind: 'photo', x: 0.1, y: 0.27, w: 0.8, aspect: 0.66, tilt: { deg: 2, px: 0.5, py: 0.53 } },
-    { kind: 'text', text: bottom, font: 'Caveat', bold: true, size: 0.12, cx: 0.1, cy: 0.95, align: 'left', fit: 0.8, lineHeight: 1, tone: 'marker', tilt: { deg: -2, px: 0.5, py: 0.95 } },
-  ],
-});
+/** Плакатный узкий шрифт и шрифт маркера: ими набраны почти все принты с фото. */
+const POSTER = 'Sofia Sans Extra Condensed';
+const MARKER = 'Shantell Sans';
 
-/** Два детских фото рядом, у каждого своя подпись маркером. */
+/** Детское фото на бумажной карточке под скотчем, подписи мелками заходят на снимок. */
+const kidPhoto = (id: string, variant: string, top: string, bottom: string, doodle: ArtId): PrintTemplate => {
+    return {
+    id, title: `Детское фото: ${variant.toLowerCase()}`, group: { id: 'kid-photo', title: 'Детское фото с подписью', variant }, categories: ['Друзьям', 'Праздник'], height: 1.36,
+    items: [
+      { kind: 'art', art: 'print', x: 0.09, y: 0.19, w: 0.82 },
+      { kind: 'photo', x: 0.13, y: 0.23, w: 0.74, aspect: 0.99 },
+      { kind: 'art', art: 'tape', x: 0.02, y: 0.2, w: 0.28, tilt: { deg: -24, px: 0.16, py: 0.24 } },
+      { kind: 'art', art: 'tape', x: 0.72, y: 0.9, w: 0.26, tilt: { deg: -18, px: 0.85, py: 0.94 } },
+      { kind: 'text', text: top, font: MARKER, size: 0.18, cx: 0.47, cy: 0.1, fit: 0.9, tone: 'blue' },
+      { kind: 'text', text: bottom, font: MARKER, size: 0.14, cx: 0.5, cy: 1.18, fit: 0.96, lineHeight: 0.95, tone: 'accent' },
+      { kind: 'art', art: doodle, x: 0.83, y: 0.15, w: 0.17 },
+      { kind: 'art', art: 'scribbleHeart', x: 0, y: 0.92, w: 0.12 },
+    ],
+  };
+};
+
+/** Два снимка из детства на карточках внахлёст, подпись — на поле карточки. */
 const kidPhotoPair = (id: string, variant: string, left: string, right: string): PrintTemplate => ({
-  id, title: `Два фото: ${variant.toLowerCase()}`, group: { id: 'kid-photo-pair', title: 'Два детских фото с подписями', variant }, categories: ['Друзьям', 'Праздник'], height: 0.86,
-  items: ([[0.02, left, -3], [0.54, right, 3]] as const).flatMap(([x, caption, deg]): TplItem[] => {
-    const tilt: Tilt = { deg, px: x + 0.22, py: 0.26 };
+  id, title: `Два фото: ${variant.toLowerCase()}`, group: { id: 'kid-photo-pair', title: 'Два детских фото с подписями', variant }, categories: ['Паре', 'Друзьям', 'Праздник'], height: 0.82, ink: { w: 1.042, h: 0.722 },
+  items: ([[0, 0.04, left, -4], [0.485, 0.11, right, 4]] as const).flatMap(([x, y, caption, deg]): TplItem[] => {
+    const tilt: Tilt = { deg, px: x + 0.258, py: y + 0.31 };
     return [
-      { kind: 'photo', x, y: 0, w: 0.44, aspect: 1.2, tilt },
-      { kind: 'text', text: caption, font: 'Caveat', bold: true, size: 0.085, cx: x + 0.22, cy: 0.72, fit: 0.42, lineHeight: 1, tone: 'marker' },
+      { kind: 'art', art: 'polaroid', x, y, w: 0.515, tilt },
+      { kind: 'photo', x: x + 0.036, y: y + 0.036, w: 0.443, aspect: 1, tilt },
+      { kind: 'text', text: caption, font: MARKER, size: 0.044, cx: x + 0.258, cy: y + 0.548, fit: 0.41, lineHeight: 0.95, tone: 'dark', tilt },
     ];
   }),
 });
@@ -303,34 +290,61 @@ export const TEMPLATES: PrintTemplate[] = [
   nameBadge('ny-tree', 'Ёлка', 'tree', 'Маша'),
   nameBadge('ny-mitten', 'Варежка', 'mitten', 'Ваня'),
   {
-    id: 'ny-family-back', title: 'Семья, Новый год 2027: на спину', categories: ['Новый год'], side: 'back', height: 0.95,
+    id: 'ny-family-back', title: 'Новогодняя банда', categories: ['Новый год'], side: 'back', height: 1.3,
     items: [
-      { kind: 'art', art: 'checker', x: 0, y: 0, w: 1 },
-      { kind: 'text', text: 'СЕМЬЯ ИВАНОВЫХ', font: 'Montserrat', bold: true, size: 0.07, cx: 0.5, cy: 0.2, fit: 0.72, tone: 'festive' },
-      { kind: 'text', text: 'Новый год', font: 'Lobster', size: 0.16, cx: 0.5, cy: 0.35, fit: 0.72, tone: 'festive' },
-      ...(['gingerbread', 'deer', 'tree', 'mitten'] as const).map((art, i): TplItem => ({ kind: 'art', art, x: 0.18 + i * 0.165, y: 0.47, w: 0.15 })),
-      { kind: 'art', art: 'snowflake', x: 0.33, y: 0.705, w: 0.05 },
-      { kind: 'text', text: '2027', font: 'Montserrat', bold: true, size: 0.08, cx: 0.5, cy: 0.73, tone: 'festive' },
-      { kind: 'art', art: 'snowflake', x: 0.62, y: 0.705, w: 0.05 },
+      { kind: 'art', art: 'xmasSheet', x: 0, y: 0, w: 1 },
+      { kind: 'text', text: 'НОВОГОДНЯЯ', font: POSTER, size: 0.17, cx: 0.5, cy: 0.42, fit: 0.52, tone: 'festive' },
+      { kind: 'text', text: 'БАНДА', font: POSTER, size: 0.32, cx: 0.5, cy: 0.58, fit: 0.5, tone: 'festive' },
+      { kind: 'text', text: 'Семья Ивановых', font: MARKER, size: 0.06, cx: 0.5, cy: 0.75, fit: 0.44, tone: 'festive' },
+      { kind: 'text', text: '2027', font: MARKER, size: 0.075, cx: 0.5, cy: 0.83, tone: 'festive' },
+      { kind: 'text', text: 'мандарины, салаты, салюты', font: MARKER, size: 0.06, cx: 0.5, cy: 1.255, fit: 0.9, tone: 'festive' },
+    ],
+  },
+  {
+    id: 'ny-photo-tree', title: 'Ёлка из фото', categories: ['Новый год', 'Маме', 'Папе'], height: 1.5,
+    items: [
+      { kind: 'art', art: 'bow', x: 0.37, y: 0, w: 0.26 },
+      ...([
+        [0.34, 0.13, 3, 'cardGold'], [0.18, 0.44, -4, 'cardRed'], [0.5, 0.45, 4, 'cardGreen'],
+        [0.02, 0.76, 3, 'cardBlue'], [0.34, 0.78, -3, 'cardGold'], [0.66, 0.76, 5, 'cardRed'],
+      ] as const).flatMap(([x, y, deg, card]): TplItem[] => {
+        const tilt: Tilt = { deg, px: x + 0.16, py: y + 0.19 };
+        return [
+          { kind: 'art', art: card, x, y, w: 0.32, tilt },
+          { kind: 'photo', x: x + 0.0224, y: y + 0.0224, w: 0.2752, aspect: 1, tilt },
+        ];
+      }),
+      { kind: 'art', art: 'spark', x: 0.14, y: 0.24, w: 0.07 },
+      { kind: 'art', art: 'spark', x: 0.8, y: 0.2, w: 0.09 },
+      { kind: 'art', art: 'spark', x: 0.04, y: 0.56, w: 0.05 },
+      { kind: 'art', art: 'spark', x: 0.9, y: 0.56, w: 0.05 },
+      { kind: 'text', text: 'С НОВЫМ ГОДОМ', font: POSTER, size: 0.24, cx: 0.5, cy: 1.27, fit: 0.98, tone: 'accent' },
+      { kind: 'text', text: 'ИВАНОВЫ, 2027', font: 'Montserrat', bold: true, size: 0.045, cx: 0.5, cy: 1.45 },
     ],
   },
 
   // ─── Детское фото с подписью ───
-  kidPhoto('kid-coffee', 'До кофе', 'ЭТО Я ДО КОФЕ.\nМНОГО ЛЕТ НАЗАД', 'С ТЕХ ПОР НИЧЕГО\nНЕ ИЗМЕНИЛОСЬ'),
-  kidPhoto('kid-character', 'Характер', 'ХАРАКТЕР\nСФОРМИРОВАН', 'В ПЕСОЧНИЦЕ.\nПРЕТЕНЗИИ ТУДА'),
-  kidPhoto('kid-monday', 'Понедельник', 'ТУТ Я ЕЩЁ\nНЕ ЗНАЮ,', 'ЧТО ТАКОЕ\nПОНЕДЕЛЬНИК'),
-  kidPhoto('kid-plan', 'План на день', 'МОЙ ПЛАН\nНА ДЕНЬ:', 'КАША, МУЛЬТИК,\nТИХИЙ ЧАС'),
-  kidPhotoPair('kid-nap', 'Тихий час', 'ТИХИЙ ЧАС —\nНАКАЗАНИЕ', 'ТИХИЙ ЧАС —\nМЕЧТА'),
-  kidPhotoPair('kid-grow-up', 'Скорее вырасти', 'ХОЧУ СКОРЕЕ\nВЫРАСТИ', 'МОЖНО\nОБРАТНО?'),
+  kidPhoto('kid-coffee', 'До кофе', 'ЭТО Я ДО КОФЕ', 'с тех пор ничего\nне изменилось', 'sun'),
+  kidPhoto('kid-character', 'Характер', 'ХАРАКТЕР', 'сформирован\nв песочнице', 'crown'),
+  kidPhoto('kid-monday', 'Понедельник', 'Я ЕЩЁ НЕ ЗНАЮ', 'что такое\nпонедельник', 'scribbleStar'),
+  kidPhoto('kid-plan', 'План на день', 'ПЛАН НА ДЕНЬ', 'каша, мультик,\nтихий час', 'sun'),
+  kidPhotoPair('kid-nap', 'Он и она', 'уже тогда был\nсерьёзным', 'уже тогда знала,\nчто он мой'),
+  kidPhotoPair('kid-grow-up', 'Скорее вырасти', 'хочу скорее\nвырасти', 'можно\nобратно?'),
 
   // ─── Фото и буквы ───
   {
-    id: 'papa-letters', title: 'Папа из фото', categories: ['Папе'], height: 0.25,
-    items: [{ kind: 'letters', text: 'ПАПА', font: 'Unbounded', bold: true, x: 0.02, y: 0, w: 0.96 }],
+    id: 'papa-letters', title: 'Папа из фото', categories: ['Папе'], height: 0.62,
+    items: [
+      { kind: 'letters', text: 'ПАПА', font: POSTER, x: 0.03, y: 0.03, w: 0.94, mono: true, solid: true },
+      { kind: 'text', text: 'ЛУЧШИЙ НА СВЕТЕ', font: 'Montserrat', bold: true, size: 0.08, cx: 0.5, cy: 0.47, fit: 0.86, tone: 'accent' },
+    ],
   },
   {
-    id: 'photo-each-letter', title: 'Мама из фото', categories: ['Маме'], height: 0.25,
-    items: [{ kind: 'letters', text: 'МАМА', font: 'Unbounded', bold: true, x: 0.02, y: 0, w: 0.96 }],
+    id: 'photo-each-letter', title: 'Мама из фото', categories: ['Маме'], height: 0.6,
+    items: [
+      { kind: 'letters', text: 'МАМА', font: POSTER, x: 0.03, y: 0.03, w: 0.94, mono: true, solid: true },
+      { kind: 'text', text: 'САМАЯ ЛЮБИМАЯ', font: 'Montserrat', bold: true, size: 0.085, cx: 0.5, cy: 0.45, fit: 0.86, tone: 'accent' },
+    ],
   },
   {
     // Макет 712 × 994: отчество в три строки, под ним детское фото, слева имя, штрихкод и дата, справа фраза.
@@ -345,12 +359,29 @@ export const TEMPLATES: PrintTemplate[] = [
     ]),
   },
   {
-    id: 'polaroid', title: 'Полароид', categories: ['Паре', 'Друзьям', 'Маме'], height: 1.02,
-    items: polaroid(0.1, 0.03, 0.8, 'лучший день', -4),
+    id: 'polaroid', title: 'Полароид', categories: ['Паре', 'Друзьям', 'Маме'], height: 1.2, ink: { w: 0.88, h: 1.056 },
+    items: polaroid(0.06, 0.05, 0.88, 'лучший день', 0),
   },
   {
-    id: 'polaroid-duo', title: 'Полароид для двоих', categories: ['Паре', 'Друзьям'], height: 0.6,
-    items: [...polaroid(0.02, 0.01, 0.46, 'мы'), ...polaroid(0.52, 0.01, 0.46, 'навсегда')],
+    // Два снимка внахлёст, дата пропись поверх обоих.
+    id: 'two-photos', title: 'Два фото и дата', categories: ['Паре', 'Друзьям'], height: 1.12,
+    items: [
+      { kind: 'art', art: 'print', x: 0, y: 0.02, w: 0.62, tilt: { deg: -5, px: 0.3, py: 0.32 } },
+      { kind: 'photo', x: 0.025, y: 0.045, w: 0.57, aspect: 1, tilt: { deg: -5, px: 0.3, py: 0.32 } },
+      { kind: 'art', art: 'print', x: 0.37, y: 0.45, w: 0.62, tilt: { deg: 4, px: 0.68, py: 0.76 } },
+      { kind: 'photo', x: 0.395, y: 0.475, w: 0.57, aspect: 1, mono: true, tilt: { deg: 4, px: 0.68, py: 0.76 } },
+      { kind: 'text', text: 'НАШЕ\nЛЕТО', font: POSTER, size: 0.2, cx: 0.17, cy: 0.88, fit: 0.36, lineHeight: 0.9, tone: 'accent' },
+      { kind: 'text', text: '21.06', font: POSTER, size: 0.2, cx: 0.81, cy: 0.3, fit: 0.34, tone: 'accent' },
+    ],
+  },
+  {
+    // Слово крупной антиквой, под ним четыре узких кадра встык.
+    id: 'best-dad', title: 'Папа и четыре кадра', categories: ['Папе', 'Друзьям'], height: 1.22,
+    items: [
+      { kind: 'text', text: 'П А П А', font: 'Playfair Display', bold: true, size: 0.4, cx: 0.5, cy: 0.16, fit: 0.98, tone: 'sand' },
+      ...[0, 1, 2, 3].map((i): TplItem => ({ kind: 'photo', x: i * 0.2525, y: 0.31, w: 0.2425, aspect: 3, mono: true })),
+      { kind: 'text', text: 'на этой должности с 2015 года', font: 'Playfair Display', size: 0.06, cx: 0.5, cy: 1.13, fit: 0.98 },
+    ],
   },
   {
     // Макет 600 × 900: обложка, название и сердце, исполнитель, полоса со временем, кнопки.
@@ -367,150 +398,135 @@ export const TEMPLATES: PrintTemplate[] = [
     ]),
   },
   {
-    // Макет 600 × 780: круглое фото, кличка, подпись и лапка.
-    id: 'pet', title: 'Питомец', categories: ['Питомцы', 'Друзьям'], height: 780 / 600,
-    items: px(600, [
-      { kind: 'photo', x: 60, y: 30, w: 480, aspect: 1, mask: { kind: 'shape', shape: 'circle' } },
-      { kind: 'text', text: 'БАРСИК', font: 'Russo One', size: 96, cx: 300, cy: 590, fit: 540 },
-      { kind: 'text', text: 'Главный в доме', font: 'Roboto', size: 30, cx: 300, cy: 678, fit: 520 },
-      { kind: 'art', art: 'paw', x: 270, y: 708, w: 60 },
-    ]),
-  },
-  {
-    id: 'photo-letters', title: 'Фото сквозь слово', categories: ['Маме', 'Паре'], height: 0.46,
+    // Кличка во всю ширину, снимок аркой заходит на буквы, подпись — поверх снимка.
+    id: 'pet', title: 'Питомец', categories: ['Питомцы', 'Друзьям'], height: 1.36,
     items: [
-      { kind: 'photo', x: 0.02, y: 0, w: 0.96, aspect: 0.24, mask: { kind: 'text', text: 'МАМА', fontFamily: 'Rubik Mono One', bold: false } },
-      { kind: 'text', text: 'самая любимая', font: 'Caveat', bold: true, size: 0.1, cx: 0.5, cy: 0.37, tone: 'accent' },
+      { kind: 'text', text: 'БАРСИК', font: POSTER, size: 0.6, cx: 0.5, cy: 0.2, fit: 1 },
+      { kind: 'photo', x: 0.14, y: 0.3, w: 0.72, aspect: 1.15, mono: true, mask: { kind: 'shape', shape: 'arch' } },
+      { kind: 'text', text: 'ГЛАВНЫЙ В ДОМЕ', font: POSTER, size: 0.2, cx: 0.5, cy: 1.08, fit: 1, tone: 'accent' },
+      { kind: 'text', text: 'НА ДИВАНЕ С 2019 ГОДА', font: 'Montserrat', bold: true, size: 0.045, cx: 0.5, cy: 1.3 },
     ],
   },
   {
-    id: 'photo-heart', title: 'Фото с сердцем', categories: ['Паре', 'Маме'], height: 1.1, ink: { w: 0.76, h: 0.97 },
+    // Три кадра разной ширины встык, над ними обращение, под ними письмо и подпись.
+    id: 'mom-letter', title: 'Письмо маме', categories: ['Маме', 'Паре'], height: 0.96,
     items: [
-      { kind: 'photo', x: 0.12, y: 0, w: 0.76, aspect: 0.82, mask: { kind: 'shape', shape: 'rounded' } },
-      { kind: 'text', text: 'люблю тебя', font: 'Caveat', bold: true, size: 0.12, cx: 0.5, cy: 0.74 },
-      { kind: 'art', art: 'heart', x: 0.44, y: 0.86, w: 0.12 },
+      { kind: 'text', text: 'Мамуля, спасибо тебе', font: 'Playfair Display', bold: true, size: 0.08, cx: 0.01, cy: 0.07, align: 'left', fit: 0.9, tone: 'accent' },
+      { kind: 'photo', x: 0, y: 0.16, w: 0.26, aspect: 0.48 / 0.26, mono: true },
+      { kind: 'photo', x: 0.27, y: 0.16, w: 0.46, aspect: 0.48 / 0.46, mono: true },
+      { kind: 'photo', x: 0.74, y: 0.16, w: 0.26, aspect: 0.48 / 0.26, mono: true },
+      { kind: 'text', text: 'За тёплые руки, за вечерние разговоры на кухне\nи за то, что всегда ждёшь меня домой.', font: 'Playfair Display', size: 0.045, cx: 0.01, cy: 0.73, align: 'left', fit: 0.98, lineHeight: 1.35 },
+      { kind: 'text', text: 'твоя Аня', font: MARKER, size: 0.07, cx: 0.99, cy: 0.88, align: 'right', tone: 'accent' },
     ],
   },
   {
-    id: 'best-dad', title: 'Лучший папа', categories: ['Папе'], height: 1.3,
+    id: 'poster', title: 'Афиша', categories: ['Друзьям', 'Праздник'], height: 1.5,
     items: [
-      { kind: 'text', text: 'ЛУЧШИЙ ПАПА', font: 'Russo One', size: 0.1, cx: 0.5, cy: 0.12, arc: 55 },
-      { kind: 'photo', x: 0.18, y: 0.24, w: 0.64, aspect: 1.2 },
-      { kind: 'text', text: 'на свете с 2015 года', font: 'Caveat', bold: true, size: 0.08, cx: 0.5, cy: 1.12, tone: 'accent' },
-    ],
-  },
-  {
-    id: 'polaroid-trio', title: 'Три снимка', categories: ['Друзьям'], height: 0.72,
-    items: [...polaroid(0.02, 0.14, 0.4, 'лето', -9), ...polaroid(0.58, 0.14, 0.4, 'мы', 9), ...polaroid(0.3, 0.06, 0.4, 'море', 2)],
-  },
-  {
-    id: 'film', title: 'Фотоплёнка', categories: ['Друзьям', 'Паре'], height: 1.56,
-    items: [
-      { kind: 'art', art: 'film', x: 0.25, y: 0, w: 0.5 },
-      ...[12, 70, 128].map((y): TplItem => ({ kind: 'photo', x: 0.25 + (0.5 * 8) / 60, y: (0.5 * y) / 60, w: (0.5 * 44) / 60, aspect: 46 / 44 })),
-    ],
-  },
-  {
-    id: 'photo-strips', title: 'Фото-полосы', categories: ['Друзьям', 'Паре'], height: 1.14, ink: { w: 0.8, h: 1.1 },
-    items: [
-      { kind: 'photo', x: 0.1, y: 0, w: 0.8, aspect: 1.2, mask: { kind: 'strips', count: 5, gap: 0.035 } },
-      { kind: 'text', text: 'лучшие моменты', font: 'Montserrat', bold: true, size: 0.055, cx: 0.5, cy: 1.07 },
-    ],
-  },
-  {
-    id: 'poster', title: 'Афиша', categories: ['Друзьям', 'Праздник'], height: 1.42,
-    items: [
-      { kind: 'photo', x: 0.08, y: 0, w: 0.84, aspect: 1.15 },
-      { kind: 'text', text: 'ЛЕГЕНДА', font: 'Unbounded', bold: true, size: 0.125, cx: 0.5, cy: 1.09 },
-      { kind: 'art', art: 'rule', x: 0.08, y: 1.19, w: 0.84 },
-      { kind: 'text', text: 'ограниченный выпуск, 1 из 1', font: 'Montserrat', size: 0.042, cx: 0.5, cy: 1.26, tone: 'accent' },
-      { kind: 'art', art: 'barcode', x: 0.33, y: 1.32, w: 0.34 },
+      { kind: 'text', text: 'ВЫПУСК № 1', font: 'Montserrat', bold: true, size: 0.042, cx: 0, cy: 0.03, align: 'left' },
+      { kind: 'text', text: '2026', font: 'Montserrat', bold: true, size: 0.042, cx: 1, cy: 0.03, align: 'right' },
+      { kind: 'photo', x: 0, y: 0.08, w: 1, aspect: 1.08, mono: true },
+      { kind: 'text', text: 'ЛЕГЕНДЫ', font: POSTER, size: 0.6, cx: 0.5, cy: 1.18, fit: 1, tone: 'accent' },
+      { kind: 'art', art: 'barcode', x: 0, y: 1.4, w: 0.36 },
+      { kind: 'text', text: 'ПИТЕР, КРЫШИ,\nБЕЛЫЕ НОЧИ', font: 'Montserrat', bold: true, size: 0.04, cx: 1, cy: 1.44, align: 'right', lineHeight: 1.2 },
     ],
   },
 
   // ─── Коллажи ───
   {
-    id: 'collage-4', title: 'Коллаж из 4 фото', categories: ['Друзьям', 'Паре'], height: 1.18, ink: { w: 0.9, h: 1.14 },
+    id: 'collage-6', title: 'Шесть фото и слово', categories: ['Паре', 'Друзьям'], height: 1.5,
     items: [
-      ...grid(2, 2, 0.05, 0, 0.43, 0.04),
-      { kind: 'text', text: 'ЛЕТО 2026', font: 'Russo One', size: 0.1, cx: 0.5, cy: 1.0 },
-      { kind: 'text', text: 'лучшая компания', font: 'Caveat', bold: true, size: 0.075, cx: 0.5, cy: 1.11, tone: 'accent' },
+      { kind: 'text', text: 'ДЕВУШКА', font: POSTER, size: 0.6, cx: 0.5, cy: 0.17, fit: 1 },
+      ...Array.from({ length: 6 }, (_, i): TplItem => ({ kind: 'photo', x: (i % 2) * 0.505, y: 0.33 + Math.floor(i / 2) * 0.32, w: 0.495, aspect: 0.31 / 0.495, mono: true })),
+      { kind: 'text', text: 'МОЕЙ МЕЧТЫ', font: POSTER, size: 0.24, cx: 0.5, cy: 1.4, fit: 0.92, tone: 'accent' },
     ],
   },
   {
-    id: 'collage-9', title: 'Коллаж из 9 фото', categories: ['Друзьям', 'Выпускной', 'Команда'], height: 1.15,
+    // Пять кадров столбиком, в каждом по букве.
+    id: 'photo-strips', title: 'Кадры с буквами', categories: ['Паре', 'Друзьям'], height: 1.5, ink: { w: 0.8, h: 1.5 },
+    items: [...'ЛЮБЛЮ'].flatMap((ch, i): TplItem[] => [
+      { kind: 'photo', x: 0.1, y: i * 0.302, w: 0.8, aspect: 0.292 / 0.8, mono: true },
+      { kind: 'text', text: ch, font: POSTER, size: 0.32, cx: 0.5, cy: 0.146 + i * 0.302, tone: 'accent' },
+    ]),
+  },
+  {
+    id: 'film', title: 'Фотоплёнка', categories: ['Друзьям', 'Паре'], height: 1.56,
     items: [
-      ...grid(3, 3, 0.04, 0, 0.29, 0.025),
-      { kind: 'text', text: 'НАША КОМАНДА', font: 'Oswald', bold: true, size: 0.09, cx: 0.5, cy: 1.0 },
-      { kind: 'text', text: 'сезон 2026', font: 'Montserrat', size: 0.045, cx: 0.5, cy: 1.1, tone: 'accent' },
+      { kind: 'art', art: 'film', x: 0.08, y: 0, w: 0.5 },
+      ...[12, 70, 128].map((y): TplItem => ({ kind: 'photo', x: 0.08 + (0.5 * 8) / 60, y: (0.5 * y) / 60, w: (0.5 * 44) / 60, aspect: 46 / 44, mono: true })),
+      { kind: 'text', text: 'ВМЕСТЕ', font: POSTER, size: 0.9, cx: 0.79, cy: 0.775, fit: 1.54, tilt: { deg: 90, px: 0.79, py: 0.775 } },
+    ],
+  },
+  {
+    id: 'polaroid-trio', title: 'Три снимка', categories: ['Друзьям'], height: 0.86, ink: { w: 1.03, h: 0.667 },
+    items: [...polaroid(0.02, 0.17, 0.4, 'лето', -9), ...polaroid(0.58, 0.17, 0.4, 'мы', 9), ...polaroid(0.3, 0.06, 0.4, 'море', 2),
+      { kind: 'art', art: 'tape', x: 0.4, y: 0.02, w: 0.2, tilt: { deg: -5, px: 0.5, py: 0.05 } }],
+  },
+  {
+    id: 'collage-9', title: 'Коллаж из 9 фото', categories: ['Друзьям', 'Выпускной', 'Команда'], height: 1.36,
+    items: [
+      ...Array.from({ length: 9 }, (_, i): TplItem => ({ kind: 'photo', x: (i % 3) * 0.336, y: Math.floor(i / 3) * 0.336, w: 0.328, aspect: 1, mono: true })),
+      { kind: 'text', text: 'НАША КОМАНДА', font: POSTER, size: 0.4, cx: 0.5, cy: 1.14, fit: 1 },
+      { kind: 'text', text: 'СЕЗОН 2026', font: 'Montserrat', bold: true, size: 0.045, cx: 0.5, cy: 1.32, tone: 'accent' },
     ],
   },
   {
     id: 'collage-heart', title: 'Сердце из фото', categories: ['Паре', 'Маме'], height: 1.02,
     items: [
-      ...circles(heartPoints(14, 0.1), 0.15),
-      { kind: 'text', text: 'мы', font: 'Caveat', bold: true, size: 0.16, cx: 0.5, cy: 0.42, tone: 'accent' },
-      { kind: 'text', text: 'с 2019 года', font: 'Montserrat', bold: true, size: 0.045, cx: 0.5, cy: 0.98 },
+      ...['XX.XX', 'XXXXX', '.XXX.', '..X..'].flatMap((row, y) => [...row].flatMap((ch, x): TplItem[] => (ch === 'X' ? [{ kind: 'photo', x: x * 0.202, y: y * 0.202, w: 0.192, aspect: 1, mono: true }] : []))),
+      { kind: 'text', text: 'НАМ ПЯТЬ ЛЕТ', font: POSTER, size: 0.24, cx: 0.5, cy: 0.92, fit: 1, tone: 'accent' },
     ],
   },
   {
-    id: 'collage-circle', title: 'Круг из фото', categories: ['Друзьям', 'Праздник'], height: 1,
+    id: 'collage-digits', title: 'Год рождения из фото', categories: ['Праздник', 'Папе', 'Маме'], height: 0.74, ink: { w: 0.98, h: 0.616 },
     items: [
-      { kind: 'photo', x: 0.3, y: 0.3, w: 0.4, aspect: 1, mask: { kind: 'shape', shape: 'circle' } },
-      ...circles(Array.from({ length: 8 }, (_, i): [number, number] => [0.5 + 0.39 * Math.sin((i * Math.PI) / 4), 0.5 - 0.39 * Math.cos((i * Math.PI) / 4)]), 0.18),
-    ],
-  },
-  {
-    id: 'collage-digits', title: 'Цифры из фото', categories: ['Праздник'], height: 0.72,
-    items: [
-      { kind: 'letters', text: '30', font: 'Rubik Mono One', x: 0.08, y: 0, w: 0.84 },
-      { kind: 'text', text: 'с днём рождения', font: 'Lobster', size: 0.09, cx: 0.5, cy: 0.65, tone: 'accent' },
+      { kind: 'letters', text: '1996', font: POSTER, x: 0.01, y: 0, w: 0.98 },
+      { kind: 'text', text: 'родом из детства', font: MARKER, size: 0.1, cx: 0.5, cy: 0.58, fit: 0.86, tone: 'accent' },
     ],
   },
 
   // ─── Этикетки «Состав» ───
   {
-    id: 'label', title: 'Выпускник', categories: ['Выпускной'], height: 820 / 600,
+    id: 'label', title: 'Выпускник', categories: ['Выпускной'], height: 720 / 600,
     items: nutritionLabel('ВЫПУСКНИК', 'Лимитированная серия 2026', ['Знания — 30%', 'Нервы — 25%', 'Кофе — 25%', 'Удача — 20%'],
       'Хранить вдали от экзаменов.\nГоден до сентября.'),
   },
   {
-    id: 'label-coder', title: 'Программист', categories: ['Хобби и работа'], height: 820 / 600,
+    id: 'label-coder', title: 'Программист', categories: ['Хобби и работа'], height: 720 / 600,
     items: nutritionLabel('ПРОГРАММИСТ', 'Работает на кофе и дедлайнах', ['Логика — 40%', 'Кофе — 30%', 'Терпение — 20%', 'Магия — 10%'],
       'Не беспокоить во время сборки проекта.'),
   },
   {
-    id: 'label-doctor', title: 'Доктор', categories: ['Хобби и работа'], height: 820 / 600,
+    id: 'label-doctor', title: 'Доктор', categories: ['Хобби и работа'], height: 720 / 600,
     items: nutritionLabel('ДОКТОР', 'Лечит словом и делом', ['Знания — 40%', 'Терпение — 30%', 'Кофе — 20%', 'Почерк — 10%'],
       'Принимать по назначению.'),
   },
   {
-    id: 'label-runner', title: 'Бегун', categories: ['Хобби и работа'], height: 820 / 600,
+    id: 'label-runner', title: 'Бегун', categories: ['Хобби и работа'], height: 720 / 600,
     items: nutritionLabel('БЕГУН', 'Километры вместо выходных', ['Выносливость — 40%', 'Упрямство — 30%', 'Кроссовки — 20%', 'Музыка — 10%'],
       'Не останавливать на дистанции.'),
   },
   {
-    id: 'label-introvert', title: 'Интроверт', categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
+    id: 'label-introvert', title: 'Интроверт', categories: ['Друзьям', 'Хобби и работа'], height: 720 / 600,
     items: nutritionLabel('ИНТРОВЕРТ', 'Заряжается в тишине', ['Мысли — 40%', 'Книги — 30%', 'Плед — 20%', 'Люди — 10%'],
       'Беспокоить только по переписке.'),
   },
   {
-    id: 'zodiac', title: 'Знак зодиака', categories: ['Друзьям', 'Хобби и работа'], height: 820 / 600,
+    id: 'zodiac', title: 'Знак зодиака', categories: ['Друзьям', 'Хобби и работа'], height: 720 / 600,
     items: nutritionLabel('ЛЕВ', '23 июля — 22 августа', ['Харизма — 40%', 'Уверенность — 30%', 'Щедрость — 20%', 'Драма — 10%'],
       'Требует восхищения ежедневно.'),
   },
   {
-    // Макет 600 × 660: фото машины, модель крупно и три строки характеристик под линейками.
-    id: 'car', title: 'Автомобильный', categories: ['Хобби и работа', 'Папе'], height: 660 / 600,
-    items: px(600, [
-      { kind: 'photo', x: 40, y: 20, w: 520, aspect: 0.62, mask: { kind: 'shape', shape: 'rounded' } },
-      { kind: 'text', text: 'ВАЗ 2101', font: 'Russo One', size: 90, cx: 40, cy: 410, align: 'left', fit: 520 },
-      ...[['Год выпуска', '1978'], ['Пробег', '300 000 км'], ['Любовь', '100%']].flatMap(([name, value], i): TplItem[] => [
-        { kind: 'text', text: name!, font: 'Roboto', size: 26, cx: 40, cy: 490 + i * 56, align: 'left' },
-        { kind: 'text', text: value!, font: 'Montserrat', bold: true, size: 26, cx: 560, cy: 490 + i * 56, align: 'right' },
-        { kind: 'art', art: 'rule', x: 40, y: 516 + i * 56, w: 520 },
+    // Снимок машины, модель крупно поверх нижнего края и три строки характеристик под линейками.
+    id: 'car', title: 'Автомобильный', categories: ['Хобби и работа', 'Папе'], height: 1.24,
+    items: [
+      { kind: 'photo', x: 0, y: 0, w: 1, aspect: 0.64, mono: true },
+      { kind: 'text', text: 'ВАЗ 2101', font: POSTER, size: 0.6, cx: 0.5, cy: 0.71, fit: 1, tone: 'accent' },
+      ...[['ГОД ВЫПУСКА', '1978'], ['ПРОБЕГ', '300 000 КМ'], ['ЛЮБОВЬ', '100%']].flatMap(([name, value], i): TplItem[] => [
+        { kind: 'text', text: name!, font: 'Montserrat', bold: true, size: 0.045, cx: 0, cy: 0.96 + i * 0.1, align: 'left' },
+        { kind: 'text', text: value!, font: 'Montserrat', bold: true, size: 0.045, cx: 1, cy: 0.96 + i * 0.1, align: 'right' },
+        { kind: 'art', art: 'hairline', x: 0, y: 1.008 + i * 0.1, w: 1 },
       ]),
-    ]),
+    ],
   },
 
   // ─── Надписи ───
@@ -529,9 +545,9 @@ export const TEMPLATES: PrintTemplate[] = [
     ],
   },
   {
-    id: 'with-love', title: 'Сделано с любовью', categories: ['Паре', 'Маме'], height: 0.5, ink: { w: 0.64, h: 0.42 },
+    id: 'with-love', title: 'Сделано с любовью', categories: ['Паре', 'Маме'], height: 0.5, ink: { w: 0.842, h: 0.421 },
     items: [
-      { kind: 'text', text: 'сделано\nс любовью', font: 'Marck Script', size: 0.16, cx: 0.5, cy: 0.2, lineHeight: 1 },
+      { kind: 'text', text: 'сделано\nс любовью', font: MARKER, size: 0.15, cx: 0.5, cy: 0.2, lineHeight: 1 },
       { kind: 'art', art: 'heart', x: 0.44, y: 0.4, w: 0.12 },
     ],
   },
@@ -553,7 +569,7 @@ export const TEMPLATES: PrintTemplate[] = [
     id: 'player-number', title: 'Игрок и номер', categories: ['Команда'], height: 0.86, ink: { w: 0.6, h: 0.83 },
     items: [
       { kind: 'text', text: 'ИВАНОВ', font: 'Oswald', bold: true, size: 0.13, cx: 0.5, cy: 0.1, arc: 40 },
-      { kind: 'text', text: '10', font: 'Russo One', size: 0.5, cx: 0.5, cy: 0.47 },
+      { kind: 'text', text: '10', font: POSTER, size: 0.68, cx: 0.5, cy: 0.47 },
       { kind: 'art', art: 'stripes', x: 0.2, y: 0.78, w: 0.6 },
     ],
   },
@@ -568,8 +584,8 @@ export const TEMPLATES: PrintTemplate[] = [
   {
     id: 'birthday-number', title: 'Юбилей', categories: ['Праздник'], height: 0.82, ink: { w: 0.72, h: 0.71 },
     items: [
-      { kind: 'text', text: 'с днём рождения', font: 'Lobster', size: 0.095, cx: 0.5, cy: 0.07 },
-      { kind: 'text', text: '30', font: 'Unbounded', bold: true, size: 0.42, cx: 0.5, cy: 0.39, tone: 'accent' },
+      { kind: 'text', text: 'с днём рождения', font: 'Playfair Display', bold: true, size: 0.095, cx: 0.5, cy: 0.07 },
+      { kind: 'text', text: '30', font: POSTER, size: 0.62, cx: 0.5, cy: 0.39, tone: 'accent' },
       { kind: 'art', art: 'rule', x: 0.2, y: 0.63, w: 0.6 },
       { kind: 'text', text: 'и это только начало', font: 'Montserrat', bold: true, size: 0.05, cx: 0.5, cy: 0.72 },
     ],
@@ -578,9 +594,9 @@ export const TEMPLATES: PrintTemplate[] = [
     id: 'graduate', title: 'Выпуск', categories: ['Выпускной'], height: 0.7,
     items: [
       { kind: 'art', art: 'star', x: 0.44, y: 0, w: 0.12 },
-      { kind: 'text', text: 'ВЫПУСК', font: 'Russo One', size: 0.17, cx: 0.5, cy: 0.25 },
-      { kind: 'text', text: '2026', font: 'Russo One', size: 0.17, cx: 0.5, cy: 0.44, tone: 'accent' },
-      { kind: 'text', text: '11 «А», мы это сделали', font: 'Caveat', bold: true, size: 0.075, cx: 0.5, cy: 0.62 },
+      { kind: 'text', text: 'ВЫПУСК', font: POSTER, size: 0.3, cx: 0.5, cy: 0.22 },
+      { kind: 'text', text: '2026', font: POSTER, size: 0.3, cx: 0.5, cy: 0.44, tone: 'accent' },
+      { kind: 'text', text: '11 «А», мы это сделали', font: MARKER, size: 0.075, cx: 0.5, cy: 0.62 },
     ],
   },
 ];
@@ -590,14 +606,15 @@ export const TEMPLATES: PrintTemplate[] = [
  * (y переводится в доли высоты через aspect зоны). Каждая буква — фото с маской из одной буквы.
  */
 export function letterSlots(
-  text: string, font: { fontFamily: string; bold: boolean }, x: number, y: number, w: number, aspect: number,
+  text: string, font: { fontFamily: string; bold: boolean; solid?: boolean }, x: number, y: number, w: number, aspect: number,
 ): Array<Omit<ImageLayer, 'id' | 'side'>> {
   return letterBoxes(text, font).map((b) => {
-    const mask: ImageMask = { kind: 'text', text: b.ch, fontFamily: font.fontFamily, bold: font.bold };
+    const mask: ImageMask = { kind: 'text', text: b.ch, fontFamily: font.fontFamily, bold: font.bold, ...(font.solid ? { solid: true } : null) };
     const slot = maskAspect(mask);
     return {
       kind: 'image', ...photoPlaceholder(slot, true), fileName: 'Место под фото', isVector: true,
-      width: w * b.w, rotation: 0, x: x + w * b.x, y: (y + w * b.y) / aspect, slot, placeholder: true, mask,
+      width: w * b.w, rotation: 0, slot, placeholder: true, mask,
+      x: x + w * b.x, y: (y + w * b.y) / aspect,
     };
   });
 }

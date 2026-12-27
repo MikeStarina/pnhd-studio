@@ -5,6 +5,7 @@ import { buildTemplate, templateFonts, type BuiltLayer, type PrintTemplate } fro
 import { sampleSrc } from '../config/template-samples';
 import { FRAME, SHAPES, type ShapeId } from '../config/garment-shapes';
 import { layersForArea } from '../model/templateLayers';
+import { monoImage } from '../canvas/mono';
 import { useTintedMockup } from '../canvas/tint';
 import { ensureFont, onFontLoaded } from '../model/fonts';
 import { drawHollowText } from '../canvas/hollowText';
@@ -54,8 +55,10 @@ function drawLayers(ctx: CanvasRenderingContext2D, layers: BuiltLayer[], imgs: A
       const cover = l.placeholder ? coverCrop(img.naturalWidth, img.naturalHeight, h / w) : null;
       // Образец в месте под фото обрезается под окно со сдвигом вверх: лица — в верхней половине снимка.
       const crop = cover ? { ...cover, y: cover.y * FACE_SHIFT } : { x: 0, y: 0, width: l.naturalWidth, height: l.naturalHeight };
-      if (l.mask) drawMasked(ctx, img, crop, w, h, l.mask);
-      else if (cover) ctx.drawImage(img, crop.x, crop.y, crop.width, crop.height, 0, 0, w, h);
+      // Образец (jpg) в чёрно-белом месте — чёрно-белый; размер у него тот же: образцы меньше предела холста.
+      const pic = l.mono && !img.src.startsWith('data:') ? monoImage(img).image : img;
+      if (l.mask) drawMasked(ctx, pic, crop, w, h, l.mask);
+      else if (cover) ctx.drawImage(pic, crop.x, crop.y, crop.width, crop.height, 0, 0, w, h);
       else ctx.drawImage(img, 0, 0, w, h);
     } else {
       const fontPx = l.fontSize * zone.w;
@@ -127,6 +130,7 @@ export function TemplatePreview({ tpl, hex, light, selected = false }: { tpl: Pr
 
 /** Растр превью на изделии: кадр мокапа ×2 — чётко на экранах с плотными пикселями. */
 const GARMENT_PX = 2;
+const LARGE_PX = 3;
 /** Кадр «крупно» занимает карточку целиком — растр плотнее. */
 const CLOSE_PX = 4;
 /** Кадр «крупно»: грудь и живот изделия в единицах мокапа, пропорции те же, что у всего кадра. */
@@ -142,20 +146,24 @@ let printCanvas: HTMLCanvasElement | null = null;
  * Шаблон на изделии: мокап в цвете ткани, принт в зоне печати той стороны, куда шаблон ставится (перед или спина),
  * такого же размера и на том же месте, что и в конструкторе; складки ткани ложатся поверх принта.
  */
-export function TemplateOnGarment({ tpl, shapeId = 'tshirt_regular', hex, light, label, close = false, onDark = false }: {
+export function TemplateOnGarment({ tpl, shapeId = 'tshirt_regular', hex, light, label, close = false, large = false, onDark = false }: {
   tpl: PrintTemplate; shapeId?: ShapeId; hex: string; light: boolean; label?: string;
   /** Крупно: без рукавов и низа, принт виден лучше. */
   close?: boolean;
+  /** Вещь целиком стоит крупно (баннер): холст плотнее. */
+  large?: boolean;
   /** Превью стоит на тёмном фоне: без мокапа принт рисуется светлым. */
   onDark?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [tick, redraw] = useReducer((n: number) => n + 1, 0);
-  const px = close ? CLOSE_PX : GARMENT_PX;
+  const px = close ? CLOSE_PX : large ? LARGE_PX : GARMENT_PX;
   const side = tpl.side ?? 'front';
   const shape = SHAPES[shapeId];
   const mockupUrl = shape.images[side];
   const mockup = useTintedMockup(mockupUrl, hex);
+  const overUrl = shape.over?.[side] ?? null;
+  const over = useTintedMockup(overUrl, hex);
   useEffect(() => {
     const off = onFontLoaded(redraw);
     for (const f of templateFonts(tpl)) ensureFont(f.family, f.bold, f.italic, f.text).catch(() => {});
@@ -165,6 +173,7 @@ export function TemplateOnGarment({ tpl, shapeId = 'tshirt_regular', hex, light,
     const ctx = ref.current?.getContext('2d');
     // Пока готовится мокап другой стороны или другого цвета, хук отдаёт прежний: на нём принт не рисуем.
     if (!ctx || (mockup && (mockup.url !== mockupUrl || mockup.hex !== hex))) return;
+    if (mockup && overUrl && (over?.url !== overUrl || over.hex !== hex)) return;
     let stale = false;
     const [W, H] = [FRAME.w * px, FRAME.h * px];
     const pa = shape.areas[side]!;
@@ -189,9 +198,10 @@ export function TemplateOnGarment({ tpl, shapeId = 'tshirt_regular', hex, light,
       ctx.setTransform(px, 0, 0, px, -view.x * px, -view.y * px);
       if (mockup) ctx.drawImage(mockup.garment, 0, 0, FRAME.w, FRAME.h);
       ctx.drawImage(print, 0, 0, FRAME.w, FRAME.h);
+      if (mockup && over) ctx.drawImage(over.garment, 0, 0, FRAME.w, FRAME.h);
     }).catch(() => {});
     return () => { stale = true; };
-  }, [tpl, hex, light, onDark, mockup, mockupUrl, side, shape, shapeId, tick, close, px]);
+  }, [tpl, hex, light, onDark, mockup, mockupUrl, over, overUrl, side, shape, shapeId, tick, close, px]);
   return (
     <canvas
       ref={ref}

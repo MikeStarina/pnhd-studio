@@ -5,36 +5,30 @@
 /* ─── Сезонный блок ─── */
 .season {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  align-items: center;
-  gap: var(--card-pad);
+  grid-template-columns: minmax(0, 0.55fr) minmax(0, 1fr);
+  min-height: 460px;
   margin: 0 0 var(--block-gap);
-  padding: var(--card-pad);
+  overflow: hidden;
   border-radius: var(--radius-card);
   background: var(--color-ink);
   color: var(--color-white);
 }
 
 .seasonText {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: center;
   gap: 16px;
-}
-
-.seasonLabel {
-  margin: 0;
-  color: var(--color-lime);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  padding: var(--card-pad) 0 var(--card-pad) var(--card-pad);
 }
 
 .seasonTitle {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--display-s);
+  font-size: var(--display-m);
   font-weight: var(--weight-black);
   line-height: var(--display-leading);
   text-transform: uppercase;
@@ -43,38 +37,53 @@
 
 .seasonLead {
   margin: 0;
-  color: var(--color-white-80);
   font-size: var(--text-l);
   line-height: 1.5;
   text-wrap: pretty;
 }
 
-.seasonActions {
+/* Кнопка и цена рядом: решение и сумма читаются вместе */
+.seasonBuy {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 16px 24px;
   margin-top: 8px;
 }
 
-/* Таблетка на чёрном — белая */
+.seasonPrice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.seasonNote {
+  font-size: var(--text-2xs);
+}
+
+.seasonSum {
+  font-size: var(--text-lead);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  white-space: nowrap;
+}
+
 .seasonButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  text-decoration: none;
   min-height: var(--tap-target);
-  padding: 0 24px;
-  border: 0;
+  padding: 0 32px;
   border-radius: var(--radius-pill);
-  background: var(--color-white);
+  background: var(--color-lime);
   color: var(--color-ink);
-  font: inherit;
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-caps);
+  text-decoration: none;
   text-transform: uppercase;
-  cursor: pointer;
   transition: background-color var(--duration) var(--ease), transform var(--duration-press) var(--ease);
 }
 
@@ -82,10 +91,29 @@
   transform: scale(var(--press-scale));
 }
 
+/* Три вещи внахлёст: средняя крупнее и сверху, низ вещей уходит за край баннера. Ширины — в долях поля */
 .seasonShirts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--card-inset);
+  position: relative;
+}
+
+.seasonShirt {
+  position: absolute;
+  top: 9%;
+  left: -9%;
+  width: 55%;
+  border-radius: var(--radius-card-s);
+  transition: transform var(--duration-slow) var(--ease);
+}
+
+.seasonShirt:nth-child(2) {
+  z-index: 1;
+  top: 4%;
+  left: 25%;
+  width: 60%;
+}
+
+.seasonShirt:nth-child(3) {
+  left: 62%;
 }
 
 /* ─── Категории ─── */
@@ -144,24 +172,52 @@
 }
 
 @media (hover: hover) {
+  .seasonShirt:hover {
+    transform: translateY(-8px);
+  }
+
   .seasonButton:hover {
-    background: var(--color-lime);
+    background: var(--color-white);
   }
 }
 
 .chip:focus-visible,
+.seasonShirt:focus-visible,
 .seasonButton:focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 3px;
 }
 
+.seasonShirt:focus-visible,
 .seasonButton:focus-visible {
-  outline-color: var(--color-lime);
+  outline-color: var(--color-white);
+}
+
+/* Небольшой ноутбук: заголовок меньше, чтобы не доставать до рукава */
+@media (max-width: 1239px) {
+  .seasonTitle {
+    font-size: var(--display-s);
+  }
 }
 
 @media (max-width: 1023px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Планшет и телефон: вещи под текстом; высота поля — по ширине средней вещи */
+  .season {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .seasonText {
+    padding-right: var(--card-pad);
+    padding-bottom: 0;
+  }
+
+  .seasonShirts {
+    aspect-ratio: 1.6;
   }
 }
 
@@ -170,19 +226,37 @@
     gap: 8px;
   }
 
-  .season {
-    grid-template-columns: 1fr;
+  .seasonText {
+    padding: 24px 24px 0;
   }
 
-  .seasonActions,
-  .seasonButton {
-    width: 100%;
+  .seasonTitle {
+    font-size: var(--display-s);
+  }
+
+  .seasonShirts {
+    aspect-ratio: 1.3;
+  }
+
+  .seasonShirt {
+    left: -21%;
+    width: 64%;
+  }
+
+  .seasonShirt:nth-child(2) {
+    left: 15%;
+    width: 70%;
+  }
+
+  .seasonShirt:nth-child(3) {
+    left: 57%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .chip,
-  .seasonButton {
+  .seasonButton,
+  .seasonShirt {
     transition: none;
   }
 }

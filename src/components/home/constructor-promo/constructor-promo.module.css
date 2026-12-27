@@ -496,6 +496,14 @@
   mix-blend-mode: multiply;
 }
 
+/* Шнурки капюшона: выше и текущего принта (у него z-index 1) */
+.over {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
 .zone {
   position: absolute;
 }

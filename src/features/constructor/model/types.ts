@@ -135,6 +135,8 @@ export interface ImageLayer extends LayerBase {
   placeholder?: boolean;
   /** Форма, по которой обрезается фото: буквы слова или горизонтальные полосы. Нет — прямоугольник. */
   mask?: ImageMask;
+  /** Снимок печатается чёрно-белым. Есть только у мест под фото из шаблонов, где так задумано; клиент может вернуть цвет. */
+  mono?: boolean;
   /** Размер исходного снимка в пикселях — чтобы заново обрезать его, когда меняются пропорции окна. */
   srcSize?: { w: number; h: number };
   /** Кадр выбран вручную (кадрирование), а не автоматической обрезкой пустых полей. */
@@ -145,7 +147,7 @@ export interface ImageLayer extends LayerBase {
 
 export type ImageMask =
   /** Фото видно сквозь буквы слова. */
-  | { kind: 'text'; text: string; fontFamily: string; bold: boolean }
+  | { kind: 'text'; text: string; fontFamily: string; bold: boolean; /** Просветы внутри букв (у «А», «О») залиты: фото видно и в них. */ solid?: boolean }
   /** Фото нарезано на count полос; gap — просвет между ними в долях высоты. */
   | { kind: 'strips'; count: number; gap: number }
   /** Фото обрезано по форме (круг, сердце…), которую клиент выбрал сам. */

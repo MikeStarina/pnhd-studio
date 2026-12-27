@@ -516,7 +516,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     const letters = st.layers.filter((l): l is ImageLayer => l.group === group && isLetterSlot(l));
     const first = letters[0];
     if (!first || first.mask?.kind !== 'text' || !garment) return;
-    const font = { fontFamily: first.mask.fontFamily, bold: first.mask.bold };
+    const font = { fontFamily: first.mask.fontFamily, bold: first.mask.bold, solid: first.mask.solid };
     const aspect = areaAspect(garment, first);
     const old = letterBoxes(letters.map((l) => (l.mask as { text: string }).text).join(''), font);
     const next = letterBoxes(word, font);
@@ -529,8 +529,10 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     // Та же высота букв, но не шире зоны (длинное слово уменьшается) и внутри неё по горизонтали.
     const newUnit = Math.min(oldH / Math.max(...next.map((b) => b.y + b.h)), 0.96);
     const newLeft = Math.min(1 - newUnit, Math.max(0, left + unit / 2 - newUnit / 2));
-    const fresh = letterSlots(word, font, newLeft, top, newUnit, aspect).map((l, i) => {
+    const fresh = letterSlots(word, font, newLeft, top, newUnit, aspect).map((slot, i) => {
       const was = letters[i];
+      const mono = (was ?? first).mono;
+      const l = mono === undefined ? slot : { ...slot, mono };
       if (!was || was.placeholder || !was.srcSize) return l;
       return { ...l, src: was.src, fileName: was.fileName, isVector: was.isVector, srcSize: was.srcSize, placeholder: false, ...refitSlot(was, l.slot!) };
     });
@@ -832,6 +834,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   ] : selected?.kind === 'image' ? [
     ...(selected.slot !== undefined ? [{ key: 'photo', label: selected.placeholder ? 'Фото' : 'Заменить', icon: 'upload' as const, run: () => pickPhotoFor(selected.id) }] : []),
     ...(!selected.placeholder ? [{ key: 'crop', label: 'Кадр', icon: 'crop' as const, run: () => setCropId(selected.id) }] : []),
+    ...(!selected.placeholder && selected.mono !== undefined ? [{ key: 'mono', label: selected.mono ? 'Цвет' : 'Ч/б', icon: 'image' as const, run: () => st.updateLayer(selected.id, { mono: !selected.mono }) }] : []),
     ...(shapeable ? [{ key: 'shape', label: 'Форма', icon: 'star' as const, tool: 'shape' as const }] : []),
     ...(selected.mask?.kind === 'text' ? [{ key: 'word', label: 'Слово', icon: 'text' as const, tool: 'word' as const }] : []),
     { key: 'place', label: 'Место', icon: 'fit', tool: 'place' },

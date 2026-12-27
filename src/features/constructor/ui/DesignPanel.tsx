@@ -259,6 +259,11 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
               <Icon name="crop" size={20} />{selected.slot !== undefined ? 'Подвинуть фото в\u00a0рамке' : 'Кадрировать'}
             </button>
           )}
+          {selected.kind === 'image' && !selected.placeholder && selected.mono !== undefined && (
+            <button type="button" className={d.slotBtn} aria-pressed={selected.mono} onClick={() => updateLayer(selected.id, { mono: !selected.mono })} data-part="photo">
+              <Icon name="image" size={20} />{selected.mono ? 'Вернуть цвет' : 'Сделать чёрно-белым'}
+            </button>
+          )}
           {selected.kind === 'image' && onShape && selected.slot === undefined && !selected.placeholder && !selected.isVector
             && (!selected.mask || selected.mask.kind === 'shape') && (
             <div data-part="shape"><ShapePicker
