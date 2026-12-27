@@ -24,7 +24,7 @@ const tee: Zone = { x: 0.3, y: 0.22, w: 0.4, h: 0.5 };
 
 export const garments: GarmentDef[] = [
   { id: 'tshirt', name: 'Футболки', one: 'Футболка', icon: 'tshirt', file: `${base}/tshirt_regular.webp`, zone: tee },
-  { id: 'hoodie', name: 'Худи', one: 'Худи', icon: 'hoodie', file: `${base}/hoodie.webp`, cords: `${base}/hoodie_cords.webp`, zone: { x: 0.32, y: 0.3, w: 0.36, h: 0.3 } },
+  { id: 'hoodie', name: 'Худи', one: 'Худи', icon: 'hoodie', file: `${base}/hoodie_body.webp`, cords: `${base}/hoodie_cords.webp`, zone: { x: 0.32, y: 0.3, w: 0.36, h: 0.3 } },
   { id: 'longsleeve', name: 'Лонгсливы', one: 'Лонгслив', icon: 'longsleeve', file: `${base}/longsleeve.webp`, zone: tee },
   { id: 'sweatshirt', name: 'Свитшоты', one: 'Свитшот', icon: 'sweatshirt', file: `${base}/sweatshirt.webp`, zone: tee },
   { id: 'totebag', name: 'Шопперы', one: 'Шоппер', icon: 'totebag', file: `${base}/totebag.webp`, zone: { x: 0.3, y: 0.5, w: 0.4, h: 0.34 } },

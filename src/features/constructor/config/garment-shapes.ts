@@ -20,6 +20,8 @@ export interface GarmentShape {
   images: Record<Flat, string> & Partial<Record<Side, string>>;
   /** Детали, которые лежат на вещи свободно (шнурки капюшона): рисуются поверх принта. Тот же кадр, красятся в цвет ткани. */
   over?: Partial<Record<Side, string>>;
+  /** Вещь целиком для миниатюры — когда у переда детали из `over` вынуты в отдельный файл. */
+  photo?: string;
   areas: Record<Flat, PrintArea> & Partial<Record<Side, PrintArea>>;
 }
 
@@ -208,13 +210,15 @@ export const SHAPES: Record<ShapeId, GarmentShape> = {
     areas: { front: SWEATSHIRT_FRONT, back: SWEATSHIRT_BACK, ...sleeves(167, 100, 68, 286, 13.6, SWEATSHIRT_SLEEVE, ABOVE_ELBOW) },
   },
   hoodie: {
-    images: { ...views('hoodie', 'hoodie_back', 'hoodie'), pocket: img('hoodie') },
+    images: { ...views('hoodie_body', 'hoodie_back', 'hoodie'), pocket: img('hoodie_body') },
+    photo: img('hoodie'),
     over: { front: img('hoodie_cords'), pocket: img('hoodie_cords') },
     // перед: от горловины до верха кармана-кенгуру; карман — отдельная зона (вкладка «Карман», тот же мокап); спина — без капюшона
     areas: { front: HOODIE_FRONT, back: HOODIE_BACK, pocket: HOODIE_POCKET, ...HOODIE_SLEEVES },
   },
   ziphoodie: {
-    images: views('ziphoodie', 'hoodie_back', 'ziphoodie'),
+    images: views('ziphoodie_body', 'hoodie_back', 'ziphoodie'),
+    photo: img('ziphoodie'),
     over: { front: img('ziphoodie_cords') },
     // две половины по молнии в одной зоне переда (полоса молнии не печатается); спина — как у худи (тот же мокап)
     areas: { front: ZIP_FRONT, back: HOODIE_BACK, ...ZIP_SLEEVES },
