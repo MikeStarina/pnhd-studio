@@ -10,7 +10,8 @@ import { selectGarment, useConstructor } from '../model/store';
 import { SIDE_LABEL, SIDE_TAB, type PhotoShape } from '../model/types';
 import { ShapePicker } from './ShapePicker';
 import { GROUP_ID } from '../canvas/group';
-import { isLetterSlot } from '../model/slot';
+import { isLetterSlot, sideSlots } from '../model/slot';
+import { PhotoSlots } from './PhotoSlots';
 import type { DesignLayer, PlaceSpot } from '../model/types';
 
 /** Предупреждение: принт вышел за зону печати — часть не напечатается. Кнопка возвращает его в зону. */
@@ -108,6 +109,10 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
     ...(garment ? [{ icon: 'rotate' as const, label: 'Повернуть на\u00a090°', run: () => updateLayer(selected.id, quarterTurn(selected, areaAspect(garment, selected))) }] : []),
   ] : [];
 
+  // Мест под фото несколько — вместо кнопки и списка один блок со схемой.
+  const slots = sideSlots(layersAll, side);
+  const photos = slots.length > 1 && !!onReplacePhoto;
+
   const kindLabel = selected?.kind === 'text' ? 'Текст' : 'Картинка';
 
   return (
@@ -157,7 +162,8 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
             </button>
           </div>
           {/* Пустое место под фото — главное действие с готовым принтом, без лишнего шага. */}
-          {onReplacePhoto && (() => {
+          {photos && members.some((l) => slots.some((x) => x.id === l.id)) && <PhotoSlots onPick={onReplacePhoto} onCrop={onCrop} />}
+          {onReplacePhoto && !photos && (() => {
             const empty = members.find((l) => l.kind === 'image' && l.placeholder);
             return empty ? (
               <button type="button" className={d.slotBtnMain} onClick={() => onReplacePhoto(empty.id)}>
@@ -175,10 +181,10 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
               />
             </label>
           )}
-          <p className={d.note}>Принт двигается, поворачивается и&nbsp;меняет размер целиком. Чтобы поменять текст или&nbsp;фото&nbsp;— нажми на&nbsp;него ещё раз или&nbsp;выбери здесь:</p>
+          <p className={d.note}>Принт двигается, поворачивается и&nbsp;меняет размер целиком. {photos ? <>Чтобы поменять текст&nbsp;— нажми на&nbsp;него ещё раз или&nbsp;выбери здесь:</> : <>Чтобы поменять текст или&nbsp;фото&nbsp;— нажми на&nbsp;него ещё раз или&nbsp;выбери здесь:</>}</p>
           <div className={d.groupList}>
             {/* Связанные строки (отчество в несколько рядов) — одной кнопкой: правятся они вместе. */}
-            {members.filter((l, i) => !(l.kind === 'text' && l.link) || members.findIndex((x) => x.kind === 'text' && x.link === l.link) === i).map((l) => (
+            {members.filter((l, i) => !(l.kind === 'text' && l.link) || members.findIndex((x) => x.kind === 'text' && x.link === l.link) === i).filter((l) => !(photos && slots.some((x) => x.id === l.id))).map((l) => (
               <button key={l.id} type="button" className={d.slotBtn} onClick={() => selectLayer(l.id)}>
                 <Icon name={l.kind === 'text' ? 'text' : 'image'} size={18} />
                 <span className={d.groupItem}>{memberLabel(l)}</span>
@@ -236,7 +242,10 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
               />
             </label>
           )}
-          {selected.kind === 'image' && selected.slot !== undefined && onReplacePhoto && (
+          {photos && slots.some((l) => l.id === selected.id) && (
+            <div data-part="photo"><PhotoSlots onPick={onReplacePhoto} onCrop={onCrop} /></div>
+          )}
+          {selected.kind === 'image' && selected.slot !== undefined && onReplacePhoto && !photos && (
             <button type="button" className={selected.placeholder ? d.slotBtnMain : d.slotBtn} onClick={() => onReplacePhoto(selected.id)} data-part="photo">
               <Icon name="upload" size={20} />{selected.placeholder ? 'Вставить своё фото' : 'Заменить фото'}
             </button>
@@ -254,7 +263,7 @@ export function DesignPanel({ stage, fileError, onUpload, onAddText, onTemplates
             </p>
           )}
           {selectedOut && <OverflowWarn onFit={() => stage.current?.align(selected.id, 'fit')} />}
-          {selected.kind === 'image' && !selected.placeholder && onCrop && (
+          {selected.kind === 'image' && !selected.placeholder && onCrop && !(photos && selected.slot !== undefined) && (
             <button type="button" className={d.slotBtn} onClick={() => onCrop(selected.id)} data-part="crop">
               <Icon name="crop" size={20} />{selected.slot !== undefined ? 'Подвинуть фото в\u00a0рамке' : 'Кадрировать'}
             </button>

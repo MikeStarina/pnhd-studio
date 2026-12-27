@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useConstructor } from '../model/store';
 import type { DesignLayer } from '../model/types';
 import { ClearPrompt } from './ClearPrompt';
+import { sideSlots } from '../model/slot';
+import { PhotoSlots } from './PhotoSlots';
 import { Icon } from './icons';
 import s from './constructor.module.css';
 import d from './design.module.css';
@@ -15,13 +17,16 @@ interface Props {
   onToggle?: () => void;
   /** Встроенный вид (под карточками на телефоне): без сворачивания, список всегда раскрыт, пустой — не показывается. */
   embedded?: boolean;
+  /** Вставить фото в место готового принта и подвинуть снимок в рамке (id слоя). */
+  onReplacePhoto: (id: string) => void;
+  onCrop: (id: string) => void;
 }
 
 /**
  * Слои текущей стороны: сверху — то, что нарисовано поверх. Тап по строке выбирает слой
  * (так можно достать картинку, перекрытую другой), кнопки меняют порядок, дублируют и удаляют.
  */
-export function LayersPanel({ hex, open = true, onToggle, embedded = false }: Props) {
+export function LayersPanel({ hex, open = true, onToggle, embedded = false, onReplacePhoto, onCrop }: Props) {
   const side = useConstructor((st) => st.side);
   const layers = useConstructor((st) => st.layers);
   const selectedId = useConstructor((st) => st.selectedLayerId);
@@ -33,7 +38,10 @@ export function LayersPanel({ hex, open = true, onToggle, embedded = false }: Pr
   const linkCount = new Map<string, number>();
   for (const l of sideLayers) if (l.kind === 'text' && l.link) linkCount.set(l.link, (linkCount.get(l.link) ?? 0) + 1);
   const rows = (l: DesignLayer) => (l.kind === 'text' && l.link ? linkCount.get(l.link) ?? 1 : 1);
-  const top = [...sideLayers].reverse().filter((l, i, all) => !(l.kind === 'text' && l.link)
+  // Несколько мест под фото — одним блоком со схемой, а не строкой на каждое.
+  const slots = sideSlots(layers, side);
+  const photos = slots.length > 1;
+  const top = [...sideLayers].reverse().filter((l) => !(photos && slots.some((x) => x.id === l.id))).filter((l, i, all) => !(l.kind === 'text' && l.link)
     || all.findIndex((x) => x.kind === 'text' && x.link === l.link) === i);
 
   // «Очистить всё» — по слоям всех сторон: кнопка нужна, даже если на этой стороне пусто.
@@ -46,20 +54,22 @@ export function LayersPanel({ hex, open = true, onToggle, embedded = false }: Pr
     <ClearPrompt count={layers.length} onConfirm={() => { clearAll(); setConfirmClear(false); }} onCancel={() => setConfirmClear(false)} />
   );
 
-  if (embedded && !top.length) return layers.length ? <div className={d.clearRow}>{clearBtn}{clearDialog}</div> : null;
+  const count = top.length + (photos ? 1 : 0);
+
+  if (embedded && !count) return layers.length ? <div className={d.clearRow}>{clearBtn}{clearDialog}</div> : null;
 
   return (
     <>
       {embedded ? (
         <div className={d.clearRow}>
-          <h4 className={d.headSmall}>На&nbsp;этой стороне: {top.length}</h4>
+          <h4 className={d.headSmall}>На&nbsp;этой стороне: {count}</h4>
           {clearBtn}
         </div>
       ) : (
         <div className={d.head}>
           <div className={d.titleWrap}>
             <h3 className={s.h}>Слои</h3>
-            <span className={d.count}>{top.length}</span>
+            <span className={d.count}>{count}</span>
           </div>
           {clearBtn}
           {/* На мобильном слои — отдельная вкладка, сворачивать нечего. */}
@@ -71,9 +81,10 @@ export function LayersPanel({ hex, open = true, onToggle, embedded = false }: Pr
           </button>
         </div>
       )}
-      {!top.length && (
+      {!count && (
         <p className={d.empty}><Icon name="layers" size={18} />Пока пусто&nbsp;— добавь картинку или&nbsp;текст.</p>
       )}
+      {photos && (embedded || open) && <PhotoSlots onPick={onReplacePhoto} onCrop={onCrop} />}
       {/* s.layers нужен мобильной вёрстке: там список не сворачивается. */}
       <ul className={`${s.layers} ${d.list} ${top.length === 1 ? d.single : ''}`} hidden={embedded ? undefined : !open}>
         {top.map((l, i) => {

@@ -1058,7 +1058,8 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
                         groupWasSelected.current = useConstructor.getState().selectedGroup === run.group;
                         selectGroup(run.group!);
                       }}
-                      onTap={!inside ? () => { if (groupWasSelected.current) selectLayer(l.id); }
+                      // Пустое место под фото открывается с первого нажатия: с ним одно действие — вставить снимок.
+                      onTap={!inside ? () => { if (groupWasSelected.current || (l.kind === 'image' && l.placeholder)) selectLayer(l.id); }
                         : l.kind === 'text' ? onTextTap(l.id) : undefined}
                       onChange={(p) => { if (!pinchBusy.current) updateLayer(l.id, p); }}
                       onDrag={onDrag}
