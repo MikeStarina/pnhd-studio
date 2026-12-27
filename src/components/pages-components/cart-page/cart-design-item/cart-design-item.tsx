@@ -4,25 +4,33 @@ import Link from 'next/link';
 import { compareSizeKeys, normalizeSizeKey } from '@/app/utils/product-sizes';
 import { rub } from '@/components/catalog/data';
 import { Icon } from '@/features/constructor/ui/icons';
-import { SIDE_TAB } from '@/features/constructor/model/types';
+import { SIDE_LABEL, SIDE_TAB } from '@/features/constructor/model/types';
 import { useAssetUrl, useAssetUrls } from '@/features/constructor/cart/assets';
 import GalleryLightbox from '@/components/catalog/product-gallery/gallery-lightbox';
 import type { CartDesign } from '@/features/constructor/cart/types';
-import { useDesignPrice, useDesignRepricer } from '@/features/constructor/cart/useDesignPrice';
-import { useAppDispatch } from '@/redux/redux-hooks';
+import { useDesignPrices, useDesignRepricer } from '@/features/constructor/cart/useDesignPrice';
+import { useAppDispatch, useAppSelector } from '@/redux/redux-hooks';
 import { actions as designActions } from '@/redux/cart-designs-slice/cart-designs.slice';
 import SizeStepper from '../size-stepper/size-stepper';
 import CartRow from '../cart-row/cart-row';
 import CartPhoto from '../cart-photo/cart-photo';
 import styles from './cart-design-item.module.css';
 
+const plural = new Intl.PluralRules('ru');
+/** «на 21 вещи», «на 11 вещах» */
+const thingsWith = (n: number) => `${n}\u00a0${plural.select(n) === 'one' ? 'вещи' : 'вещах'}`;
+
 /**
  * Позиция «свой принт»: превью по сторонам, цвета со степперами размеров (как у обычной позиции), сумма.
- * Количество правится прямо здесь: цена пересчитывается той же функцией, что в конструкторе (ступень тиража — по всей позиции).
+ * Количество правится прямо здесь: цена пересчитывается той же функцией, что в конструкторе,
+ * вместе с остальными позициями: у вещей с одинаковым принтом тираж общий.
  */
 const CartDesignItem: React.FC<{ design: CartDesign; index: number }> = ({ design, index }) => {
   const dispatch = useAppDispatch();
-  const price = useDesignPrice(design);
+  const designs = useAppSelector((store) => store.cartDesigns.items);
+  const prices = useDesignPrices(designs);
+  // Удалённая позиция сворачивается, а в корзине её уже нет — показываем её последнюю цену
+  const price = prices[designs.findIndex((d) => d.id === design.id)] ?? design.price;
   const first = price.lines[0];
   const sides = design.sides.filter((side) => design.previews.some((p) => p.productId === first?.productId && p.side === side));
   const [picked, setSide] = useState(sides[0] ?? design.sides[0]);
@@ -48,7 +56,12 @@ const CartDesignItem: React.FC<{ design: CartDesign; index: number }> = ({ desig
   const openZoom = () => setZoom(preview?.asset ?? frames[0]?.asset ?? null);
   // Цена за штуку — строкой под названием, как у готовой вещи; в строке цвета — только если у цветов она разная
   const samePrice = price.lines.every((line) => line.perItem === first?.perItem);
-  const reprice = useDesignRepricer();
+  // Почему печать дешевле: сколько вещей с этим принтом. Стороны называем, только если тираж у них разный.
+  const runs = price.runs ?? [];
+  const oneRun = runs.length === design.sides.length && runs.every((r) => r.run === runs[0].run);
+  const reasons = oneRun ? runs.slice(0, 1).map(({ run }) => `Один принт на\u00a0${thingsWith(run)}, цена за\u00a0тираж`)
+    : runs.map(({ side: s, run }) => `${SIDE_LABEL[s]}: один принт на\u00a0${thingsWith(run)}, цена за\u00a0тираж`);
+  const reprice = useDesignRepricer(designs);
 
   // Цвета позиции — по превью (в них все добавленные цвета); размеры — из количества.
   const colors = design.previews.filter((p, i, all) => all.findIndex((q) => q.productId === p.productId) === i);
@@ -109,6 +122,12 @@ const CartDesignItem: React.FC<{ design: CartDesign; index: number }> = ({ desig
         свой принт
         {samePrice && first && <>, <span className={styles.nowrap}>{rub(first.perItem)}&nbsp;за&nbsp;шт.</span></>}
       </p>
+      {reasons.map((reason) => (
+        <p key={reason} className={styles.run}>
+          <Icon name="discount" size={16} />
+          {reason}
+        </p>
+      ))}
 
       <ul className={styles.colors} aria-label={`Цвета: ${design.garment.name}`}>
         {colors.map((color) => {

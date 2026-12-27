@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useStore } from 'react-redux';
 import { AddedPrompt, ConstructorApp, type InitialState } from '@/features/constructor';
@@ -37,6 +37,8 @@ export function ConstructorWithCart() {
   const { edit, replace, product } = params.current;
   // Позиции из ссылки ?edit= может уже не быть (удалена, «Назад» после сохранения) — тогда это обычное добавление.
   const cartCount = useAppSelector((s) => (s.cart.order?.length ?? 0) + s.cartDesigns.items.length);
+  const designs = useAppSelector((s) => s.cartDesigns.items);
+  const otherDesigns = useMemo(() => designs.filter((d) => d.id !== edit), [designs, edit]);
   const editFound = useAppSelector((s) => !!edit && (!s.cartDesigns.hydrated || s.cartDesigns.items.some((d) => d.id === edit)));
 
   // Черновики правок, чьих позиций в корзине уже нет (правку бросили, позицию удалили), иначе лежат в браузере вечно.
@@ -103,6 +105,7 @@ export function ConstructorWithCart() {
       draftScope={edit ? `edit:${edit}` : replace ? `replace:${replace}` : undefined}
       addLabel={editFound ? 'Сохранить в корзине' : undefined}
       cartCount={cartCount}
+      cartDesigns={otherDesigns}
     >
       {added.length > 0 && (
         <AddedPrompt

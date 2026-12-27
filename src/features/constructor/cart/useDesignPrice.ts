@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchCatalog } from '../api/catalog';
 import type { LeadTime } from '../config/lead-time';
 import { leadTimeFor } from '../model/leadTime';
-import { calcPrice, priceVariants } from '../model/pricing';
+import { calcPrice, priceVariants, type PriceBreakdown } from '../model/pricing';
+import { printRuns, type PrintRuns } from '../model/printRun';
 import type { Garment } from '../model/types';
 import type { CartDesign } from './types';
 
@@ -78,28 +79,38 @@ export const designQty = (design: CartDesign, quantities: CartDesign['quantities
     0,
   );
 
+/** Тиражи принтов всех позиций корзины: вещи с одинаковым принтом складываются. */
+export const cartRuns = (designs: CartDesign[]): PrintRuns[] =>
+  printRuns(designs.map((d) => ({ method: d.method, keys: d.printKeys ?? {}, qty: designQty(d, d.quantities) })));
+
+/** Расчёт для корзины: без разбивки по сторонам, но с тиражами, из-за которых печать дешевле. */
+export const cartPrice = ({ qty, total, lines }: PriceBreakdown): Price => ({
+  qty,
+  total,
+  lines: lines.map(({ productId, color, hex, sizes, qty, perItem, total }) => ({ productId, color, hex, sizes, qty, perItem, total })),
+  runs: (lines[0]?.sides ?? []).filter((x) => x.tierFrom > 1).map(({ side, run }) => ({ side, run })),
+});
+
 /**
  * Цена позиции по свежему каталогу той же функцией, что в конструкторе и на сервере.
  * null — модели нет в каталоге или пересчёт потерял штуки (цвета или размера больше нет).
  */
-function priceFor(catalog: Garment[], design: CartDesign, quantities: CartDesign['quantities']): Price | null {
+function priceFor(catalog: Garment[], design: CartDesign, runs: PrintRuns): Price | null {
   const garment = designGarment(catalog, design);
   if (!garment) return null;
-  const fresh = calcPrice({ method: design.method, bounds: design.bounds, variants: priceVariants(garment, quantities), currentId: null });
-  if (fresh.qty !== designQty(design, quantities)) return null;
-  const { qty, total, lines } = fresh;
-  return {
-    qty,
-    total,
-    lines: lines.map(({ productId, color, hex, sizes, qty, perItem, total }) => ({ productId, color, hex, sizes, qty, perItem, total })),
-  };
+  const fresh = calcPrice({ method: design.method, bounds: design.bounds, variants: priceVariants(garment, design.quantities), currentId: null, runs });
+  if (fresh.qty !== designQty(design, design.quantities)) return null;
+  return cartPrice(fresh);
 }
 
 /** Цена по свежему каталогу; без каталога или при расхождении — сохранённая на момент добавления. */
 export function useDesignPrices(designs: CartDesign[]): Price[] {
   const catalog = useCatalog();
   return useMemo(
-    () => designs.map((design) => (catalog && priceFor(catalog, design, design.quantities)) || design.price),
+    () => {
+      const runs = cartRuns(designs);
+      return designs.map((design, i) => (catalog && priceFor(catalog, design, runs[i])) || design.price);
+    },
     [catalog, designs],
   );
 }
@@ -123,15 +134,15 @@ export function useLeadTime(designs: CartDesign[]): LeadTime | null {
 }
 
 /**
- * Пересчёт под новое количество (правка в корзине). null, пока каталог не загружен: без свежих цен
- * корзина показала бы сохранённую сумму для старого количества — поэтому степперы ждут каталог.
+ * Пересчёт под новое количество (правка в корзине), вместе с остальными позициями: тираж у одинаковых принтов общий.
+ * null, пока каталог не загружен: без свежих цен корзина показала бы сохранённую сумму для старого количества —
+ * поэтому степперы ждут каталог.
  */
-export function useDesignRepricer(): ((design: CartDesign, quantities: CartDesign['quantities']) => Price | null) | null {
+export function useDesignRepricer(designs: CartDesign[]): ((design: CartDesign, quantities: CartDesign['quantities']) => Price | null) | null {
   const catalog = useCatalog();
-  return useMemo(() => (catalog ? (design, quantities) => priceFor(catalog, design, quantities) : null), [catalog]);
-}
-
-export function useDesignPrice(design: CartDesign): Price {
-  const designs = useMemo(() => [design], [design]);
-  return useDesignPrices(designs)[0];
+  return useMemo(() => (catalog ? (design, quantities) => {
+    const changed = { ...design, quantities };
+    const next = designs.map((d) => (d.id === design.id ? changed : d));
+    return priceFor(catalog, changed, cartRuns(next)[next.indexOf(changed)] ?? {});
+  } : null), [catalog, designs]);
 }

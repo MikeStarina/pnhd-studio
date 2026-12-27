@@ -56,6 +56,21 @@
   text-transform: uppercase;
 }
 
+/* Почему печать дешевле: тираж по вещам с одинаковым принтом */
+.run {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-s);
+  text-wrap: pretty;
+}
+
+.run svg {
+  flex-shrink: 0;
+  margin-top: 0.15em;
+}
+
 .nowrap {
   white-space: nowrap;
 }

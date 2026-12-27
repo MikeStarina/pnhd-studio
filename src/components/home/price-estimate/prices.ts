@@ -11,7 +11,7 @@ export type PriceMethod = {
   byFabric: boolean;
   tiers: number[];
   formats: PriceFormat[];
-  /** Своя оговорка вместо общей «тираж считается по всему заказу» */
+  /** Своя оговорка вместо общей «тираж считается по всем вещам с одинаковым принтом» */
   note?: string;
 };
 
