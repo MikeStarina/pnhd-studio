@@ -256,6 +256,8 @@ export function SizesPanel({ variant, price, onSizeChart, card, need = 0 }: {
 export function PriceCard({ price }: { price: Price | null }) {
   const lines = price?.lines ?? [];
   const mixed = new Set(price?.current?.sides.map((x) => x.method)).size > 1;
+  // У разных сторон тираж бывает разным: принт на груди есть и у других вещей, а спина — своя.
+  const tiers = [...new Set(price?.current?.sides.map((x) => x.tierFrom))];
   return (
     <>
       {price?.current && price.current.sides.length > 0 && (
@@ -273,11 +275,12 @@ export function PriceCard({ price }: { price: Price | null }) {
               <span>
                 Печать: {SIDE_LABEL[x.side].toLowerCase()}, {x.format}{mixed && `, ${x.method.toUpperCase()}`}
                 {x.oversize && <span className={o.note}> (крупнее формата&nbsp;— уточнит менеджер)</span>}
+                {tiers.length > 1 && x.tierFrom > 1 && <span className={o.note}>, тираж от&nbsp;{x.tierFrom}&nbsp;шт</span>}
               </span>
               <span>{rub(x.price)}</span>
             </div>
           ))}
-          {price.tierFrom > 1 && <div className={`${o.row} ${o.plain}`}><span className={o.note}>Цена печати за&nbsp;тираж от {price.tierFrom}&nbsp;шт</span></div>}
+          {tiers.length === 1 && tiers[0] > 1 && <div className={`${o.row} ${o.plain}`}><span className={o.note}>Цена печати за&nbsp;тираж от {tiers[0]}&nbsp;шт</span></div>}
           {price.next && (
             <div className={o.badge}>
               <Icon name="discount" size={16} />От {price.next.qty}&nbsp;шт&nbsp;дешевле&nbsp;— {rub(price.next.perItem)} за&nbsp;шт

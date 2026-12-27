@@ -25,6 +25,9 @@ import { START_MAX_CM } from '../model/placement';
 import { methodsLabel, SIDE_LABEL, SIDE_TAB, type Garment, type GarmentVariant, type ImageLayer, type PhotoShape, type Side } from '../model/types';
 import type { DesignStageHandle } from '../canvas/DesignStage';
 import type { CartDesign } from '../cart/types';
+import { useLayersPrintKeys } from '../cart/printKeys';
+import { designQty } from '../cart/useDesignPrice';
+import { printRuns } from '../model/printRun';
 import { captureDesign } from '../export/captureDesign';
 import { MAX_USER_ZOOM, ZOOM_STEP } from '../canvas/zoom';
 import { GarmentPicker } from './GarmentPicker';
@@ -106,7 +109,9 @@ const KEYBOARD_CLOSE_MS = 400;
  */
 export interface InitialState { start?: () => Promise<DraftState>; base?: string; notice?: string }
 
-export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, cartCount = 0, children }: {
+const NO_DESIGNS: CartDesign[] = [];
+
+export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, cartCount = 0, cartDesigns = NO_DESIGNS, children }: {
   /**
    * Состояние, с которого открыть конструктор вместо черновика: правка позиции из корзины, принт на товар из корзины.
    * Вызывается один раз, когда каталог загружен; null — обычное открытие.
@@ -121,6 +126,8 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   addLabel?: string;
   /** Сколько позиций в корзине сайта: значок у корзины в шапке конструктора на телефоне. */
   cartCount?: number;
+  /** Изделия со своим принтом, которые уже в корзине (без той, что правят): с таким же принтом у них общий тираж. */
+  cartDesigns?: CartDesign[];
   /** Окна сайта поверх конструктора (например, «Добавлено в корзину»): внутри корня, чтобы работали стили модуля. */
   children?: React.ReactNode;
   /** Изделие с принтом снято и сохранено — положить в корзину сайта (adr/0001): заявку оформляют в корзине. */
@@ -481,15 +488,26 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   useEffect(() => onFontLoaded(() => useConstructor.getState().bumpFonts()), []);
 
   const hex = variant?.hex ?? '#ffffff';
+  // Тираж принта: набранное у всех моделей конструктора и вещи с тем же принтом в корзине.
+  const keys = useLayersPrintKeys(st.layers);
+  const runsOf = useMemo(() => {
+    const models = garment ? [garment, ...(initial ? [] : orderedElsewhere(st.garments, garment.id, st.quantities))] : [];
+    const sideKeys = (g: Garment) => Object.fromEntries(sidesFor(g).flatMap((sd) => (keys[sd] ? [[sd, keys[sd]]] : [])));
+    const runs = printRuns([
+      ...models.map((g) => ({ method: st.method, keys: sideKeys(g), qty: g.variants.reduce((n, v) => n + variantQty(st.quantities, v), 0) })),
+      ...cartDesigns.map((d) => ({ method: d.method, keys: d.printKeys ?? {}, qty: designQty(d, d.quantities) })),
+    ]);
+    return new Map(models.map((g, i) => [g.id, runs[i]]));
+  }, [garment, initial, st.garments, st.quantities, st.method, keys, cartDesigns]);
   const price = useMemo(() => {
     if (!variant || !garment) return null;
     // Габарит — только по сторонам модели: печать на рукаве у шоппера в цену не идёт.
     const bounds = designBounds(garment, st.layers);
     const variants = priceVariants(garment, st.quantities);
-    return calcPrice({ method: st.method, bounds, variants, currentId: variant.productId });
+    return calcPrice({ method: st.method, bounds, variants, currentId: variant.productId, runs: runsOf.get(garment.id) });
     // fontTick: габарит текста зависит от загруженного шрифта.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [variant, garment, st.method, st.layers, st.quantities, st.fontTick]);
+  }, [variant, garment, st.method, st.layers, st.quantities, st.fontTick, runsOf]);
 
   // Набранное у других моделей — уйдёт в корзину вместе с открытой; итог внизу показывает всё вместе.
   const more = useMemo(() => {
@@ -497,10 +515,11 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     const ps = orderedElsewhere(st.garments, garment.id, st.quantities).map((g) => calcPrice({
       method: st.method, bounds: designBounds(g, st.layers), variants: priceVariants(g, st.quantities),
       currentId: (g.variants.find((v) => variantQty(st.quantities, v) > 0) ?? g.variants[0]).productId,
+      runs: runsOf.get(g.id),
     }));
     return ps.length ? { models: ps.length, qty: ps.reduce((n, p) => n + p.qty, 0), total: ps.reduce((n, p) => n + p.total, 0) } : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initial, garment, st.garments, st.method, st.layers, st.quantities, st.fontTick]);
+  }, [initial, garment, st.garments, st.method, st.layers, st.quantities, st.fontTick, runsOf]);
 
   // Срок — на всё, что уйдёт в корзину этим нажатием; правка позиции из корзины (initial) — только на неё.
   const lead = leadTimeFor((initial && garment ? [garment] : st.garments).flatMap((g) => g.variants), st.quantities, (price?.qty ?? 0) + (more?.qty ?? 0));
@@ -828,7 +847,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
         now.selectGarment(g.id);
         // Холст перерисовывается с новой моделью в следующем кадре; дальше captureDesign ждёт её картинки сам.
         await new Promise((r) => requestAnimationFrame(r));
-        const p = calcPrice({ method: now.method, bounds: designBounds(g, now.layers), variants: priceVariants(g, now.quantities), currentId: useConstructor.getState().variantId ?? g.variants[0].productId });
+        const p = calcPrice({ method: now.method, bounds: designBounds(g, now.layers), variants: priceVariants(g, now.quantities), currentId: useConstructor.getState().variantId ?? g.variants[0].productId, runs: runsOf.get(g.id) });
         shots.push({ g, p });
         designs.push(await captureDesign(stageRef, g, p));
       }

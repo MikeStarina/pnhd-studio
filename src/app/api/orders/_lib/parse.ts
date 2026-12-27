@@ -4,9 +4,10 @@ import { MAX_ORDER_ITEMS } from '@/features/constructor/config/order-limits';
 import { PROMO_TEXT } from '@/features/constructor/config/promo';
 import { fileExt, PRINT_FILES } from '@/features/constructor/config/print-files';
 import type { SideBounds } from '@/features/constructor/model/pricing';
-import { methodsLabel, type Garment, type PrintMethod, type Side } from '@/features/constructor/model/types';
+import { printKeys, printRuns, type PrintKeys } from '@/features/constructor/model/printRun';
+import { methodsLabel, type DesignLayer, type Garment, type PrintMethod, type Side } from '@/features/constructor/model/types';
 import { newOrderNumber, ORDER_NUMBER } from './number';
-import { priceOrder, type RequestedLine } from './price';
+import { priceOrder, requestedQty, type RequestedLine } from './price';
 import { findPromocode } from './promocode';
 import { designPromoRatio, designPromoTotal } from '@/features/constructor/cart/promocode';
 import { printPdf } from './print-pdf';
@@ -97,7 +98,7 @@ export interface OrderLine {
   garment: number;
   garmentFull: number;
   /** Цена печати каждой стороны за штуку: у белой ткани своя. */
-  sides: Array<{ side: Side; price: number }>;
+  sides: Array<{ side: Side; price: number; /** Цена снижена за тираж: сколько вещей с этим принтом. */ run?: number }>;
   perItem: number;
   total: number;
 }
@@ -172,6 +173,8 @@ const FILE_RULES: Array<{ key: RegExp; types: string[]; maxMb: number; kind: Fil
 ];
 
 const rub = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
+/** Вещей с тем же принтом в соседних заявках одного заказа — с запасом. */
+const RUN_EXTRA_MAX = 10_000;
 /** Цвета в каталоге со строчной буквы («черный»), в начале строки — с заглавной. */
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -249,7 +252,7 @@ export const sameOrigin = (req: Request) => {
 };
 
 /** Изделие заявки так, как его прислал клиент: метод, цвета с размерами и габарит принта. Файлы изделия — в полях с префиксом `i<номер>_` (у первого префикса нет). */
-interface RawItem { method: string; lines: unknown[]; printSizes: unknown }
+interface RawItem { method: string; lines: unknown[]; printSizes: unknown; runExtra: Record<string, unknown> }
 const FILE_PREFIX = /^i(\d{1,2})_(.+)$/;
 
 /** Разбирает и проверяет multipart-заявку. Бросает BadOrder с кодом ошибки. */
@@ -268,8 +271,9 @@ export async function parseOrder(req: Request): Promise<Order> {
     form = await req.formData();
     raw = obj(JSON.parse(String(form.get('order') ?? '')));
     // Аналитика в отпечаток не входит: номер посетителя Метрика может отдать только со второй попытки, а заявка та же.
-    const content = Object.entries(raw).filter(([key]) => !ANALYTICS_FIELDS.has(key));
-    fingerprint = createHash('sha256').update(JSON.stringify(content)).digest('hex');
+    // runExtra (и у изделий в items) — про соседние заявки заказа: их могли поправить перед повтором, а эта прежняя.
+    const content = Object.entries(raw).filter(([key]) => !ANALYTICS_FIELDS.has(key) && key !== 'runExtra');
+    fingerprint = createHash('sha256').update(JSON.stringify(content, (key, v) => (key === 'runExtra' ? undefined : v))).digest('hex');
   } catch {
     throw new BadOrder('bad_request');
   }
@@ -320,13 +324,30 @@ async function claimNumber(asked: string, fingerprint: string): Promise<string> 
   return hold(await newOrderNumber());
 }
 
+/** Слои макета из design.json; не разобрался — пусто: принт просто не сложится в тираж с другими вещами. */
+async function designLayers(file: File): Promise<DesignLayer[]> {
+  try {
+    const { layers } = obj(JSON.parse(await file.text()));
+    return (Array.isArray(layers) ? layers.map(obj) : []).filter((l) => typeof l.side === 'string' && l.side in SIDE_NAME) as unknown as DesignLayer[];
+  } catch {
+    return [];
+  }
+}
+
+/** Отпечатки принтов изделия: своя картинка — по содержимому файла original_<номер>, картинка сайта — по адресу. */
+const orderPrintKeys = (layers: DesignLayer[], imageIds: Map<number, string>): PrintKeys =>
+  printKeys(layers, (l) => {
+    const { original, src } = l as { original?: unknown; src?: unknown };
+    return typeof original === 'number' ? imageIds.get(original) ?? null : typeof src === 'string' ? src : null;
+  });
+
 /** Содержимое заявки под занятым номером: изделия, файлы, контакты, цена. */
 async function readOrder(req: Request, form: FormData, raw: Record<string, unknown>, number: string, fingerprint: string): Promise<Order> {
   // Изделия: первое — в самой заявке, остальные (корзина с несколькими изделиями) — в items.
   const rest = Array.isArray(raw.items) ? raw.items.map(obj) : [];
   if (rest.length >= MAX_ORDER_ITEMS) throw new BadOrder('bad_request');
   const rawItems: RawItem[] = [raw, ...rest].map((x) => ({
-    method: str(x.method, 8), lines: Array.isArray(x.lines) ? x.lines : [], printSizes: x.printSizes,
+    method: str(x.method, 8), lines: Array.isArray(x.lines) ? x.lines : [], printSizes: x.printSizes, runExtra: obj(x.runExtra),
   }));
   const totalMaxMb = rawItems.length > 1 ? TOTAL_MAX_MULTI_MB : TOTAL_MAX_MB;
 
@@ -336,6 +357,9 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
   const seen = new Set<string>();
   const printPx = rawItems.map((): Partial<Record<Side, { w: number; h: number }>> => ({}));
   const printFiles = rawItems.map((): Partial<Record<Side, File>> => ({}));
+  // Отпечатки картинок клиента (по номеру original_<номер>) и слои: по ним узнаются одинаковые принты.
+  const imageIds = rawItems.map(() => new Map<number, string>());
+  const layers = rawItems.map((): DesignLayer[] => []);
   let totalSize = 0;
   for (const [key, v] of form.entries()) {
     if (typeof v === 'string') continue;
@@ -373,6 +397,8 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
     // Тип картинки клиента браузер ставит по расширению, а внутри бывает другой формат (JPG под именем .png):
     // узнаём его по содержимому. Остальные файлы собирает сам сайт — у них тип обязан совпасть.
     const isOriginal = rule.kind === 'client';
+    if (isOriginal) imageIds[item].set(Number(field.slice('original_'.length)), createHash('sha256').update(Buffer.from(await v.arrayBuffer())).digest('hex'));
+    if (rule.kind === 'design_json') layers[item] = await designLayers(v);
     const type = isOriginal ? rule.types.find((t) => FILE_KINDS[t].looksRight(head)) : v.type;
     if (isOriginal && !type) {
       // Как и нераспознанный файл для печати, заявку не роняет: принт целиком есть в файле печати.
@@ -436,7 +462,7 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
     throw new BadOrder('catalog_unavailable', 503);
   }
   // От клиента берём только что и сколько: изделие (productId) и количество по размерам. Цену считает сервер.
-  const pricedItems = rawItems.map((x, k) => {
+  const asked = rawItems.map((x) => {
     const requested: RequestedLine[] = x.lines.slice(0, MAX_LINES).map(obj).map((l) => ({
       productId: str(l.productId, 40),
       sizes: Object.fromEntries(Object.entries(obj(l.sizes))
@@ -445,6 +471,20 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
         .filter(([key, n]) => key && n > 0 && n <= 999)),
     })).filter((l) => l.productId && Object.keys(l.sizes).length);
     if (!requested.length) throw new BadOrder('no_sizes');
+    return { requested, qty: requestedQty(catalog, requested) };
+  });
+  // Тираж одинаковых принтов сервер считает сам, по содержимому картинок.
+  const runs = printRuns(rawItems.map((x, k) => ({
+    method: x.method as PrintMethod, keys: orderPrintKeys(layers[k], imageIds[k]), qty: asked[k].qty,
+  })));
+  const pricedItems = rawItems.map((x, k) => {
+    const { requested, qty } = asked[k];
+    // Соседних заявок того же заказа (больше MAX_ORDER_ITEMS изделий) сервер не видит: число вещей в них — от клиента,
+    // и менеджер сверяет его по строке в «Проверить».
+    const outside = Object.fromEntries((Object.keys(printPx[k]) as Side[])
+      .map((side): [Side, number] => [side, Math.round(Number(x.runExtra[side]))])
+      .filter(([, n]) => n > 0 && n <= RUN_EXTRA_MAX)) as Partial<Record<Side, number>>;
+    const itemRuns = { ...runs[k], ...Object.fromEntries((Object.entries(outside) as Array<[Side, number]>).map(([side, n]) => [side, (runs[k][side] ?? qty) + n])) };
     // Габарит принта, который посчитал конструктор: сервер возьмёт не меньше, чем выходит по файлу печати.
     const claimed: SideBounds = {};
     const sourceDpi: Partial<Record<Side, number>> = {};
@@ -456,12 +496,12 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
         if (dpi > 0 && dpi < 100_000) sourceDpi[p.side as Side] = dpi;
       }
     }
-    const priced = priceOrder(catalog, x.method as PrintMethod, requested, printPx[k], claimed);
+    const priced = priceOrder(catalog, x.method as PrintMethod, requested, printPx[k], claimed, itemRuns);
     if (!priced) {
-      const asked = requested.map((l) => `${l.productId}: ${Object.entries(l.sizes).map(([size, n]) => `${size}×${n}`).join(', ')}`);
-      throw new BadOrder('bad_product', 400, asked.join('; ').slice(0, 300));
+      const wanted = requested.map((l) => `${l.productId}: ${Object.entries(l.sizes).map(([size, n]) => `${size}×${n}`).join(', ')}`);
+      throw new BadOrder('bad_product', 400, wanted.join('; ').slice(0, 300));
     }
-    return { ...priced, method: x.method as PrintMethod, sourceDpi };
+    return { ...priced, method: x.method as PrintMethod, sourceDpi, outside };
   });
   const multi = pricedItems.length > 1;
   const { total, totals, promocode, promocodeWarning } = await applyPromocode(
@@ -478,6 +518,8 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
   const warnings = [
     ...pricedItems.flatMap((p) => p.sides.filter((x) => x.oversize).map((x) =>
       `${multi ? `${p.garmentName}: ` : ''}${cap(SIDE_NAME[x.side])}: принт крупнее формата ${x.format} — цену подтвердить с клиентом`)),
+    ...pricedItems.flatMap((p) => p.sides.filter((x) => x.tierFrom > 1 && p.outside[x.side]).map((x) =>
+      `${multi ? `${p.garmentName}: ` : ''}${cap(SIDE_NAME[x.side])}: цена за тираж ${x.run} шт вместе с другими заявками этого заказа — сверить, что пришли все`)),
     ...(blurry.length ? [...blurry, LOW_QUALITY_NOTE[choice]] : []),
     ...(promocodeWarning ? [promocodeWarning] : []),
   ];
@@ -554,6 +596,9 @@ async function applyPromocode(name: string, parts: Array<{ total: number; type: 
   return { total, totals, promocode: { name: found.name, percent, fullTotal } };
 }
 
+/** Почему печать дешевле — менеджеру рядом с ценой. */
+const runNote = ({ run }: OrderLine['sides'][number]) => (run ? `, цена за тираж: один принт на ${run} шт` : '');
+
 /** Блок текста заявки: подзаголовок (у первого блока нет) и строки. */
 export interface OrderSection { title: string; lines: string[] }
 
@@ -584,8 +629,8 @@ export function orderSections(o: Order): OrderSection[] {
         ...(item.legacy
           ? [`Печать ${method}: ${item.legacy.sides.join('; ')}`]
           : l.sides.length === 1
-            ? [`Печать ${method}: ${prints[0]} — ${rub(l.sides[0].price)} за шт`]
-            : [`Печать ${method}:`, ...l.sides.map((x, j) => `${prints[j]} — ${rub(x.price)} за шт`)]),
+            ? [`Печать ${method}: ${prints[0]} — ${rub(l.sides[0].price)} за шт${runNote(l.sides[0])}`]
+            : [`Печать ${method}:`, ...l.sides.map((x, j) => `${prints[j]} — ${rub(x.price)} за шт${runNote(x)}`)]),
         `Сумма: ${rub(l.perItem)} × ${l.qty} шт = ${rub(l.total)}`,
       ],
     }));

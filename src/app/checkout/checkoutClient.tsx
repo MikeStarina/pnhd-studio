@@ -432,7 +432,7 @@ const CheckoutPage: React.FC = () => {
         const parts = sentBefore + Math.ceil((waiting.length - from) / MAX_ORDER_ITEMS);
         const partNote = parts > 1 ? ORDER_NOTES.part(sentBefore + 1, parts, [...done.designs.values()][0]) : undefined;
         const built = await buildDesignOrder(
-          batch, designContacts(cart, done.catalog, feedback, !withFiles && printFiles.length ? done.designs.get(designs[0].id) : undefined, partNote), number,
+          batch, designContacts(cart, done.catalog, feedback, !withFiles && printFiles.length ? done.designs.get(designs[0].id) : undefined, partNote), number, designs,
           withFiles ? printFiles : [], validPromoCode.name, blurry.length && lowQuality ? lowQuality : undefined,
         );
         stage = 'send';

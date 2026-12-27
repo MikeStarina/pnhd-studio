@@ -10,7 +10,7 @@ import type { OrderContacts, Side } from '../model/types';
 import { buildOrderPdf, type OrderPdfData } from '../pdf/orderPdf';
 import { getAsset } from './assets';
 import type { CartDesign } from './types';
-import { designGarment, designQty } from './useDesignPrice';
+import { cartRuns, designGarment, designQty } from './useDesignPrice';
 
 const ENDPOINT = '/api/orders';
 
@@ -23,22 +23,28 @@ const ENDPOINT = '/api/orders';
  * `number` — номер заявки (issueNumber): он печатается в PDF, и по нему сервер узнаёт повтор той же заявки.
  * `printFiles` — файлы для печати, которые клиент приложил на оформлении.
  * `promocode` — код с оформления: сервер проверит его сам и снизит сумму заявки.
+ * `all` — вся корзина: одинаковый принт может уйти в соседней заявке (больше MAX_ORDER_ITEMS изделий), а тираж у него общий.
  * `lowQuality` — выбор клиента, если картинка ниже MIN_DPI (blurrySides): менеджер увидит его в «Проверить».
  */
 export async function buildDesignOrder(
-  designs: CartDesign[], contacts: OrderContacts, number: string, printFiles: File[] = [], promocode = '',
+  designs: CartDesign[], contacts: OrderContacts, number: string, all: CartDesign[], printFiles: File[] = [], promocode = '',
   lowQuality?: LowQualityChoice,
 ): Promise<{ number: string; form: FormData }> {
   const catalog = await fetchCatalog();
-  const parts = designs.map((design) => {
+  const runs = new Map(cartRuns(all).map((r, i) => [all[i].id, r]));
+  // Тираж внутри этой заявки сервер посчитает сам; вещи из соседних заявок он не видит — их число уходит отдельно.
+  const ownRuns = cartRuns(designs);
+  const parts = designs.map((design, i) => {
     const garment = designGarment(catalog, design);
     if (!garment) throw new Error('garment_missing');
-    const price = calcPrice({ method: design.method, bounds: design.bounds, variants: priceVariants(garment, design.quantities), currentId: null });
+    const price = calcPrice({ method: design.method, bounds: design.bounds, variants: priceVariants(garment, design.quantities), currentId: null, runs: runs.get(design.id) });
     if (!price.lines.length) throw new Error('no_sizes');
     // Размер или цвет пропал из каталога: расчёт молча отбросил бы его, и в заявку ушло бы меньше, чем видит покупатель.
     // Штуки считаются так же, как в корзине: у позиций до 25.11 в количествах лежат и размеры других моделей.
     if (price.qty !== designQty(design, design.quantities)) throw new Error('catalog_changed');
-    return { design, garment, price };
+    const runExtra = Object.fromEntries((Object.entries(runs.get(design.id) ?? {}) as Array<[Side, number]>)
+      .map(([side, run]): [Side, number] => [side, run - (ownRuns[i][side] ?? run)]).filter(([, n]) => n > 0));
+    return { design, garment, price, runExtra };
   });
 
   const form = new FormData();
@@ -80,7 +86,7 @@ export async function buildDesignOrder(
         garment: { id: garment.id, name: garment.name, shapeId: garment.shapeId },
         method: design.method,
         layers: visibleLayers(design.layers).filter((l) => design.sides.includes(l.side)).map((l) =>
-          l.kind === 'image' ? { ...l, src: l.src.startsWith(assetKey) ? undefined : l.src, file: l.fileName } : l),
+          l.kind === 'image' ? { ...l, src: l.src.startsWith(assetKey) ? undefined : l.src, file: l.fileName, original: originalOf(design, l.src) } : l),
       })], { type: 'application/json' }), 'design.json');
     }
     printFiles.forEach((file, i) => form.append(`attachment_${i}`, file, file.name));
@@ -89,7 +95,7 @@ export async function buildDesignOrder(
     urls.forEach((url) => URL.revokeObjectURL(url));
   }
 
-  const itemOf = ({ design, garment, price }: (typeof parts)[number]) => ({
+  const itemOf = ({ design, garment, price, runExtra }: (typeof parts)[number]) => ({
     garment: { id: garment.id, name: garment.name },
     method: design.method,
     lines: price.lines.map((l) => ({ productId: l.productId, color: l.color, sizes: Object.fromEntries(l.sizes) })),
@@ -97,6 +103,7 @@ export async function buildDesignOrder(
       const dpi = sideDpi(design, side);
       return { side, wCm, hCm, ...(dpi === null ? {} : { sourceDpi: dpi }) };
     }),
+    ...(Object.keys(runExtra).length ? { runExtra } : {}),
   });
   form.append('order', JSON.stringify({
     number,
@@ -111,6 +118,12 @@ export async function buildDesignOrder(
     page: window.location.href.split('?')[0],
   }));
   return { number, form };
+}
+
+/** Номер файла original_<номер> у картинки слоя: по нему сервер узнаёт одинаковые картинки. */
+function originalOf(design: CartDesign, src: string): number | undefined {
+  const i = design.originals.findIndex((o) => o.asset === src);
+  return i < 0 ? undefined : i;
 }
 
 /** Самое слабое разрешение растровых картинок клиента на стороне: файл печати его не показывает — он всегда в полном dpi. */
