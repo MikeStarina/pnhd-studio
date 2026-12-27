@@ -19,7 +19,7 @@ export interface FormatPrice {
 }
 
 export interface PriceList {
-  /** От скольких штук (суммарно по заявке) действует каждая ступень цены. */
+  /** От скольких вещей с одинаковым принтом (model/printRun.ts) действует каждая ступень цены. */
   tiers: number[];
   /** Форматы по возрастанию. */
   formats: FormatPrice[];

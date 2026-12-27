@@ -7,7 +7,9 @@ import { useConstructor } from '../model/store';
 import { sideHasLayers, visibleLayers } from '../model/visibility';
 import { sideMethod, type Garment } from '../model/types';
 import { newDesignId, putAssets } from '../cart/assets';
+import { layersPrintKeys } from '../cart/printKeys';
 import type { CartDesign } from '../cart/types';
+import { cartPrice } from '../cart/useDesignPrice';
 import { printVectorPdf } from '../pdf/printVectorPdf';
 
 /** dataURL снимка → PNG. Пустой снимок (браузер не смог создать canvas) — ошибка, а не пустая картинка в заказе. */
@@ -103,10 +105,7 @@ export async function captureDesign(stage: RefObject<DesignStageHandle>, garment
     previews: previews.map(({ name, ...p }) => ({ ...p, asset: key(name) })),
     prints: prints.map(({ name, vectorName, ...p }) => ({ ...p, asset: key(name), ...(vectorName ? { vector: key(vectorName) } : {}) })),
     originals: [...local.values()].filter((o) => o.printed).map(({ name, file }) => ({ name, asset: key(file) })),
-    price: {
-      qty: price.qty,
-      total: price.total,
-      lines: price.lines.map(({ productId, color, hex, sizes, qty, perItem, total }) => ({ productId, color, hex, sizes, qty, perItem, total })),
-    },
+    printKeys: await layersPrintKeys(layers.filter((l) => sides.includes(l.side))),
+    price: cartPrice(price),
   };
 }

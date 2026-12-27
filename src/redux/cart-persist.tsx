@@ -4,6 +4,7 @@ import { useStore } from 'react-redux';
 import { ICartOrderElement } from '@/app/utils/types';
 import type { CartDesign } from '@/features/constructor/cart/types';
 import { collectGarbage, deleteDesignAssets } from '@/features/constructor/cart/assets';
+import { designPrintKeys } from '@/features/constructor/cart/printKeys';
 import { actions as cartActions } from './cart-slice/cart.slice';
 import { actions as designActions } from './cart-designs-slice/cart-designs.slice';
 import type { AppDispatch, RootState } from './store';
@@ -93,6 +94,11 @@ const CartPersist: React.FC = () => {
         dispatch(designActions.restore(loadDesigns()));
         // Картинки позиций, удалённых без этой вкладки или брошенных на полпути.
         collectGarbage(store.getState().cartDesigns.items.map((d) => d.id)).catch(() => undefined);
+
+        // Позиции, добавленные до появления отпечатков: без них одинаковые принты не сложились бы в один тираж.
+        for (const design of store.getState().cartDesigns.items.filter((d) => !d.printKeys)) {
+            void designPrintKeys(design).then((printKeys) => dispatch(designActions.setPrintKeys({ id: design.id, printKeys })));
+        }
 
         const last = { order: store.getState().cart.order, designs: store.getState().cartDesigns.items };
         const unsubscribe = store.subscribe(() => {

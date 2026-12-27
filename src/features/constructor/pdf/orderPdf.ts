@@ -121,7 +121,8 @@ async function renderPage(d: OrderPdfData): Promise<HTMLCanvasElement> {
     details.push(['Сумма по цвету', rub(l.total)]);
   }
   details.push(['Количество всего', `${p.qty} шт`]);
-  if (p.tierFrom > 1) details.push(['Цена печати', `действует от ${p.tierFrom} шт`]);
+  const bulk = printSides.filter((x) => x.tierFrom > 1);
+  if (bulk.length) details.push(['Цена за тираж', bulk.map((x) => `${SIDE_LABEL[x.side].toLowerCase()}: один принт на ${x.run} шт`).join('; ')]);
   if (d.fileNames.length) details.push(['Файлы клиента', d.fileNames.join(', ')]);
 
   const rows = (title: string, x: number, y0: number, items: Array<[string, string]>, draw = true) => {

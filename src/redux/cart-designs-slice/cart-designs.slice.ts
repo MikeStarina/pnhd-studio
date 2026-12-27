@@ -36,6 +36,11 @@ const slice = createSlice({
       design.quantities = action.payload.quantities;
       design.price = action.payload.price;
     },
+    /** Отпечатки принтов позиции, добавленной до их появления. */
+    setPrintKeys: (state, action: PayloadAction<{ id: string; printKeys: NonNullable<CartDesign['printKeys']> }>) => {
+      const design = state.items.find((d) => d.id === action.payload.id);
+      if (design) design.printKeys = action.payload.printKeys;
+    },
     remove: (state, action: PayloadAction<string>) => {
       state.items = state.items.filter((d) => d.id !== action.payload);
     },

@@ -1,6 +1,7 @@
 import { priceListFor, WHITE_MIN_CHANNEL, type FormatPrice, type PriceList, type PrintFormat } from '../config/pricing';
 import { promoPrice } from '../config/promo';
 import { hexToRgb } from './color';
+import type { PrintRuns } from './printRun';
 import { sideMethod, type Garment, type PrintMethod, type Side, type SizeQuantities } from './types';
 
 /** Габарит принта на стороне в сантиметрах (считается из слоёв, см. bounds.ts). */
@@ -39,7 +40,13 @@ export function tierIndex(qty: number, tiers: number[]): number {
 }
 
 /** Печать одной стороны: формат и цена за принт на текущей ступени тиража. */
-export interface SidePrice { side: Side; method: PrintMethod; format: PrintFormat; price: number; oversize: boolean; wCm: number; hCm: number }
+export interface SidePrice {
+  side: Side; method: PrintMethod; format: PrintFormat; price: number; oversize: boolean; wCm: number; hCm: number;
+  /** Тираж принта: сколько вещей с ним, вместе с другими изделиями. */
+  run: number;
+  /** От скольких штук действует ступень цены (1 — базовая). */
+  tierFrom: number;
+}
 
 /** Один цвет заявки: изделие, количество по размерам и его цена. */
 export interface PriceLine {
@@ -67,9 +74,7 @@ export interface PriceBreakdown {
   /** Всего штук по всем цветам. */
   qty: number;
   total: number;
-  /** От скольких штук действует текущая ступень цены (1 — базовая). */
-  tierFrom: number;
-  /** Следующая ступень: от скольких штук и сколько тогда будет стоить штука выбранного цвета. null — дешевле уже не будет. */
+  /** Следующая ступень ближайшего к ней принта: от скольких штук и сколько тогда будет стоить штука выбранного цвета. null — дешевле уже не будет. */
   next: { qty: number; perItem: number } | null;
 }
 
@@ -103,9 +108,10 @@ export function calcPrice(args: {
   /** Все цвета модели в порядке каталога (с количеством и без). */
   variants: PriceVariant[];
   currentId: string | null;
+  /** Тираж принта каждой стороны вместе с другими изделиями (printRuns). Нет стороны — только эта вещь. */
+  runs?: PrintRuns;
 }): PriceBreakdown {
   const count = (v: PriceVariant) => v.sizeNames.reduce((s, k) => s + (v.sizes[k] ?? 0), 0);
-  // Ступень — по общему количеству заявки: принт один, тираж общий для всех цветов и размеров.
   const qty = args.variants.reduce((s, v) => s + count(v), 0);
 
   // У каждой стороны свой прайс: рукава — DTF, остальное — выбранный метод.
@@ -114,13 +120,16 @@ export function calcPrice(args: {
     .map(([side, b]) => {
       const method = sideMethod(args.method, side);
       const list = priceListFor(method);
-      return { side, method, b, list, tier: tierIndex(qty, list.tiers), ...formatFor(b.wCm, b.hCm, list) };
+      // Ступень — по тиражу принта: вещи с тем же принтом складываются, цвет и размер не важны.
+      const run = Math.max(qty, args.runs?.[side] ?? 0);
+      return { side, method, b, list, run, tier: tierIndex(run, list.tiers), ...formatFor(b.wCm, b.hCm, list) };
     });
   const priceAt = (f: FormatPrice, white: boolean, t: number) => (white ? f.white : f.colored)[t];
 
   const lineFor = (v: PriceVariant): PriceLine => {
-    const sides = printed.map(({ side, method, b, tier, format, oversize }) => ({
+    const sides = printed.map(({ side, method, b, list, run, tier, format, oversize }) => ({
       side, method, format: format.name, price: priceAt(format, v.isWhite, tier), oversize, wCm: b.wCm, hCm: b.hCm,
+      run, tierFrom: list.tiers[tier],
     }));
     const perItem = v.garmentPrice + sides.reduce((s, x) => s + x.price, 0);
     const sizes = v.sizeNames.map((k): [string, number] => [k, v.sizes[k] ?? 0]).filter(([, n]) => n > 0);
@@ -132,12 +141,12 @@ export function calcPrice(args: {
   const cur = args.variants.find((v) => v.productId === args.currentId);
   const current = cur ? lineFor(cur) : null;
 
-  // Следующая ступень — ближайшая из прайсов сторон; на ней каждая сторона берёт свою ступень.
-  const nextQty = Math.min(...printed.map((x) => x.list.tiers[x.tier + 1] ?? Infinity));
-  const next = cur && Number.isFinite(nextQty)
-    ? { qty: nextQty, perItem: cur.garmentPrice + printed.reduce((s, x) => s + priceAt(x.format, cur.isWhite, tierIndex(nextQty, x.list.tiers)), 0) }
+  // Следующая ступень — ближайшая из прайсов сторон: добавленные вещи увеличивают тираж каждого принта.
+  const steps = printed.flatMap(({ run, tier, list }) => (tier + 1 < list.tiers.length ? [{ from: list.tiers[tier + 1], add: list.tiers[tier + 1] - run }] : []));
+  const nearest = steps.sort((x, y) => x.add - y.add)[0];
+  const next = cur && nearest
+    ? { qty: nearest.from, perItem: cur.garmentPrice + printed.reduce((s, x) => s + priceAt(x.format, cur.isWhite, tierIndex(x.run + nearest.add, x.list.tiers)), 0) }
     : null;
-  const tierFrom = Math.max(1, ...printed.map((x) => x.list.tiers[x.tier]));
 
-  return { lines, current, qty, total: lines.reduce((s, l) => s + l.total, 0), tierFrom, next };
+  return { lines, current, qty, total: lines.reduce((s, l) => s + l.total, 0), next };
 }
