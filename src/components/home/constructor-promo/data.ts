@@ -11,23 +11,26 @@ export type GarmentDef = {
   /** Одна вещь — для подписи выбора в карточке шага */
   one: string;
   icon: IconName;
+  /** Серый мокап: контур вещи, складки и блики. Складки углублены и тень посчитана заранее, значения — из canvas/tint.ts */
   file: string;
+  shadow: string;
   /** Шнурки капюшона: лежат поверх принта */
   cords?: string;
   zone: Zone;
 };
 
 const base = '/home/constructor';
+const mockup = (name: string) => ({ file: `${base}/${name}_folds.webp`, shadow: `${base}/${name}_shadow.webp` });
 
 // Зоны печати — доли мокапа, как в конструкторе. У шоппера зона лежит на полотне сумки, ниже ручек
 const tee: Zone = { x: 0.3, y: 0.22, w: 0.4, h: 0.5 };
 
 export const garments: GarmentDef[] = [
-  { id: 'tshirt', name: 'Футболки', one: 'Футболка', icon: 'tshirt', file: `${base}/tshirt_regular.webp`, zone: tee },
-  { id: 'hoodie', name: 'Худи', one: 'Худи', icon: 'hoodie', file: `${base}/hoodie_body.webp`, cords: `${base}/hoodie_cords.webp`, zone: { x: 0.32, y: 0.3, w: 0.36, h: 0.3 } },
-  { id: 'longsleeve', name: 'Лонгсливы', one: 'Лонгслив', icon: 'longsleeve', file: `${base}/longsleeve.webp`, zone: tee },
-  { id: 'sweatshirt', name: 'Свитшоты', one: 'Свитшот', icon: 'sweatshirt', file: `${base}/sweatshirt.webp`, zone: tee },
-  { id: 'totebag', name: 'Шопперы', one: 'Шоппер', icon: 'totebag', file: `${base}/totebag.webp`, zone: { x: 0.3, y: 0.5, w: 0.4, h: 0.34 } },
+  { id: 'tshirt', name: 'Футболки', one: 'Футболка', icon: 'tshirt', ...mockup('tshirt_regular'), zone: tee },
+  { id: 'hoodie', name: 'Худи', one: 'Худи', icon: 'hoodie', ...mockup('hoodie_body'), cords: `${base}/hoodie_cords_folds.webp`, zone: { x: 0.32, y: 0.3, w: 0.36, h: 0.3 } },
+  { id: 'longsleeve', name: 'Лонгсливы', one: 'Лонгслив', icon: 'longsleeve', ...mockup('longsleeve'), zone: tee },
+  { id: 'sweatshirt', name: 'Свитшоты', one: 'Свитшот', icon: 'sweatshirt', ...mockup('sweatshirt'), zone: tee },
+  { id: 'totebag', name: 'Шопперы', one: 'Шоппер', icon: 'totebag', ...mockup('totebag'), zone: { x: 0.3, y: 0.5, w: 0.4, h: 0.34 } },
 ];
 
 // Цвета, которые есть в каталоге сайта

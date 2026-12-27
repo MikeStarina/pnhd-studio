@@ -7,7 +7,8 @@ import styles from './price-stage.module.css';
 
 export type Fabric = 'white' | 'colored';
 
-const MOCKUP = '/home/constructor/tshirt_regular.webp';
+const MOCKUP = '/home/constructor/tshirt_regular_folds.webp';
+const SHADOW = '/home/constructor/tshirt_regular_shadow.webp';
 /** Принт — фирменная звезда (brand/asterisk.svg, 195×184): синяя на белой ткани, салатовая на цветной; доля ширины формата */
 const PRINT_RATIO = 184 / 195;
 const PRINT_FILL = 0.9;
@@ -49,9 +50,12 @@ const PriceStage: React.FC<{ format: PriceFormat; fabric: Fabric }> = ({ format,
 
   return (
     <div className={styles.stage} data-fabric={fabric}>
-      <div className={styles.tint} style={{ '--tint': TINT[fabric], '--mock': `url(${MOCKUP})` } as React.CSSProperties} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={MOCKUP} alt="" className={styles.shade} loading="lazy" draggable={false} />
+      <img src={SHADOW} alt="" className={styles.shadow} loading="lazy" draggable={false} />
+      <div className={styles.fabric} style={{ '--tint': TINT[fabric], '--mock': `url(${MOCKUP})` } as React.CSSProperties}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={MOCKUP} alt="" className={styles.folds} loading="lazy" draggable={false} />
+      </div>
       <div
         className={styles.box}
         style={{ left: pct(box.left), top: pct(box.top), width: pct(box.width), height: pct(box.height) }}
