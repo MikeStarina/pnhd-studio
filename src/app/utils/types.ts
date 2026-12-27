@@ -254,6 +254,12 @@ export interface IOrderBody {
   utm: Utm,
 }
 
+/** Суммы заказа каталога: позиции в порядке корзины и доставка (null — рассчитает менеджер). */
+export interface ICatalogPrice {
+  items: Array<{ full: number; discounted: number }>;
+  shipping: number | null;
+}
+
 export type TParams = {
   
     url: string | undefined,
