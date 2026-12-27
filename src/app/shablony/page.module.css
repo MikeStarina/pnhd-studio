@@ -83,6 +83,11 @@
   gap: var(--card-inset);
 }
 
+/* Вне окна дат сезона блока нет: метку на <html> ставит site/season */
+:global(html:not([data-season-window])) .season {
+  display: none;
+}
+
 /* ─── Категории ─── */
 .chips {
   display: flex;

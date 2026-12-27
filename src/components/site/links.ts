@@ -3,6 +3,9 @@ import { YANDEX_ORG_ID } from '@/components/home/reviews/yandex-reviews';
 /** Вход в конструктор: кнопки «Нанести принт». */
 export const constructorHref = '/constructor';
 
+/** «Шаблоны принтов»: готовые композиции, каждая открывается в конструкторе. */
+export const templatesHref = '/shablony';
+
 /** «Контакты»: страница с телефоном, мессенджерами, картой и реквизитами */
 export const contactsHref = '/contacts';
 

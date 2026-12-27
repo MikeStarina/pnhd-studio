@@ -8,7 +8,7 @@ import Section from '@/components/home/section/section';
 import SectionHead from '@/components/home/section-head/section-head';
 import Steps, { type Step } from '@/components/home/steps/steps';
 import MoreLink from '@/components/home/more-link/more-link';
-import { constructorHref, contactsHref, ogImageHref } from '@/components/site/links';
+import { constructorHref, contactsHref, ogImageHref, templatesHref } from '@/components/site/links';
 import cover from '../../../public/photos_screen_image_two.png';
 import styles from './page.module.css';
 
@@ -55,7 +55,7 @@ const printTips: Tip[] = [
   },
   {
     title: 'Готовые принты',
-    text: <>Возьми принт из&nbsp;коллекции и&nbsp;поменяй в&nbsp;нём текст или&nbsp;вставь своё фото в&nbsp;рамку</>,
+    text: <>Возьми принт из&nbsp;<Link href={templatesHref}>коллекции</Link> и&nbsp;поменяй в&nbsp;нём текст или&nbsp;вставь своё фото в&nbsp;рамку</>,
   },
   {
     title: 'Положение и\u00a0размер',

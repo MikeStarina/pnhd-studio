@@ -5,13 +5,14 @@ import { usePathname } from 'next/navigation';
 import { Icon } from '@/features/constructor/ui/icons';
 import SocialLink from '../social-link';
 import { siteContacts } from '../contacts';
-import { constructorHref, contactsHref, requisitesHref } from '../links';
+import { constructorHref, contactsHref, requisitesHref, templatesHref } from '../links';
 import SeasonSnow from '../season/season-snow';
 import styles from './site-footer.module.css';
 
-/** Две колонки по четыре: CSS раскладывает по столбцам, поэтому порядок здесь — сверху вниз, потом вправо */
+/** Две колонки до пяти строк: CSS раскладывает по столбцам, поэтому порядок здесь — сверху вниз, потом вправо */
 const footerNav = [
   { label: 'Каталог', href: '/shop' },
+  { label: 'Шаблоны принтов', href: templatesHref },
   { label: 'Услуги', href: '/#methods' },
   { label: 'Методы нанесения', href: '/methods' },
   { label: 'Бонусы', href: '/loyalty' },

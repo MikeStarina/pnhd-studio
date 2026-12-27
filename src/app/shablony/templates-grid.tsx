@@ -5,7 +5,6 @@ import MoreLink from '@/components/home/more-link/more-link';
 import { Icon } from '@/features/constructor/ui/icons';
 import { TemplateOnGarment, TemplatePreview } from '@/features/constructor/ui/TemplatePreview';
 import { TEMPLATE_CATEGORIES, TEMPLATES, type PrintTemplate } from '@/features/constructor/config/templates';
-import { TEMPLATES as LEGACY } from '@/features/constructor/config/templates-legacy';
 import { typograph } from '@/components/site/typograph';
 import styles from './page.module.css';
 
@@ -13,13 +12,10 @@ const ALL = 'Все';
 const WHITE = '#ffffff';
 /** Ткани в окне шаблона: принт перекрашивается под светлую и тёмную. */
 const FABRICS = [{ name: 'Белая', hex: WHITE, light: true }, { name: 'Чёрная', hex: '#1d1d1d', light: false }] as const;
-/** Только новые шаблоны: переработки прежних (те же id, что в окне конструктора) здесь не показываем. */
-const legacyIds = new Set(LEGACY.map((tpl) => tpl.id));
-const SHOWN = TEMPLATES.filter((tpl) => !legacyIds.has(tpl.id));
-const CATEGORIES = TEMPLATE_CATEGORIES.filter((c) => SHOWN.some((tpl) => (tpl.categories as string[]).includes(c)));
+const CATEGORIES = TEMPLATE_CATEGORIES.filter((c) => TEMPLATES.some((tpl) => (tpl.categories as string[]).includes(c)));
 
 /** Карточки витрины: шаблоны одной группы — одна карточка с вариантами, остальные — по карточке на шаблон. */
-const CARDS = SHOWN.reduce<PrintTemplate[][]>((cards, tpl) => {
+const CARDS = TEMPLATES.reduce<PrintTemplate[][]>((cards, tpl) => {
   const same = tpl.group && cards.find((c) => c[0]!.group?.id === tpl.group!.id);
   if (same) same.push(tpl);
   else cards.push([tpl]);
@@ -87,10 +83,10 @@ export default function TemplatesGrid() {
   );
 }
 
-/** Сезонный блок: семейный новогодний набор — рисунок с именем на грудь и общая надпись на спину. */
+/** Сезонный блок (виден только в окне дат сезона, site/season): семейный новогодний набор — рисунок с именем на грудь и общая надпись на спину. */
 function Season({ onOpen }: { onOpen: (id: string) => void }) {
-  const badge = SHOWN.find((tpl) => tpl.id === 'ny-deer');
-  const back = SHOWN.find((tpl) => tpl.id === 'ny-family-back');
+  const badge = TEMPLATES.find((tpl) => tpl.id === 'ny-deer');
+  const back = TEMPLATES.find((tpl) => tpl.id === 'ny-family-back');
   if (!badge || !back) return null;
   return (
     <section className={styles.season} aria-labelledby="season-title">

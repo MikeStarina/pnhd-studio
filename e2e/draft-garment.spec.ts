@@ -41,7 +41,7 @@ async function composeDesign(page: Page, isMobile: boolean) {
 
   await openTemplates(page, isMobile);
   const dialog = page.getByRole('dialog', { name: 'Готовые принты' });
-  await dialog.getByRole('button', { name: /Снимок\sс\sподписью/ }).click();
+  await dialog.getByRole('button', { name: 'Полароид', exact: true }).click();
   await expect.poll(() => layerCount(page)).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('pnhd-constructor-draft:1') !== null)).toBe(true);
   return { chosenModel, chosenColor };

@@ -11,6 +11,26 @@
   }
 }
 
+/* Строка под главной кнопкой блока: вход в шаблоны для тех, у кого нет картинки */
+.templates {
+  margin: 0;
+  color: var(--color-dim);
+  font-size: var(--text-s);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.templates a {
+  color: var(--color-white);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  transition: color var(--duration) var(--ease);
+}
+
+.templates a:hover {
+  color: var(--color-lime);
+}
+
 /* Сетка главной: шаги в первой колонке, окно конструктора — во второй и третьей */
 .row {
   display: grid;
