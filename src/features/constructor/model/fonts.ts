@@ -1,6 +1,7 @@
 import { fontDef } from '../config/fonts';
 import { FONT_BASE_URL, FONT_FILES } from '../config/font-files';
 import { clearTextCache } from './trim';
+import type { DesignLayer } from './types';
 
 /**
  * Загрузка шрифтов для холста. Konva рисует на canvas, а canvas не ждёт шрифт: пока он не загружен,
@@ -71,3 +72,9 @@ export function fontReady(family: string, bold: boolean, italic: boolean, text: 
   if (!fontDef(family) || typeof document === 'undefined') return true;
   return ready.has(family) && document.fonts.check(fontSpec(family, bold, italic), text || 'Аа');
 }
+
+/** Шрифты слоёв: надписи и фото в форме букв. */
+export const layerFonts = (layers: DesignLayer[]): Array<[family: string, bold: boolean, italic: boolean, text: string]> =>
+  layers.flatMap((l): Array<[string, boolean, boolean, string]> => (l.kind === 'text'
+    ? [[l.fontFamily, l.bold, l.italic, l.text]]
+    : l.mask?.kind === 'text' ? [[l.mask.fontFamily, l.mask.bold, false, l.mask.text]] : []));

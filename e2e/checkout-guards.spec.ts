@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { addToCart, fillCheckout, isSite, openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
+import { addToCart, designFilesReady, fillCheckout, isSite, openConstructor, orderAndSubmit, solidPng, uploadImage } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('COOKIE_AGREEMENT', 'AGREED'));
@@ -91,6 +91,7 @@ test('размер пропал из каталога: заявка с мень�
 test('картинки изделия пропали из браузера: покупателю сказано собрать макет заново', async ({ page }) => {
   await designInCart(page);
   await fillCheckout(page);
+  await designFilesReady(page);
   // Браузер вытеснил данные сайта: корзина в localStorage цела, картинок в IndexedDB нет.
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open('pnhd-cart-designs');

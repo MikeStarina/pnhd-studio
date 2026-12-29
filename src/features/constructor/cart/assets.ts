@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { createStore, delMany, get, keys, setMany } from 'idb-keyval';
+import type { CartDesign } from './types';
 
 /**
  * Картинки позиций «свой принт» в IndexedDB: превью, файлы печати и исходники весят мегабайты —
@@ -19,13 +20,18 @@ interface Stored { type: string; data: ArrayBuffer }
 /** Свежая позиция могла записать картинки, но ещё не попасть в корзину (или в соседнюю вкладку): её не трогаем. */
 const GRACE_MS = 10 * 60_000;
 
+/** Кто ждёт картинку, которую ещё готовят (useAssetUrl). */
+const onSaved = new Set<(keys: string[]) => void>();
+
 export const newDesignId = () => `d-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 export async function putAssets(designId: string, entries: Array<[name: string, blob: Blob]>): Promise<string[]> {
   const pairs = await Promise.all(entries.map(async ([name, blob]): Promise<[string, Stored]> =>
     [`${designId}/${name}`, { type: blob.type, data: await blob.arrayBuffer() }]));
   await setMany(pairs, store());
-  return pairs.map(([key]) => key);
+  const saved = pairs.map(([key]) => key);
+  onSaved.forEach((fn) => fn(saved));
+  return saved;
 }
 
 export async function getAsset(key: string): Promise<Blob | undefined> {
@@ -50,24 +56,46 @@ export async function collectGarbage(keepIds: string[]): Promise<void> {
   if (stale.length) await delMany(stale, store());
 }
 
-/** Адрес картинки из IndexedDB для <img>; null — пока читается или картинки нет. */
-export function useAssetUrl(key: string | undefined): string | null {
+/** Слои позиции для холста: свои картинки — временные адреса blob: вместо ключей IndexedDB. */
+export async function localLayers(design: CartDesign): Promise<{ layers: CartDesign['layers']; release: () => void }> {
+  const urls: string[] = [];
+  const layers = await Promise.all(design.layers.map(async (l) => {
+    if (l.kind !== 'image' || !l.src.startsWith(`${design.id}/`)) return l;
+    const blob = await getAsset(l.src);
+    if (!blob) return l;
+    const src = URL.createObjectURL(blob);
+    urls.push(src);
+    return { ...l, src };
+  }));
+  return { layers, release: () => urls.forEach((url) => URL.revokeObjectURL(url)) };
+}
+
+/**
+ * Адрес картинки из IndexedDB для <img>; null — пока читается или картинки нет. Картинку ещё готовят — появится сама.
+ * files — состояние файлов позиции: готовая в другой вкладке картинка перечитывается, когда оно сменилось.
+ */
+export function useAssetUrl(key: string | undefined, files?: CartDesign['files']): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!key) return setUrl(null);
     let made: string | null = null;
     let alive = true;
-    getAsset(key).then((blob) => {
+    const read = () => getAsset(key).then((blob) => {
       if (!alive) return;
+      if (made) URL.revokeObjectURL(made);
       // Картинки по новому ключу нет: прежний адрес уже освобождён, показывать его нельзя.
       made = blob ? URL.createObjectURL(blob) : null;
       setUrl(made);
     }).catch(() => alive && setUrl(null));
+    const saved = (keys: string[]) => { if (keys.includes(key)) void read(); };
+    onSaved.add(saved);
+    void read();
     return () => {
       alive = false;
+      onSaved.delete(saved);
       if (made) URL.revokeObjectURL(made);
     };
-  }, [key]);
+  }, [key, files]);
   return url;
 }
 

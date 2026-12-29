@@ -32,13 +32,13 @@ import type { PrintSize, PrintText } from '../pdf/printVectorPdf';
 if (typeof window !== 'undefined') KonvaLib.pixelRatio = Math.min(2, window.devicePixelRatio || 1);
 
 export interface DesignStageHandle {
-  /** PNG текущей стороны с изделием — превью для клиента и менеджера. */
-  exportPreview: () => string | null;
+  /** Снимок текущей стороны с изделием — превью для клиента и менеджера. */
+  exportPreview: () => HTMLCanvasElement | null;
   /**
-   * PNG принта (без изделия, прозрачный фон), обрезанный по габариту рисунка: 300 dpi,
+   * Снимок принта (без изделия, прозрачный фон), обрезанный по габариту рисунка: 300 dpi,
    * для принтов почти во всю большую зону — меньше, чтобы файл уложился в предел размера canvas.
    */
-  exportPrint: () => { dataUrl: string; dpi: number; size: PrintSize; art: string | null; texts: PrintText[] } | null;
+  exportPrint: () => { image: HTMLCanvasElement; dpi: number; size: PrintSize; art: HTMLCanvasElement | null; texts: PrintText[] } | null;
   /** Ждёт, пока холст покажет текущую сторону целиком: мокап и все картинки слоёв загружены. */
   whenReady: (timeoutMs?: number) => Promise<void>;
   /** Видимый слой, картинка которого не загрузилась (на любой стороне, которую холст уже показывал); null — таких нет. */
@@ -91,8 +91,10 @@ const LIME = '#b4fb53';
 const INK = '#000000';
 
 /** apiRef — обычный проп, а не ref: next/dynamic не пробрасывает ref в ленивый компонент. */
-export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = false, insetBottom = 0, onCrop, onImageError }: {
+export function DesignStage({ apiRef, store: useStore = useConstructor, empty, zoom: zoomProp, onZoom, focus = false, insetBottom = 0, onCrop, onImageError }: {
   apiRef: RefObject<DesignStageHandle>;
+  /** Состояние, которое показывает холст; по умолчанию — открытый конструктор. */
+  store?: typeof useConstructor;
   /** Масштаб, которым управляет родитель (кнопки вне холста). Без него — внутреннее состояние. */
   zoom?: number;
   onZoom?: Dispatch<SetStateAction<number>>;
@@ -156,11 +158,11 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   const exportView = useRef({ k: 1, x: 0, y: 0, rect: { x: 0, y: 0, width: 400, height: 460 } });
   const baseView = useRef({ x: 0, y: 0 });
 
-  const garment = useConstructor(selectGarment);
+  const garment = useStore(selectGarment);
   const garmentId = garment?.id;
-  const variant = useConstructor(selectVariant);
-  const { side, layers, selectedLayerId, selectLayer, updateLayer, removeLayer, duplicateLayer, fontTick } = useConstructor();
-  const { selectedGroup, selectGroup, updateLayers, removeGroup, duplicateGroup, typingId, startTyping } = useConstructor();
+  const variant = useStore(selectVariant);
+  const { side, layers, selectedLayerId, selectLayer, updateLayer, removeLayer, duplicateLayer, fontTick } = useStore();
+  const { selectedGroup, selectGroup, updateLayers, removeGroup, duplicateGroup, typingId, startTyping } = useStore();
   // Было ли принт-группа уже выбрана до этого нажатия: второе нажатие по её слою выбирает сам слой.
   const groupWasSelected = useRef(false);
   // Какой слой был выбран до нажатия: нажатие по уже выбранной надписи начинает набор на макете.
@@ -190,7 +192,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
     const tap = lastTap.current;
     if (!tap || performance.now() - tap.t > DOUBLE_TAP_MS || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > DOUBLE_TAP_PX) return;
     lastTap.current = null;
-    if (useConstructor.getState().selectedLayerId !== tap.id) return;
+    if (useStore.getState().selectedLayerId !== tap.id) return;
     keepSelection.current = performance.now() + 300;
     beginTyping(tap.id, tap.local);
   };
@@ -213,7 +215,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
 
   // Сторона меняется в сторе синхронно, до перерисовки: в этот момент холст ещё показывает прежнюю сторону —
   // снимаем её для анимации поворота.
-  useEffect(() => useConstructor.subscribe((st, prev) => {
+  useEffect(() => useStore.subscribe((st, prev) => {
     if (st.side === prev.side || sameView(st.side, prev.side) || st.garmentId !== prev.garmentId || !turnEnabled.current || prefersReducedMotion()) return;
     const stage = stageRef.current;
     if (!stage || !stage.width()) return;
@@ -246,8 +248,8 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
 
   // Новый слой (добавлен, а не восстановлен отменой/повтором или черновиком) появляется плавно.
   useEffect(() => {
-    useConstructor.getState().layers.forEach((l) => seenIds.current.add(l.id));
-    return useConstructor.subscribe((st, prev) => {
+    useStore.getState().layers.forEach((l) => seenIds.current.add(l.id));
+    return useStore.subscribe((st, prev) => {
       const added = st.layers.length === prev.layers.length + 1 && st.past.length === prev.past.length + 1
         ? st.layers.find((l) => !seenIds.current.has(l.id))
         : undefined;
@@ -263,7 +265,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
       const node = g.findOne(`#${id}`);
       if (!node) continue;
       pendingNew.current.delete(id);
-      const layer = useConstructor.getState().layers.find((l) => l.id === id);
+      const layer = useStore.getState().layers.find((l) => l.id === id);
       const ready = () => {
         if (!layer) return true;
         if (layer.kind === 'text') return fontReady(layer.fontFamily, layer.bold, layer.italic, layer.text);
@@ -275,7 +277,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
 
   // Смена изделия или цвета: снимок прежнего кадра, как только стор поменялся (холст ещё старый).
   const mockupRef = useRef<unknown>(null);
-  useEffect(() => useConstructor.subscribe((st, prev) => {
+  useEffect(() => useStore.subscribe((st, prev) => {
     if ((st.garmentId === prev.garmentId && st.variantId === prev.variantId) || !turnEnabled.current || prefersReducedMotion()) return;
     const stage = stageRef.current;
     if (!stage || !stage.width() || !prev.garmentId) return;
@@ -722,14 +724,14 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
       const { area: a, layer, group, members } = pinchCtx.current;
       const node = g ? nodeOf(g.id) : null;
       if (g && node && a && group && g.id === `${GROUP_ID}${group}`) {
-        useConstructor.getState().updateLayers(commitGroup(node, members, a));
+        useStore.getState().updateLayers(commitGroup(node, members, a));
         return;
       }
       if (!g || !node || !a || !layer || layer.id !== g.id) return;
       const sx = node.scaleX();
       node.scale({ x: 1, y: 1 });
       const base = { x: node.x() / a.w, y: node.y() / a.h, rotation: node.rotation() };
-      useConstructor.getState().updateLayer(
+      useStore.getState().updateLayer(
         layer.id,
         layer.kind === 'image' ? { ...base, width: (node.width() * sx) / a.w } : { ...base, fontSize: layer.fontSize * sx },
       );
@@ -822,7 +824,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
 
   /** Слои, картинка которых не загрузилась: без неё холст к снимку не готов и уже не будет. */
   const failedImages = useRef(new Set<string>());
-  const failedImage = () => useConstructor.getState().layers.find((l) => !l.hidden && failedImages.current.has(l.id))?.id ?? null;
+  const failedImage = () => useStore.getState().layers.find((l) => !l.hidden && failedImages.current.has(l.id))?.id ?? null;
   const onImageState = (id: string, failed: boolean) => {
     if (!failed) { failedImages.current.delete(id); return; }
     if (failedImages.current.has(id)) return;
@@ -834,7 +836,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
   // Цвет сверяем отдельно от адреса: мокап у всех цветов один.
   const isReady = useRef<() => boolean>(() => false);
   isReady.current = () => {
-    const st = useConstructor.getState();
+    const st = useStore.getState();
     const g = printRef.current;
     if (st.side !== side || selectVariant(st) !== variant || !g) return false;
     if (shape && (mockup?.url !== shape.images[side] || mockup?.hex !== hex)) return false;
@@ -908,7 +910,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
     exportPreview: () => {
       settleAppear();
       return stageRef.current
-        ? withHidden([guideRef.current, trRef.current], () => unpanned(() => stageRef.current!.toDataURL({ ...exportView.current.rect, pixelRatio: 2 })))
+        ? withHidden([guideRef.current, trRef.current], () => unpanned(() => stageRef.current!.toCanvas({ ...exportView.current.rect, pixelRatio: 2 })))
         : null;
     },
     exportPrint: () => {
@@ -916,7 +918,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
       const g = printRef.current;
       if (!g || !pa || !area) return null;
       const targetPx = (pa.widthCm / 2.54) * DPI;
-      // toDataURL берёт область в координатах экрана — с учётом приближения холста.
+      // toCanvas берёт область в координатах экрана — с учётом приближения холста.
       const w = area.w * exportView.current.k;
       const h = area.h * exportView.current.k;
       const full = targetPx / w;
@@ -937,7 +939,7 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
         if (!(x2 > x1 && y2 > y1)) [x1, y1, x2, y2] = [at.x, at.y, at.x + w, at.y + h];
         const ratio = Math.min(full, Math.sqrt(MAX_EXPORT_AREA / ((x2 - x1) * (y2 - y1))));
         const region = { x: x1, y: y1, width: x2 - x1, height: y2 - y1, pixelRatio: ratio };
-        const dataUrl = g.toDataURL(region);
+        const image = g.toCanvas(region);
         // Для PDF с надписями кривыми (DTF): те же картинки без надписей и место каждой надписи в пикселях файла.
         const textNodes = sideLayers.flatMap((l) => {
           const n = l.kind === 'text' ? g.findOne(`#${l.id}`) : undefined;
@@ -949,9 +951,9 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
         };
         const texts: PrintText[] = textNodes.map(({ l, n }) => ({ layer: l, fontPx: l.fontSize * area.w, matrix: toFile(n) }));
         const hasArt = sideLayers.some((l) => l.kind === 'image');
-        const art = texts.length && hasArt ? withHidden(textNodes.map(({ n }) => n), () => g.toDataURL(region)) : null;
+        const art = texts.length && hasArt ? withHidden(textNodes.map(({ n }) => n), () => g.toCanvas(region)) : null;
         const size = { w: Math.round((x2 - x1) * ratio), h: Math.round((y2 - y1) * ratio), dpi: (DPI * ratio) / full };
-        return { dataUrl, dpi: Math.round((DPI * ratio) / full), size, art, texts };
+        return { image, dpi: Math.round((DPI * ratio) / full), size, art, texts };
       }));
       return out;
     },
@@ -1059,9 +1061,9 @@ export function DesignStage({ apiRef, empty, zoom: zoomProp, onZoom, focus = fal
                       area={{ w: area.w, h: area.h }}
                       draggable={inside}
                       onSelect={() => {
-                        wasSelected.current = useConstructor.getState().selectedLayerId;
+                        wasSelected.current = useStore.getState().selectedLayerId;
                         if (inside) return selectLayer(l.id);
-                        groupWasSelected.current = useConstructor.getState().selectedGroup === run.group;
+                        groupWasSelected.current = useStore.getState().selectedGroup === run.group;
                         selectGroup(run.group!);
                       }}
                       // Пустое место под фото открывается с первого нажатия: с ним одно действие — вставить снимок.

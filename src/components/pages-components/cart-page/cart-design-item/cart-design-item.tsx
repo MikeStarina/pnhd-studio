@@ -37,7 +37,7 @@ const CartDesignItem: React.FC<{ design: CartDesign; index: number }> = ({ desig
   // Цвет превью — первый с количеством; если его свели к нулю, у следующего выбранной стороны может не быть
   const side = sides.includes(picked) ? picked : sides[0] ?? design.sides[0];
   const preview = design.previews.find((p) => p.productId === first?.productId && p.side === side);
-  const url = useAssetUrl(preview?.asset);
+  const url = useAssetUrl(preview?.asset, design.files);
 
   // Просмотр крупно: по каждой стороне — изделие с принтом и сам файл печати (300 dpi), чтобы рассмотреть детали.
   // Картинки грузятся только при открытии: файлы печати тяжёлые.
@@ -101,9 +101,9 @@ const CartDesignItem: React.FC<{ design: CartDesign; index: number }> = ({ desig
       total={price.total}
       visual={
         <>
-          <CartPhoto label={`Рассмотреть принт крупно: ${design.garment.name}, ${SIDE_TAB[side].toLowerCase()}, ${first?.color ?? ''}`.replace(/, $/, '')} onOpen={openZoom} disabled={!url}>
+          <CartPhoto label={`Рассмотреть принт крупно: ${design.garment.name}, ${SIDE_TAB[side].toLowerCase()}, ${first?.color ?? ''}`.replace(/, $/, '')} onOpen={openZoom} disabled={!url || !!design.files}>
             {/* eslint-disable-next-line @next/next/no-img-element -- object URL из IndexedDB */}
-            {url ? <img src={url} alt="" className={styles.image} /> : <span className={styles.placeholder} aria-hidden="true" />}
+            {url ? <img src={url} alt="" className={styles.image} /> : <span className={styles.placeholder} data-pending={design.files === 'pending' || undefined} aria-hidden="true" />}
           </CartPhoto>
           {sides.length > 1 && (
             <div className={styles.sides} role="group" aria-label="Сторона изделия">
@@ -128,6 +128,18 @@ const CartDesignItem: React.FC<{ design: CartDesign; index: number }> = ({ desig
           {reason}
         </p>
       ))}
+
+      {design.files === 'failed' && (
+        <p className={styles.failed} role="alert">
+          <Icon name="alert" size={16} />
+          <span>
+            Не&nbsp;получилось подготовить макет к&nbsp;печати.{' '}
+            <button type="button" className={styles.retry} onClick={() => dispatch(designActions.setFilesState({ id: design.id, files: 'pending' }))}>
+              Повторить
+            </button>
+          </span>
+        </p>
+      )}
 
       <ul className={styles.colors} aria-label={`Цвета: ${design.garment.name}`}>
         {colors.map((color) => {

@@ -13,6 +13,23 @@
   background: var(--color-stage);
 }
 
+/* Снимок ещё готовится в фоне */
+.placeholder[data-pending] {
+  animation: pulse var(--duration-fade) var(--ease) infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .placeholder[data-pending] {
+    animation: none;
+  }
+}
+
 .sides {
   display: flex;
   flex-wrap: wrap;
@@ -57,7 +74,8 @@
 }
 
 /* Почему печать дешевле: тираж по вещам с одинаковым принтом */
-.run {
+.run,
+.failed {
   display: flex;
   align-items: flex-start;
   gap: 6px;
@@ -66,9 +84,28 @@
   text-wrap: pretty;
 }
 
-.run svg {
+.run svg,
+.failed svg {
   flex-shrink: 0;
   margin-top: 0.15em;
+}
+
+.failed svg {
+  color: var(--color-error);
+}
+
+/* Поле нажатия выше строки, строку не раздвигает */
+.retry {
+  margin: -12px 0;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .nowrap {
@@ -144,7 +181,8 @@
 }
 
 .side:focus-visible,
-.edit:focus-visible {
+.edit:focus-visible,
+.retry:focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 3px;
 }

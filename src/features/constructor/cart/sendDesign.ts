@@ -37,6 +37,7 @@ export async function buildDesignOrder(
   const parts = designs.map((design, i) => {
     const garment = designGarment(catalog, design);
     if (!garment) throw new Error('garment_missing');
+    if (design.files) throw new Error('files_failed');
     const price = calcPrice({ method: design.method, bounds: design.bounds, variants: priceVariants(garment, design.quantities), currentId: null, runs: runs.get(design.id) });
     if (!price.lines.length) throw new Error('no_sizes');
     // Размер или цвет пропал из каталога: расчёт молча отбросил бы его, и в заявку ушло бы меньше, чем видит покупатель.
