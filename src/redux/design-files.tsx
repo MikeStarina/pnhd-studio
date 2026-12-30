@@ -1,5 +1,5 @@
 'use client';
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { Store } from '@reduxjs/toolkit';
 import type { CartDesign } from '@/features/constructor/cart/types';
 import { useAppDispatch, useAppSelector } from './redux-hooks';
@@ -10,6 +10,8 @@ type Renderer = typeof import('@/features/constructor/export/DesignRenderer').De
 
 /** Сколько ждать файл холста (мс): запрос может повиснуть без ошибки, и позиция осталась бы «готовится» навсегда. */
 const CHUNK_MS = 60_000;
+/** Пауза после срыва (мс): к её концу Safari уже отказывает уходящей странице во всех загрузках. */
+const RETRY_MS = 1_000;
 /** Сколько оформление ждёт очередное изделие (мс). Дольше — подготовка зависла: покупателю нужен ответ, а не вечная кнопка. */
 const WAIT_MS = 120_000;
 
@@ -31,37 +33,68 @@ class RendererBoundary extends Component<{ onFail: () => void; children: ReactNo
 }
 
 /**
- * Готовит в фоне файлы изделий со своим принтом (превью и файлы печати), по одному изделию за раз.
- * Живёт в корне сайта: работа не прерывается переходом из конструктора в корзину, а после перезагрузки продолжается.
+ * Ждёт, пока странице снова можно загружать: на уходящей Safari отказывает даже адресу data:, которому не нужна сеть.
+ * Других признаков ухода нет: pagehide приходит, только когда ответил сервер, а beforeunload на iPhone не приходит вовсе.
  */
-const DesignFiles: React.FC = () => {
+async function loadingAllowed(): Promise<void> {
+  await new Promise((resolve) => { setTimeout(resolve, RETRY_MS); });
+  if (!(await fetch('data:,').then(() => true, () => false))) await loadingAllowed();
+}
+
+/**
+ * Готовит файлы одного изделия. Срыв ещё не сбой: Safari обрывает загрузки, как только начался переход на другую
+ * страницу. Уходим — позиция остаётся `pending`, следующая страница продолжит. Остались — ещё одна попытка,
+ * и только после неё `failed`.
+ */
+const Preparation: React.FC<{ design: CartDesign }> = ({ design }) => {
   const dispatch = useAppDispatch();
-  const design = useAppSelector(({ cartDesigns }) => cartDesigns.items.find((d) => d.files === 'pending'));
-  const id = design?.id;
+  const { id } = design;
+  const [failures, setFailures] = useState(0);
   const [Renderer, setRenderer] = useState<Renderer | null>(null);
+  const fail = useCallback(() => {
+    setRenderer(null);
+    setFailures((n) => n + 1);
+  }, []);
 
   // Холст тяжёлый: грузим его, только когда есть что готовить.
   useEffect(() => {
-    if (!id || Renderer) return;
     let alive = true;
-    const fail = () => alive && dispatch(actions.setFilesState({ id, files: 'failed' }));
-    const timer = setTimeout(fail, CHUNK_MS);
-    import(/* webpackChunkName: "design-renderer" */ '@/features/constructor/export/DesignRenderer')
-      .then((m) => alive && setRenderer(() => m.DesignRenderer), fail)
-      .finally(() => clearTimeout(timer));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const giveUp = () => { dispatch(actions.setFilesState({ id, files: 'failed' })); };
+    const prepare = async () => {
+      if (failures) await loadingAllowed();
+      if (!alive) return;
+      if (failures > 1) {
+        giveUp();
+        return;
+      }
+      timer = setTimeout(giveUp, CHUNK_MS);
+      await import(/* webpackChunkName: "design-renderer" */ '@/features/constructor/export/DesignRenderer')
+        .then((m) => alive && setRenderer(() => m.DesignRenderer), () => alive && fail());
+      clearTimeout(timer);
+    };
+    void prepare();
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [id, Renderer, dispatch]);
+  }, [failures, fail, dispatch, id]);
 
-  if (!design || !Renderer) return null;
-  const fail = () => dispatch(actions.setFilesState({ id: design.id, files: 'failed' }));
+  if (!Renderer) return null;
   return (
-    <RendererBoundary key={design.id} onFail={fail}>
-      <Renderer design={design} onDone={(prints) => dispatch(actions.setPrints({ id: design.id, prints }))} onFail={fail} />
+    <RendererBoundary onFail={fail}>
+      <Renderer design={design} onDone={(prints) => dispatch(actions.setPrints({ id, prints }))} onFail={fail} />
     </RendererBoundary>
   );
+};
+
+/**
+ * Готовит в фоне файлы изделий со своим принтом (превью и файлы печати), по одному изделию за раз.
+ * Живёт в корне сайта: работа не прерывается переходом из конструктора в корзину, а после перезагрузки продолжается.
+ */
+const DesignFiles: React.FC = () => {
+  const design = useAppSelector(({ cartDesigns }) => cartDesigns.items.find((d) => d.files === 'pending'));
+  return design ? <Preparation key={design.id} design={design} /> : null;
 };
 
 export default DesignFiles;
