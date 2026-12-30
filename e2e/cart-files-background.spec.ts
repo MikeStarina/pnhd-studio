@@ -156,10 +156,10 @@ test('файлы не собрались: корзина говорит об э�
   await expect.poll(() => design(page), { timeout: 30_000 }).toEqual({ files: 'ready', sides: ['front'], prints: ['front'] });
 });
 
-/** Считает заявки и номера, которые ушли на сервер. */
+/** Считает заявки, которые ушли на сервер. Отчёты о сбое (client-error, failed) и выдача номера — не заявки. */
 async function countOrders(page: Page) {
   const sent = { orders: 0 };
-  await page.route((url) => url.pathname.startsWith('/api/orders') && isSite(url), async (route) => {
+  await page.route((url) => url.pathname === '/api/orders' && isSite(url), async (route) => {
     sent.orders += 1;
     await route.continue();
   });

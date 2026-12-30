@@ -7,7 +7,7 @@ import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
 import { clearSavedCart } from '@/redux/cart-persist';
 import type { RootState } from '@/redux/store';
 import { useDesignPrices, useLeadTime } from '@/features/constructor/cart/useDesignPrice';
-import { blurrySides, buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders } from '@/features/constructor/cart/sendDesign';
+import { blurrySides, buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders, type UploadProgress } from '@/features/constructor/cart/sendDesign';
 import type { LowQualityChoice } from '@/features/constructor/model/quality';
 import { flushFailedOrder, resolveFailedOrder, signalFailedOrder, type FailedOrderSignal } from './failed-order';
 import { flushFailures, reportFailure, type Failure, type FailureStage } from './failure-report';
@@ -197,6 +197,11 @@ const failedSignal = (
   accepted: [...new Set([...(done.catalog ? [done.catalogNumber ?? done.catalog] : []), ...done.designs.values()])],
 });
 
+const MB = 1024 * 1024;
+/** «22,7 из 55,2 МБ» */
+const megabytes = ({ loaded, total }: UploadProgress) =>
+  `${[loaded, total].map((n) => (n / MB).toFixed(1).replace('.', ',')).join('\u00a0из\u00a0')}\u00a0МБ`;
+
 const plural = new Intl.PluralRules('ru');
 const minutesLabel = (n: number) => {
   const form = plural.select(n);
@@ -325,6 +330,8 @@ const CheckoutPage: React.FC = () => {
   const [pending, setPending] = useState(false);
   /** Файлы изделий ещё собираются в фоне: заказ их ждёт. */
   const [preparing, setPreparing] = useState(false);
+  /** Сколько заявки ушло на сервер; после обрыва остаётся — по нему видно, где оборвалось. */
+  const [upload, setUpload] = useState<UploadProgress | null>(null);
   // Ушли с оформления, пока готовились файлы: заказ за спиной у покупателя не отправляем.
   const leaving = useRef<AbortController>();
   useEffect(() => {
@@ -408,6 +415,7 @@ const CheckoutPage: React.FC = () => {
       return;
     }
     setFailed('none');
+    setUpload(null);
     const done = (sent.current ??= readSent(cart.order));
     // Изделия, которые ещё не приняты: уходят одной заявкой, больше MAX_ORDER_ITEMS — несколькими подряд. Принятые прежде (оформление прервали на старой версии) — нет.
     const waiting = designs.filter((design) => !done.designs.has(design.id));
@@ -461,7 +469,8 @@ const CheckoutPage: React.FC = () => {
           withFiles ? printFiles : [], validPromoCode.name, blurry.length && lowQuality ? lowQuality : undefined,
         );
         stage = 'send';
-        const accepted = await sendDesignOrder(built);
+        const accepted = await sendDesignOrder(built, setUpload);
+        setUpload(null);
         for (const design of batch) done.designs.set(design.id, accepted);
         saveSent(cart.order, done);
       }
@@ -557,6 +566,10 @@ const CheckoutPage: React.FC = () => {
   };
 
   const busy = isLoading || pending;
+  // Всё ушло — ждём ответа сервера: кнопка снова «Оформляем…», полоса стоит полной.
+  const uploading = busy && upload && upload.loaded < upload.total;
+  const uploadBroken = reason === 'network' && upload !== null && upload.loaded < upload.total;
+  const percent = upload ? Math.floor((upload.loaded / upload.total) * 100) : 0;
 
   return (
     <section className={styles.page}>
@@ -809,10 +822,12 @@ const CheckoutPage: React.FC = () => {
                           ? `Слишком много заявок подряд. Попробуй через ${minutesLabel(retryMinutes)}`
                         : reason === 'rejected'
                           ? 'Сайт не\u00a0смог принять изделие со\u00a0своим принтом. Напиши или\u00a0позвони нам\u00a0— оформим его вручную'
+                        : uploadBroken
+                          ? `Связь оборвалась: ушло ${megabytes(upload)}. Нажми «Повторить», лучше с\u00a0другой сети: по\u00a0Wi-Fi или\u00a0без\u00a0VPN`
                         : failed === 'all'
                           ? 'Не\u00a0удалось оформить заказ. Проверь соединение и\u00a0попробуй ещё раз'
                           : 'Не\u00a0удалось оформить заказ полностью: часть уже принята, изделие со\u00a0своим принтом\u00a0— нет. Нажми «Повторить», принятое второй раз не\u00a0уйдёт'}
-                    {reason !== 'network' && failed === 'designs' && '. Остальной заказ уже принят, второй раз он\u00a0не\u00a0уйдёт'}
+                    {(reason !== 'network' || uploadBroken) && failed === 'designs' && '. Остальной заказ уже принят, второй раз он\u00a0не\u00a0уйдёт'}
                   </p>
                   {reason === 'network' || reason === 'rate' || reason === 'files' ? (
                     <button type="button" className={styles.retry} onClick={send} disabled={busy}>
@@ -830,8 +845,17 @@ const CheckoutPage: React.FC = () => {
                 </div>
               )}
 
+              {busy && upload && (
+                <div className={styles.upload}>
+                  <progress className={styles.uploadBar} aria-label="Отправка файлов" max={100} value={percent} />
+                  <p className={styles.uploadText}>
+                    {uploading ? `Ушло ${megabytes(upload)}. Не\u00a0закрывай страницу` : 'Файлы ушли, сохраняем заказ'}
+                  </p>
+                </div>
+              )}
+
               <button type="submit" className={styles.submit} disabled={busy}>
-                {preparing ? 'Готовим макет…' : busy ? 'Оформляем…' : 'Оформить заказ'}
+                {preparing ? 'Готовим макет…' : uploading ? `Отправляем файлы, ${percent}\u00a0%` : busy ? 'Оформляем…' : 'Оформить заказ'}
               </button>
               <p className={styles.note}>
                 Менеджер подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату

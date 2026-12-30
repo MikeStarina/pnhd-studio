@@ -91,7 +91,11 @@ export async function buildDesignOrder(
           l.kind === 'image' ? { ...l, src: l.src.startsWith(assetKey) ? undefined : l.src, file: l.fileName, original: originalOf(design, l.src) } : l),
       })], { type: 'application/json' }), 'design.json');
     }
-    printFiles.forEach((file, i) => form.append(`attachment_${i}`, file, file.name));
+    // Приложенный файл уже есть в заявке исходником макета — второй раз не шлём: на медленной связи это лишние минуты.
+    const originals = [...form.entries()].flatMap(([key, v]) => (typeof v !== 'string' && /(^|_)original_\d+$/.test(key) ? [v] : []));
+    for (const [i, file] of printFiles.entries()) {
+      if (!(await includesFile(originals, file))) form.append(`attachment_${i}`, file, file.name);
+    }
     form.append('order_pdf', await buildOrderPdf(pages), `order_${number}.pdf`);
   } finally {
     urls.forEach((url) => URL.revokeObjectURL(url));
@@ -149,10 +153,53 @@ export class TooManyOrders extends Error {
   }
 }
 
+/** Сколько байт заявки ушло на сервер. */
+export interface UploadProgress { loaded: number; total: number }
+
+/** Столько отправка может стоять на месте (мс): дольше — связь пропала, а браузер сам об этом может не сказать. */
+const STALL_MS = 60_000;
+/** Столько ждём ответа, когда всё уже ушло (мс). Повтор безопасен: принятую заявку сервер узнаёт по номеру. */
+const ANSWER_MS = 120_000;
+
+/** POST с ходом отправки: fetch его не сообщает. Общего предела нет — большие файлы по медленной связи идут минутами. */
+const upload = (form: FormData, onProgress: (progress: UploadProgress) => void) => new Promise<Response>((resolve, reject) => {
+  const xhr = new XMLHttpRequest();
+  let timer: ReturnType<typeof setTimeout>;
+  const fail = (code: string) => {
+    clearTimeout(timer);
+    reject(new Error(code));
+  };
+  const wait = (ms: number, code: string) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      fail(code);
+      xhr.abort();
+    }, ms);
+  };
+  let sent = 0;
+  xhr.upload.onprogress = ({ loaded, total }) => {
+    if (loaded <= sent) return;
+    sent = loaded;
+    wait(STALL_MS, 'upload_stalled');
+    onProgress({ loaded, total });
+  };
+  xhr.upload.onload = () => wait(ANSWER_MS, 'answer_timeout');
+  xhr.onerror = () => fail('connection_lost');
+  xhr.onload = () => {
+    clearTimeout(timer);
+    resolve(new Response(xhr.responseText, { status: xhr.status, headers: { 'Retry-After': xhr.getResponseHeader('Retry-After') ?? '' } }));
+  };
+  xhr.open('POST', ENDPOINT);
+  wait(STALL_MS, 'upload_stalled');
+  xhr.send(form);
+});
+
 /** Отправляет собранную заявку; возвращает номер, под которым сервер её принял. */
-export async function sendDesignOrder(order: { number: string; form: FormData }): Promise<string> {
-  const res = await fetch(ENDPOINT, { method: 'POST', body: order.form });
+export async function sendDesignOrder(order: { number: string; form: FormData }, onProgress: (progress: UploadProgress) => void): Promise<string> {
+  const res = await upload(order.form, onProgress);
   if (res.status === 429) throw new TooManyOrders(Number(res.headers.get('Retry-After')) || 600);
+  // Сервер не дождался конца отправки: дело в связи, а не в содержимом, — повтор поможет.
+  if (res.status === 408) throw new Error('order_408');
   if (res.status >= 400 && res.status < 500) {
     // Сервер не принял заявку по содержимому (api/orders/_lib/parse.ts): повтор той же не поможет.
     const body: { error?: unknown } = await res.json().catch(() => ({}));
@@ -169,6 +216,18 @@ export async function issueNumber(): Promise<string> {
   const number = res.ok ? String((await res.json()).number ?? '') : '';
   if (!number) throw new Error(`number_${res.status}`);
   return number;
+}
+
+/** Есть ли среди файлов точно такой же по содержимому. */
+async function includesFile(files: File[], file: File): Promise<boolean> {
+  const sameSize = files.filter((f) => f.size === file.size);
+  if (!sameSize.length) return false;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  for (const other of sameSize) {
+    const otherBytes = new Uint8Array(await other.arrayBuffer());
+    if (bytes.every((b, i) => b === otherBytes[i])) return true;
+  }
+  return false;
 }
 
 /** Файл печати или исходник пропал из хранилища браузера — заявку без него не отправляем. */

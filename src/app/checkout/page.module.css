@@ -253,6 +253,45 @@
   }
 }
 
+/* Ход отправки файлов: на медленной связи она идёт минутами, без полосы страница кажется зависшей */
+.upload {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.uploadBar {
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-line);
+  overflow: hidden;
+}
+
+.uploadBar::-webkit-progress-bar {
+  background: var(--color-line);
+}
+
+.uploadBar::-webkit-progress-value {
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+}
+
+.uploadBar::-moz-progress-bar {
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+}
+
+.uploadText {
+  margin: 0;
+  color: var(--color-ink-64);
+  font-size: var(--text-2xs);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
 /* «Оформить заказ» — кнопка-действие: чёрная таблетка без стрелки (стрелка у кнопки-перехода значит «перейти») */
 .submit {
   display: inline-flex;
