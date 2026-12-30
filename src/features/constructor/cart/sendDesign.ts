@@ -10,6 +10,7 @@ import type { OrderContacts, Side } from '../model/types';
 import { buildOrderPdf, type OrderPdfData } from '../pdf/orderPdf';
 import { UPLOAD, UPLOADS_FIELD } from '../config/uploads';
 import { getAsset } from './assets';
+import { sameContent } from './sameContent';
 import type { CartDesign } from './types';
 import { finishUploads, forgetUploads, type UploadProgress } from './uploader';
 import { cartRuns, designGarment, designQty } from './useDesignPrice';
@@ -236,13 +237,7 @@ export async function issueNumber(): Promise<string> {
 
 /** Есть ли среди файлов точно такой же по содержимому. */
 async function includesFile(files: File[], file: File): Promise<boolean> {
-  const sameSize = files.filter((f) => f.size === file.size);
-  if (!sameSize.length) return false;
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  for (const other of sameSize) {
-    const otherBytes = new Uint8Array(await other.arrayBuffer());
-    if (bytes.every((b, i) => b === otherBytes[i])) return true;
-  }
+  for (const other of files) if (await sameContent(file, other)) return true;
   return false;
 }
 

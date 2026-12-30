@@ -177,14 +177,33 @@ export const forgetUploads = () => {
 
 /** Загрузка заранее: сколько файлов уже ушло. Мелкие и не принятые частями не считаем: они уйдут в самой заявке. */
 export interface Preloaded { done: number; total: number }
-const preloads = new Map<string, 'loading' | 'done' | 'inOrder'>();
+/** inOrder — уйдёт в самой заявке, missing — картинки нет в хранилище браузера. */
+type Preload = { state: 'loading'; job?: Job } | { state: 'done' | 'inOrder' | 'missing' };
+const preloads = new Map<string, Preload>();
 const pending: Array<() => Promise<void>> = [];
 let workers = 0;
 
 export function preloaded(): Preloaded {
-  const states = [...preloads.values()].filter((s) => s !== 'inOrder');
+  const states = [...preloads.values()].map((p) => p.state).filter((s) => s === 'loading' || s === 'done');
   return { done: states.filter((s) => s === 'done').length, total: states.length };
 }
+
+/**
+ * Готовность группы файлов, 0–100: 100 — все загружены или уйдут в самой заявке. Доли файлов равные: размер файла
+ * до его очереди неизвестен, и счёт по байтам откатывался бы назад.
+ */
+export function preloadPercent(keys: string[]): number {
+  const parts = keys.map((key) => {
+    const preload = preloads.get(key);
+    if (preload?.state !== 'loading') return preload ? 1 : 0;
+    return preload.job ? preload.job.sent / preload.job.size : 0;
+  });
+  if (keys.every((key) => (preloads.get(key)?.state ?? 'loading') !== 'loading')) return 100;
+  return Math.min(99, Math.floor((parts.reduce((sum, n) => sum + n, 0) / parts.length) * 100));
+}
+
+/** Картинки нет в хранилище браузера: заявка с ней не соберётся. */
+export const preloadMissing = (keys: string[]) => keys.some((key) => preloads.get(key)?.state === 'missing');
 
 /**
  * Грузит заранее, пока покупатель заполняет контакты. Файл читается, только когда до него дошла очередь:
@@ -192,12 +211,14 @@ export function preloaded(): Preloaded {
  */
 function preload(key: string, load: () => Promise<Blob | undefined>): void {
   if (preloads.has(key)) return;
-  preloads.set(key, 'loading');
+  preloads.set(key, { state: 'loading' });
   pending.push(async () => {
-    // Не прочиталось или не хватило памяти на отпечаток — файл уйдёт при отправке, ошибку покажет она.
-    const job = await load().then((blob) => (blob ? startUpload(blob) : null)).catch(() => null);
+    const blob = await load().catch(() => undefined);
+    // Не хватило памяти на отпечаток — файл уйдёт при отправке, ошибку покажет она.
+    const job = blob ? await startUpload(blob).catch(() => null) : null;
+    if (job) preloads.set(key, { state: 'loading', job });
     await job?.finished;
-    preloads.set(key, job?.state === 'done' ? 'done' : 'inOrder');
+    preloads.set(key, { state: !blob ? 'missing' : job?.state === 'done' ? 'done' : 'inOrder' });
     changed();
   });
   if (workers < PARALLEL) void work();

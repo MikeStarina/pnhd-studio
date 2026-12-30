@@ -1,10 +1,67 @@
-/* Поле «Свой файл»: пунктирная зона выбора и список приложенных файлов.
+/* Свой файл: ссылка, за ней пунктирная зона выбора, ниже список приложенных файлов.
    Стоит на оформлении заказа — только токены сайта. */
 .root {
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+}
+
+/* Высота строки — зона касания, соседей она не раздвигает */
+.toggle {
+  margin-block: -8px;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: var(--tap-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-s);
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.toggleText {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.toggle svg {
+  flex: none;
+  transition: rotate var(--duration-slow) var(--ease);
+}
+
+.toggle[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+
+.toggle:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zone,
+  .known {
+    animation: appear var(--duration-slow) var(--ease-out-soft);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--reveal-shift) / -3));
+  }
 }
 
 .drop {
@@ -28,6 +85,10 @@
   }
 }
 
+.drop:focus-within {
+  border-color: var(--color-ink);
+}
+
 .drop[data-over] {
   border-color: var(--color-ink);
   background: var(--color-lime-35);
@@ -41,6 +102,10 @@
 .drop[data-disabled] {
   cursor: default;
   opacity: var(--disabled-opacity, .4);
+}
+
+.drop svg {
+  flex: none;
 }
 
 /* Поле выбора скрыто глазу, но доступно с клавиатуры и экранным чтецам */
@@ -93,9 +158,20 @@
   line-height: 1.3;
 }
 
-.name {
+.about {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
+}
+
+.known {
+  color: var(--color-ink-64);
+  font-size: var(--text-2xs);
+}
+
+.name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
