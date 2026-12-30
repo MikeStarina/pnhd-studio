@@ -55,7 +55,8 @@ RUN groupadd --system --gid 1001 nodejs \
 COPY --from=build /app/public ./public
 COPY --from=build --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=build --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY deploy/request-timeout.cjs ./request-timeout.cjs
 
 USER nextjs
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "-r", "./request-timeout.cjs", "server.js"]
