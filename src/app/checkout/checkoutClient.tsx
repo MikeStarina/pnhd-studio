@@ -1,15 +1,18 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useStore } from 'react-redux';
 import { useAppSelector, useAppDispatch } from '@/redux/redux-hooks';
 import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
 import { clearSavedCart } from '@/redux/cart-persist';
+import type { RootState } from '@/redux/store';
 import { useDesignPrices, useLeadTime } from '@/features/constructor/cart/useDesignPrice';
 import { blurrySides, buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders } from '@/features/constructor/cart/sendDesign';
 import type { LowQualityChoice } from '@/features/constructor/model/quality';
 import { flushFailedOrder, resolveFailedOrder, signalFailedOrder, type FailedOrderSignal } from './failed-order';
 import { flushFailures, reportFailure, type Failure, type FailureStage } from './failure-report';
 import { deleteDesignAssets, getAsset } from '@/features/constructor/cart/assets';
+import { designsWithFiles } from '@/redux/design-files';
 import type { CartDesign } from '@/features/constructor/cart/types';
 import { designPromoTotal } from '@/features/constructor/cart/promocode';
 import { methodsLabel, mixedMethods, SIDE_LABEL, sideMethod } from '@/features/constructor/model/types';
@@ -137,12 +140,13 @@ async function orderSummary(
 
 type TPromo = 'idle' | 'invalid' | 'error';
 
-/** Почему не ушло изделие с принтом: повтор поможет только при сбое связи. rejected — сервер не принял содержимое заявки. */
-type TFailReason = 'network' | 'asset' | 'catalog' | 'rate' | 'rejected';
+/** Почему не ушло изделие с принтом: повтор поможет при сбое связи и когда не собрались файлы печати (files). rejected — сервер не принял содержимое заявки. */
+type TFailReason = 'network' | 'asset' | 'files' | 'catalog' | 'rate' | 'rejected';
 const failReason = (err: unknown): TFailReason => {
   if (err instanceof TooManyOrders) return 'rate';
   const code = err instanceof Error ? err.message : '';
   if (code === 'asset_missing') return 'asset';
+  if (code === 'files_failed') return 'files';
   if (code === 'order_rejected') return 'rejected';
   return ['catalog_changed', 'garment_missing', 'no_sizes'].includes(code) ? 'catalog' : 'network';
 };
@@ -289,7 +293,8 @@ const LOW_QUALITY_CHOICES: Array<{ value: LowQualityChoice; title: string; note:
 
 const CheckoutPage: React.FC = () => {
   const dispatch = useAppDispatch();
-  const cart = useAppSelector((store) => store.cart);
+  const store = useStore<RootState>();
+  const cart = useAppSelector((state) => state.cart);
   const { items: designs, hydrated: designsReady } = useAppSelector((store) => store.cartDesigns);
   const designPrices = useDesignPrices(designs);
   const cdek = useCdek();
@@ -318,6 +323,15 @@ const CheckoutPage: React.FC = () => {
   const [retryMinutes, setRetryMinutes] = useState(0);
   const [promo, setPromo] = useState<TPromo>('idle');
   const [pending, setPending] = useState(false);
+  /** Файлы изделий ещё собираются в фоне: заказ их ждёт. */
+  const [preparing, setPreparing] = useState(false);
+  // Ушли с оформления, пока готовились файлы: заказ за спиной у покупателя не отправляем.
+  const leaving = useRef<AbortController>();
+  useEffect(() => {
+    const controller = new AbortController();
+    leaving.current = controller;
+    return () => controller.abort();
+  }, []);
   const sending = useRef(false);
   // Что уже принято: повтор после сбоя шлёт только остальное, а не второй заказ.
   const sent = useRef<SentOrders | null>(null);
@@ -407,9 +421,13 @@ const CheckoutPage: React.FC = () => {
     };
     if (waiting.length) track('order_send', goalParams);
     // Шаг и номер — для отчёта о сбое: по ним видно, где сорвалась попытка.
-    let stage: FailureStage = 'catalog';
+    let stage: FailureStage = 'build';
     let number: string | undefined;
     try {
+      // До заказа каталога: без файлов печати не уходит ничего, иначе заказ приняли бы наполовину.
+      setPreparing(true);
+      const ready = await designsWithFiles(store, waiting, leaving.current?.signal).finally(() => setPreparing(false));
+      stage = 'catalog';
       if (order.length && !done.catalog) {
         // Номер заказу каталога — тот же счётчик, что у заявок с принтом. Не выдался — заказ уходит без номера.
         done.catalogNumber ??= await issueNumber().catch(() => undefined);
@@ -423,8 +441,8 @@ const CheckoutPage: React.FC = () => {
         done.catalogPrice = result.data.price;
         saveSent(cart.order, done);
       }
-      for (let from = 0; from < waiting.length; from += MAX_ORDER_ITEMS) {
-        const batch = waiting.slice(from, from + MAX_ORDER_ITEMS);
+      for (let from = 0; from < ready.length; from += MAX_ORDER_ITEMS) {
+        const batch = ready.slice(from, from + MAX_ORDER_ITEMS);
         // Номер — отдельным шагом и сразу в память оформления: сбой сборки его не теряет, повтор берёт тот же.
         stage = 'number';
         number = done.numbers.get(batch[0].id);
@@ -450,6 +468,7 @@ const CheckoutPage: React.FC = () => {
       const accepted = waiting.length ? done.designs.get(waiting[0].id) : undefined;
       if (accepted) track('order_success', { ...goalParams, currency: 'RUB', order_id: accepted }, accepted);
     } catch (err) {
+      if (err instanceof Error && err.message === 'files_left') return;
       if (designs.length) track('order_error', { message: String(err).slice(0, 100) });
       const failure = failureOf(stage, err, number);
       reportFailure(failure);
@@ -782,6 +801,8 @@ const CheckoutPage: React.FC = () => {
                     <Icon name="alert" size="1.25em" stroke={2} />
                     {reason === 'asset'
                       ? 'Макет не\u00a0сохранился в\u00a0браузере, без\u00a0него заказ не\u00a0оформить. Удали изделие из\u00a0корзины и\u00a0собери его заново в\u00a0конструкторе'
+                      : reason === 'files'
+                        ? 'Не\u00a0получилось подготовить макет к\u00a0печати. Нажми «Повторить». Не\u00a0поможет\u00a0— открой изделие из\u00a0корзины и\u00a0сохрани его ещё раз'
                       : reason === 'catalog'
                         ? 'В\u00a0каталоге изменились размеры или\u00a0цвета изделия со\u00a0своим принтом. Открой его из\u00a0корзины и\u00a0выбери размеры заново'
                         : reason === 'rate'
@@ -793,7 +814,7 @@ const CheckoutPage: React.FC = () => {
                           : 'Не\u00a0удалось оформить заказ полностью: часть уже принята, изделие со\u00a0своим принтом\u00a0— нет. Нажми «Повторить», принятое второй раз не\u00a0уйдёт'}
                     {reason !== 'network' && failed === 'designs' && '. Остальной заказ уже принят, второй раз он\u00a0не\u00a0уйдёт'}
                   </p>
-                  {reason === 'network' || reason === 'rate' ? (
+                  {reason === 'network' || reason === 'rate' || reason === 'files' ? (
                     <button type="button" className={styles.retry} onClick={send} disabled={busy}>
                       Повторить
                     </button>
@@ -810,7 +831,7 @@ const CheckoutPage: React.FC = () => {
               )}
 
               <button type="submit" className={styles.submit} disabled={busy}>
-                {busy ? 'Оформляем…' : 'Оформить заказ'}
+                {preparing ? 'Готовим макет…' : busy ? 'Оформляем…' : 'Оформить заказ'}
               </button>
               <p className={styles.note}>
                 Менеджер подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату

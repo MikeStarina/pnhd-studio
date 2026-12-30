@@ -3,7 +3,7 @@ import path from 'node:path';
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { ORDERS_DIR } from '../playwright.config';
-import { addToCart, fillCheckout, openConstructor, solidPng, uploadImage } from './helpers';
+import { addToCart, designFilesReady, fillCheckout, openConstructor, solidPng, uploadImage } from './helpers';
 
 /**
  * Журнал событий заявок (ORDER_STORE_DIR/events/<год-месяц>.jsonl) переживает перевыкладку, в отличие от логов
@@ -143,6 +143,7 @@ test('сбой сборки заявки после выдачи номера: �
   await uploadImage(page, 'logo.png', solidPng(800, 800, [0, 120, 255]));
   await addToCart(page, { M: 1 });
   await fillCheckout(page);
+  await designFilesReady(page);
   // Браузер вытеснил картинки изделия: сборка заявки упадёт уже после выдачи номера.
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open('pnhd-cart-designs');

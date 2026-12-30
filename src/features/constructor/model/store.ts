@@ -1,5 +1,5 @@
 'use client';
-import { create } from 'zustand';
+import { create, type StateCreator } from 'zustand';
 import { DEFAULT_FONT } from '../config/fonts';
 import { printAreaFor, sidesFor } from '../config/print-areas';
 import { startPlace, startTop } from './placement';
@@ -137,7 +137,7 @@ function freshLinks() {
   };
 }
 
-export const useConstructor = create<ConstructorState>((set, get) => {
+const constructorState: StateCreator<ConstructorState> = (set, get) => {
   /** Вернуть снимок из одной стопки истории, текущее состояние положить в другую. */
   const travel = (from: 'past' | 'future') => {
     const s = get();
@@ -403,7 +403,13 @@ export const useConstructor = create<ConstructorState>((set, get) => {
         return { quantities };
       }),
   };
-});
+};
+
+/** Отдельное состояние для невидимого холста: он собирает файлы позиции корзины и открытый макет не трогает. */
+export const createConstructorStore = () => create<ConstructorState>(constructorState);
+
+/** Состояние открытого конструктора. */
+export const useConstructor = createConstructorStore();
 
 /**
  * Картинки слоёв — адреса blob: (загрузка, черновик, правка из корзины). Файл держится в памяти, пока адрес

@@ -1,6 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { acceptedNumber, addToCart, fillCheckout, openConstructor, readStored, solidPng, uploadImage } from './helpers';
+import { acceptedNumber, addToCart, designFilesReady, fillCheckout, openConstructor, readStored, solidPng, uploadImage } from './helpers';
 
 /**
  * Тираж считается по всем вещам с одинаковым принтом: та же картинка и тот же способ печати, вещь может быть любой.
@@ -278,6 +278,7 @@ test('12 изделий с одним принтом уходят двумя з�
   await openConstructor(page);
   await uploadImage(page, 'logo.png', PINK);
   await addToCart(page, { M: 1 });
+  await designFilesReady(page);
   // Ещё одиннадцать таких же позиций: картинки у них общие с первой.
   await page.evaluate(() => {
     const [design] = JSON.parse(localStorage.getItem('cart-designs')!) as Array<{ id: string }>;

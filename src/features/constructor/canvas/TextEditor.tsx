@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { measureText, textFont } from '../model/trim';
-import { useConstructor } from '../model/store';
+import type { useConstructor } from '../model/store';
 import type { TextLayer } from '../model/types';
 import c from './controls.module.css';
 
@@ -15,7 +15,9 @@ const IOS_MIN_FONT = 16;
  * с тем же шрифтом, кеглем, выравниванием и поворотом: видны только курсор и выделение. Пока идёт набор,
  * холст рисует надпись прямой (без дуги, повтора и отражения), чтобы курсор совпадал с буквами.
  */
-export function TextEditor({ layer, area, view, accent, at }: {
+export function TextEditor({ store, layer, area, view, accent, at }: {
+  /** Стор холста, на котором идёт набор: у невидимого холста он свой. */
+  store: typeof useConstructor;
   layer: TextLayer;
   /** Зона печати в пикселях холста. */
   area: { x: number; y: number; w: number; h: number };
@@ -27,7 +29,7 @@ export function TextEditor({ layer, area, view, accent, at }: {
   at?: { x: number; y: number } | null;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
-  const { updateLayer, startTyping } = useConstructor.getState();
+  const { updateLayer, startTyping } = store.getState();
 
   // Фокус в момент появления — в том же нажатии, иначе iOS не откроет клавиатуру.
   useLayoutEffect(() => {
@@ -50,7 +52,7 @@ export function TextEditor({ layer, area, view, accent, at }: {
   }, [layer.text]);
 
   // «Готово» и выбор другого слоя убирают поле без blur: стёртую надпись удаляем и тогда.
-  useEffect(() => () => dropEmpty(layer.id), [layer.id]);
+  useEffect(() => () => dropEmpty(store, layer.id), [store, layer.id]);
 
   const fontPx = layer.fontSize * area.w;
   const box = measureText(layer.text, { ...layer, arc: 0, repeat: 1 }, fontPx);
@@ -67,8 +69,8 @@ export function TextEditor({ layer, area, view, accent, at }: {
   const cy = view.y + view.k * (area.y + layer.y * area.h);
 
   const finish = () => {
-    if (useConstructor.getState().typingId === layer.id) startTyping(null);
-    dropEmpty(layer.id);
+    if (store.getState().typingId === layer.id) startTyping(null);
+    dropEmpty(store, layer.id);
   };
 
   return (
@@ -103,8 +105,8 @@ export function TextEditor({ layer, area, view, accent, at }: {
 }
 
 /** Стёртая надпись не остаётся пустой рамкой. */
-function dropEmpty(id: string) {
-  const s = useConstructor.getState();
+function dropEmpty(store: typeof useConstructor, id: string) {
+  const s = store.getState();
   const l = s.layers.find((x) => x.id === id);
   if (l?.kind === 'text' && !l.text.trim()) s.removeLayer(id);
 }

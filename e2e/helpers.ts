@@ -275,3 +275,9 @@ export async function dragLayer(page: Page, index: number, dxParts: number, dyPa
   await page.mouse.move(r.x + r.w * dxParts, r.y + r.h * dyParts, { steps: 6 });
   await page.mouse.up();
 }
+
+/** Ждёт, пока в фоне соберутся файлы (превью и файлы печати) всех изделий корзины. */
+export const designFilesReady = (page: Page) => expect.poll(() => page.evaluate(() => {
+  const designs = JSON.parse(localStorage.getItem('cart-designs') ?? '[]') as Array<{ files?: string }>;
+  return designs.length > 0 && designs.every((d) => !d.files);
+}), { timeout: 60_000 }).toBe(true);

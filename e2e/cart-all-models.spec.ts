@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { openConstructor } from './helpers';
+import { designFilesReady, openConstructor } from './helpers';
 
 test.skip(({ isMobile }) => !!isMobile, 'Сценарий тот же на любом экране; модели меняют в левой колонке компьютера');
 
@@ -93,6 +93,7 @@ test('одна сторона в двух цветах: у каждого цве
   await plusM(page).click();
   await page.getByRole('button', { name: 'В корзину', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Добавлено в корзину' })).toBeVisible({ timeout: 90_000 });
+  await designFilesReady(page);
 
   // Яркость ткани в сохранённых превью: точка на животе, ниже надписи.
   const shades = await page.evaluate(async () => {
