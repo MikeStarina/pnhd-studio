@@ -251,12 +251,11 @@ test('количество изделия с принтом меняется в 
   await page.reload();
   await expect(item.getByText('3 шт.')).toBeVisible();
 
-  // Превью открывает просмотр крупно: изделие и сам файл печати; Escape закрывает
+  // Превью открывает просмотр крупно: одна сторона — один кадр, листать нечего; Escape закрывает
   await item.getByRole('button', { name: /^Рассмотреть\sпринт\sкрупно/ }).click();
   const viewer = page.getByRole('dialog', { name: /Фото:/ });
   await expect(viewer.getByRole('img', { name: 'Перед: изделие с принтом' })).toBeVisible();
-  await viewer.getByRole('button', { name: 'Следующее фото' }).click();
-  await expect(viewer.getByRole('img', { name: 'Перед: принт' })).toBeVisible();
+  await expect(viewer.getByRole('button', { name: 'Следующее фото' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(viewer).toBeHidden();
 
@@ -425,4 +424,24 @@ test('скидке от браузера сервер не верит: код, �
   expect(meta.total).toBe(full);
   expect(meta.order.promocode).toBeUndefined();
   expect(meta.order.warnings).toContain('Промокод FAKE20 не действует — цена без скидки, сверить с клиентом');
+});
+
+test('просмотр крупно: по одному кадру на сторону, в счётчике — название стороны', async ({ page, isMobile }) => {
+  test.skip(!!isMobile, 'Стороны переключаются одинаково; на телефоне проверен сам просмотр');
+  await openConstructor(page);
+  await uploadImage(page, 'front.png', solidPng(900, 900, [0, 120, 255]));
+  await page.getByRole('button', { name: 'Спина', exact: true }).click();
+  await uploadImage(page, 'back.png', solidPng(900, 900, [255, 120, 0]));
+  await openSizes(page);
+  await page.getByRole('button', { name: 'Больше M', exact: true }).click();
+  await addButton(page).click();
+  await page.getByRole('dialog', { name: 'Добавлено в корзину' }).getByRole('button', { name: 'Перейти в корзину' }).click({ timeout: 90_000 });
+
+  const viewer = page.getByRole('dialog', { name: /Фото:/ });
+  await page.getByRole('button', { name: /^Рассмотреть\sпринт\sкрупно/ }).click();
+  await expect(viewer.getByRole('status')).toHaveText(/^Перед, 1\sиз\s2$/);
+  await viewer.getByRole('button', { name: 'Следующее фото' }).click();
+  await expect(viewer.getByRole('status')).toHaveText(/^Спина, 2\sиз\s2$/);
+  await expect(viewer.getByRole('img', { name: 'Спина: изделие с принтом' })).toBeVisible();
+  await expect(viewer.getByRole('button', { name: 'Следующее фото' })).toBeDisabled();
 });

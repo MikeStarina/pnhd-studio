@@ -39,17 +39,12 @@ const CartDesignItem: React.FC<{ design: CartDesign; index: number }> = ({ desig
   const preview = design.previews.find((p) => p.productId === first?.productId && p.side === side);
   const url = useAssetUrl(preview?.asset);
 
-  // Просмотр крупно: по каждой стороне — изделие с принтом и сам файл печати (300 dpi), чтобы рассмотреть детали.
-  // Картинки грузятся только при открытии: файлы печати тяжёлые.
-  // Открытый кадр — по ключу картинки: номер в списке сдвинулся бы, если какой-то файл не прочитался
+  // Просмотр крупно: один кадр на сторону — изделие с принтом. Картинки грузятся только при открытии.
+  // Открытый кадр — по ключу картинки: номер в списке сдвинулся бы, если какая-то картинка не прочиталась
   const [zoom, setZoom] = useState<string | null>(null);
   const frames = sides.flatMap((s) => {
     const shot = design.previews.find((p) => p.productId === first?.productId && p.side === s);
-    const print = design.prints.find((p) => p.side === s);
-    return [
-      ...(shot ? [{ asset: shot.asset, alt: `${SIDE_TAB[s]}: изделие с\u00a0принтом` }] : []),
-      ...(print ? [{ asset: print.asset, alt: `${SIDE_TAB[s]}: принт` }] : []),
-    ];
+    return shot ? [{ asset: shot.asset, side: SIDE_LABEL[s] }] : [];
   });
   const frameUrls = useAssetUrls(zoom === null ? [] : frames.map((f) => f.asset));
   const views = frames.map((f, i) => ({ ...f, url: frameUrls[i] })).filter((f): f is typeof f & { url: string } => !!f.url);
@@ -172,7 +167,8 @@ const CartDesignItem: React.FC<{ design: CartDesign; index: number }> = ({ desig
         open={zoom !== null && views.length > 0}
         name={design.garment.name}
         srcs={views.map((f) => f.url)}
-        alts={views.map((f) => f.alt)}
+        alts={views.map((f) => `${f.side}: изделие с\u00a0принтом`)}
+        captions={views.map((f) => f.side)}
         unoptimized
         index={Math.max(0, views.findIndex((f) => f.asset === zoom))}
         onIndex={(i) => setZoom(views[i]?.asset ?? zoom)}

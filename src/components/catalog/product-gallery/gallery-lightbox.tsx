@@ -14,12 +14,14 @@ const GalleryLightbox: React.FC<{
   srcs: string[];
   /** Подписи кадров (alt); по умолчанию «<name>, фото N» */
   alts?: string[];
+  /** Что на кадре — в счётчике перед номером: «Спина, 2 из 3»; без них — «2 / 3» */
+  captions?: string[];
   /** Картинки из памяти браузера (blob:) — показываем как есть, оптимизатор Next их не берёт */
   unoptimized?: boolean;
   index: number;
   onIndex: (next: number) => void;
   onClose: () => void;
-}> = ({ open, name, srcs, alts, unoptimized = false, index, onIndex, onClose }) => {
+}> = ({ open, name, srcs, alts, captions, unoptimized = false, index, onIndex, onClose }) => {
   const swipeFrom = useRef<number | null>(null);
   const last = srcs.length - 1;
 
@@ -82,8 +84,12 @@ const GalleryLightbox: React.FC<{
       {last > 0 && (
         <>
           <p className={styles.counter} role="status" aria-live="polite">
-            <span className="visually-hidden">Фото </span>
-            {index + 1} / {srcs.length}
+            {captions ? `${captions[index]}, ${index + 1}\u00a0из\u00a0${srcs.length}` : (
+              <>
+                <span className="visually-hidden">Фото </span>
+                {index + 1} / {srcs.length}
+              </>
+            )}
           </p>
           <button
             type="button"
