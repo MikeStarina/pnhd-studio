@@ -113,7 +113,10 @@ test('файлы ещё собираются или не собрались: о�
     await (mode === 'ok' ? route.continue() : route.abort());
   });
   await designInCart(page);
-  await page.goto('/checkout', { waitUntil: 'domcontentloaded' });
+  // Переходами сайта, как покупатель: полная загрузка страницы оборвала бы файл холста.
+  await page.getByRole('dialog', { name: 'Добавлено в корзину' }).getByRole('button', { name: 'Перейти в корзину' }).click();
+  await page.getByRole('link', { name: 'Оформить заказ' }).click();
+  await expect(page).toHaveURL(/\/checkout$/, { timeout: 60_000 });
   await expect(rows(page)).toContainText('готовим…');
   await shot(page, 'pending');
   mode = 'fail';
@@ -152,6 +155,7 @@ test('только надпись: файла клиента нет, в стро
   await page.locator('textarea[data-canvas-text]').fill('Пример');
   await page.keyboard.press('Escape');
   await addToCart(page, { M: 1 });
+  await designFilesReady(page);
   await page.goto('/checkout');
   await expect(rows(page)).toHaveText(/Перед.*Надпись из\sконструктора.*в\sзаказе/, { timeout: 60_000 });
   await shot(page, 'text');
