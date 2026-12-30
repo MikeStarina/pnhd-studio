@@ -81,7 +81,7 @@ test('заказ с одной надписью уходит без прилож
   await addToCart(page, { M: 1 });
   await fillCheckout(page, undefined, false);
 
-  await expect(page.getByText('Принт из конструктора уже в заказе, прикладывать ничего не нужно')).toBeVisible();
+  await expect(page.getByText('Взяли из твоего макета. Ещё раз загружать не нужно')).toBeVisible();
   const number = await acceptedNumber(page);
   await page.getByRole('button', { name: 'Оформить заказ' }).click();
   await expect(page).toHaveURL(/\/thanks\?from=checkout$/, { timeout: 60_000 });
