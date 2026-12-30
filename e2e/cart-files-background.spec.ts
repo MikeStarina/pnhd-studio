@@ -119,6 +119,41 @@ test('перезагрузка до готовности файлов: подг�
   await expect.poll(() => design(page)).toEqual({ files: 'ready', sides: ['front'], prints: ['front'] });
 });
 
+test('следующая страница отвечает медленно: оборванная загрузка холста не считается сбоем', async ({ page }) => {
+  const release = await holdRenderer(page);
+  await oneSide(page);
+  await addButton(page).click();
+  await expect(page.getByRole('dialog', { name: 'Добавлено в корзину' })).toBeVisible();
+  // Прежняя страница живёт, пока сервер не ответит, и всё это время Safari отказывает ей в загрузках.
+  await page.route('**/cart', async (route) => {
+    await new Promise((resolve) => { setTimeout(resolve, 4000); });
+    await route.continue();
+  });
+  await page.goto('/cart', { waitUntil: 'domcontentloaded' });
+  expect(await design(page)).toEqual({ files: 'pending', sides: ['front'], prints: [] });
+  release();
+  await expect.poll(() => design(page), { timeout: 30_000 }).toEqual({ files: 'ready', sides: ['front'], prints: ['front'] });
+});
+
+test('перезагрузка, пока холст грузит картинку вещи: подготовка продолжается', async ({ page }) => {
+  const release = await holdRenderer(page);
+  await oneSide(page);
+  await addButton(page).click();
+  await expect(page.getByRole('dialog', { name: 'Добавлено в корзину' })).toBeVisible();
+  await page.goto('/cart', { waitUntil: 'domcontentloaded' });
+  let letImages = () => {};
+  const imagesHeld = new Promise<void>((resolve) => { letImages = resolve; });
+  let asked = 0;
+  await page.route(/\/mockups\//, async (route) => { asked += 1; await imagesHeld; await route.continue(); });
+  release();
+  await expect.poll(() => asked).toBeGreaterThan(0);
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  expect(await design(page)).toEqual({ files: 'pending', sides: ['front'], prints: [] });
+  letImages();
+  await expect.poll(() => design(page), { timeout: 30_000 }).toEqual({ files: 'ready', sides: ['front'], prints: ['front'] });
+});
+
 test('оформили раньше, чем собрались файлы: заказ ждёт их и уходит с файлом печати', async ({ page }) => {
   const release = await holdRenderer(page);
   let sent = 0;

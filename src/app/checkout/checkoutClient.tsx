@@ -1,13 +1,16 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { flushSync } from 'react-dom';
 import { useStore } from 'react-redux';
 import { useAppSelector, useAppDispatch } from '@/redux/redux-hooks';
 import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
 import { clearSavedCart } from '@/redux/cart-persist';
 import type { RootState } from '@/redux/store';
 import { useDesignPrices, useLeadTime } from '@/features/constructor/cart/useDesignPrice';
-import { blurrySides, buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders, type UploadProgress } from '@/features/constructor/cart/sendDesign';
+import { blurrySides, buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders } from '@/features/constructor/cart/sendDesign';
+import { onUploads, preloaded, preloadFiles, type Preloaded, type UploadProgress } from '@/features/constructor/cart/uploader';
+import { useAlreadyInOrder } from '@/features/constructor/cart/sameContent';
 import type { LowQualityChoice } from '@/features/constructor/model/quality';
 import { flushFailedOrder, resolveFailedOrder, signalFailedOrder, type FailedOrderSignal } from './failed-order';
 import { flushFailures, reportFailure, type Failure, type FailureStage } from './failure-report';
@@ -44,6 +47,7 @@ import type { ICatalogPrice } from '../utils/types';
 import ConsentField from '@/components/site/consent-field/consent-field';
 import Amount from '@/components/pages-components/cart-page/amount';
 import { clearOrderSummary, clearSent, readSent, saveOrderNumbers, saveOrderSummary, saveSent, type OrderSummary, type SentOrders } from './sent-orders';
+import OrderFiles from './order-files';
 import styles from './page.module.css';
 import summary from '@/components/pages-components/cart-page/cart-summary/cart-summary.module.css';
 import form from '@/components/pages-components/checkout-page/form/form.module.css';
@@ -314,6 +318,13 @@ const CheckoutPage: React.FC = () => {
   const [agree, setAgree] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [printFiles, setPrintFiles] = useState<File[]>([]);
+  const [filesOpen, setFilesOpen] = useState(false);
+  const alreadyInOrder = useAlreadyInOrder(designs, printFiles);
+  /** Скрытое поле фокус не примет: сначала раскрываем. */
+  const focusPrintFiles = () => {
+    flushSync(() => setFilesOpen(true));
+    document.getElementById(FIELD_IDS.printFiles)?.focus();
+  };
   const [lowQuality, setLowQuality] = useState<LowQualityChoice | null>(null);
   const blurry = designs.flatMap((design) => blurrySides(design).map(({ side, dpi }) =>
     `${designs.length > 1 ? `${design.garment.name}, ` : ''}${SIDE_LABEL[side].toLowerCase()}\u00a0— ${dpi}\u00a0dpi`));
@@ -332,6 +343,15 @@ const CheckoutPage: React.FC = () => {
   const [preparing, setPreparing] = useState(false);
   /** Сколько заявки ушло на сервер; после обрыва остаётся — по нему видно, где оборвалось. */
   const [upload, setUpload] = useState<UploadProgress | null>(null);
+  /** Файлы, которые грузятся заранее, пока покупатель заполняет контакты. */
+  const [early, setEarly] = useState<Preloaded>({ done: 0, total: 0 });
+  useEffect(() => onUploads(() => setEarly((was) => {
+    const now = preloaded();
+    return now.done === was.done && now.total === was.total ? was : now;
+  })), []);
+  useEffect(() => {
+    if (designsReady) preloadFiles(designs, printFiles);
+  }, [designs, designsReady, printFiles]);
   // Ушли с оформления, пока готовились файлы: заказ за спиной у покупателя не отправляем.
   const leaving = useRef<AbortController>();
   useEffect(() => {
@@ -411,7 +431,7 @@ const CheckoutPage: React.FC = () => {
       setPending(false);
       setPrintFiles(printFiles.filter((_, i) => !stale[i]));
       setErrors({ printFiles: `${printFiles.filter((_, i) => stale[i]).map((f) => f.name).join(', ')}: файл изменился после выбора. Приложи его\u00a0заново` });
-      document.getElementById(FIELD_IDS.printFiles)?.focus();
+      focusPrintFiles();
       return;
     }
     setFailed('none');
@@ -643,14 +663,15 @@ const CheckoutPage: React.FC = () => {
               <fieldset className={form.section} disabled={busy}>
                 <legend className={form.legend}>
                   <span className={form.step}>{feedbackNeeded ? '04' : '03'}</span>
-                  Свой файл
-                  <span className={form.step}>если есть</span>
+                  Файлы для печати
                 </legend>
                 <p className={form.lead}>
-                  Принт из&nbsp;конструктора уже в&nbsp;заказе, прикладывать ничего не&nbsp;нужно. Есть макет от&nbsp;дизайнера&nbsp;— добавь его сюда.
+                  Взяли из&nbsp;твоего макета. Ещё раз загружать не&nbsp;нужно
                 </p>
+                <OrderFiles designs={designs} />
                 <PrintFilesField
-                  files={printFiles} disabled={busy}
+                  files={printFiles} disabled={busy} inOrder={alreadyInOrder}
+                  open={filesOpen} onOpenChange={setFilesOpen}
                   onChange={(files) => { setPrintFiles(files); setErrors(({ printFiles: _, ...rest }) => rest); }}
                   inputId={FIELD_IDS.printFiles} error={errors.printFiles}
                 />
@@ -662,7 +683,8 @@ const CheckoutPage: React.FC = () => {
                     <legend className={form.label}>Как печатать нечёткую картинку</legend>
                     <p id="checkout-low-quality-hint" className={form.hint}>
                       Картинка мелкая для размера принта: {blurry.join('; ')}, а&nbsp;для чёткой печати нужно от&nbsp;150&nbsp;dpi.
-                      Можно приложить файл крупнее в&nbsp;поле выше.
+                      Есть&nbsp;картинка крупнее?{' '}
+                      <button type="button" className={form.fix} onClick={focusPrintFiles}>Приложи её</button>
                     </p>
                     <div className={form.choices}>
                       {LOW_QUALITY_CHOICES.map((choice, i) => (
@@ -823,7 +845,7 @@ const CheckoutPage: React.FC = () => {
                         : reason === 'rejected'
                           ? 'Сайт не\u00a0смог принять изделие со\u00a0своим принтом. Напиши или\u00a0позвони нам\u00a0— оформим его вручную'
                         : uploadBroken
-                          ? `Связь оборвалась: ушло ${megabytes(upload)}. Нажми «Повторить», лучше с\u00a0другой сети: по\u00a0Wi-Fi или\u00a0без\u00a0VPN`
+                          ? `Связь оборвалась: ушло ${megabytes(upload)}. Нажми «Повторить»\u00a0— продолжим с\u00a0того\u00a0же места`
                         : failed === 'all'
                           ? 'Не\u00a0удалось оформить заказ. Проверь соединение и\u00a0попробуй ещё раз'
                           : 'Не\u00a0удалось оформить заказ полностью: часть уже принята, изделие со\u00a0своим принтом\u00a0— нет. Нажми «Повторить», принятое второй раз не\u00a0уйдёт'}
@@ -857,6 +879,12 @@ const CheckoutPage: React.FC = () => {
               <button type="submit" className={styles.submit} disabled={busy}>
                 {preparing ? 'Готовим макет…' : uploading ? `Отправляем файлы, ${percent}\u00a0%` : busy ? 'Оформляем…' : 'Оформить заказ'}
               </button>
+              {/* Под кнопкой: строка появляется и меняет высоту сама, над ней кнопка уезжала бы из-под пальца. */}
+              {!busy && early.total > 0 && (
+                <p className={`${styles.uploadText} ${styles.uploadEarly}`} role="status">
+                  {early.done < early.total ? `Файлы загружаются, готово ${early.done} из\u00a0${early.total}. Можно заполнять дальше` : 'Файлы загружены'}
+                </p>
+              )}
               <p className={styles.note}>
                 Менеджер подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату
                 {lead === 'quick' && <>. Срок примерный, считаем с&nbsp;момента оплаты. Доставка СДЭК&nbsp;— отдельно</>}

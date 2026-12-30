@@ -3,12 +3,14 @@ import { fetchCatalog } from '@/features/constructor/api/catalog';
 import { MAX_ORDER_ITEMS } from '@/features/constructor/config/order-limits';
 import { PROMO_TEXT } from '@/features/constructor/config/promo';
 import { fileExt, PRINT_FILES } from '@/features/constructor/config/print-files';
+import { UPLOADS_FIELD } from '@/features/constructor/config/uploads';
 import type { SideBounds } from '@/features/constructor/model/pricing';
 import { printKeys, printRuns, type PrintKeys } from '@/features/constructor/model/printRun';
 import { methodsLabel, type DesignLayer, type Garment, type PrintMethod, type Side } from '@/features/constructor/model/types';
 import { newOrderNumber, ORDER_NUMBER } from './number';
 import { priceOrder, requestedQty, type RequestedLine } from './price';
 import { findPromocode } from './promocode';
+import { readUpload } from './uploads';
 import { designPromoRatio, designPromoTotal } from '@/features/constructor/cart/promocode';
 import { printPdf } from './print-pdf';
 import { findOrder } from './store';
@@ -341,6 +343,26 @@ const orderPrintKeys = (layers: DesignLayer[], imageIds: Map<number, string>): P
     return typeof original === 'number' ? imageIds.get(original) ?? null : typeof src === 'string' ? src : null;
   });
 
+/** Файлы, загруженные частями до заявки (_lib/uploads.ts), встают в её поля: дальше они проверяются как присланные в ней. */
+async function addUploads(form: FormData, totalMaxMb: number): Promise<void> {
+  const value = form.get(UPLOADS_FIELD);
+  if (typeof value !== 'string') return;
+  let refs: Array<[string, Record<string, unknown>]>;
+  try {
+    refs = Object.entries(obj(JSON.parse(value))).map(([key, ref]) => [key, obj(ref)]);
+  } catch {
+    throw new BadOrder('bad_request');
+  }
+  // До чтения с диска: файлы читаются в память целиком.
+  if (!refs.every(([, ref]) => Number.isSafeInteger(ref.size) && Number(ref.size) > 0)) throw new BadOrder('bad_request');
+  if (refs.reduce((sum, [, ref]) => sum + Number(ref.size), 0) > totalMaxMb * MB) throw new BadOrder('file_too_large', 413);
+  for (const [key, ref] of refs) {
+    const data = await readUpload(str(ref.id, 64), Number(ref.size));
+    if (!data) throw new BadOrder('uploads_missing', 410);
+    form.append(key, new File([new Uint8Array(data)], str(ref.name, 200) || key, { type: str(ref.type, 100) }));
+  }
+}
+
 /** Содержимое заявки под занятым номером: изделия, файлы, контакты, цена. */
 async function readOrder(req: Request, form: FormData, raw: Record<string, unknown>, number: string, fingerprint: string): Promise<Order> {
   // Изделия: первое — в самой заявке, остальные (корзина с несколькими изделиями) — в items.
@@ -350,6 +372,7 @@ async function readOrder(req: Request, form: FormData, raw: Record<string, unkno
     method: str(x.method, 8), lines: Array.isArray(x.lines) ? x.lines : [], printSizes: x.printSizes, runExtra: obj(x.runExtra),
   }));
   const totalMaxMb = rawItems.length > 1 ? TOTAL_MAX_MULTI_MB : TOTAL_MAX_MB;
+  await addUploads(form, totalMaxMb);
 
   // Файлы: только ожидаемые поля, по одному на поле, нужного типа и размера.
   const files: OrderFile[] = [];
