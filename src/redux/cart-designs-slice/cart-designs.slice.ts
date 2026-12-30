@@ -41,6 +41,18 @@ const slice = createSlice({
       const design = state.items.find((d) => d.id === action.payload.id);
       if (design) design.printKeys = action.payload.printKeys;
     },
+    /** Файлы позиции готовы: превью лежат по своим ключам, файлы печати — в prints. */
+    setPrints: (state, action: PayloadAction<{ id: string; prints: CartDesign['prints'] }>) => {
+      const design = state.items.find((d) => d.id === action.payload.id);
+      if (!design) return;
+      design.prints = action.payload.prints;
+      delete design.files;
+    },
+    /** Подготовка файлов сорвалась (failed) или запускается заново (pending). */
+    setFilesState: (state, action: PayloadAction<{ id: string; files: NonNullable<CartDesign['files']> }>) => {
+      const design = state.items.find((d) => d.id === action.payload.id);
+      if (design?.files) design.files = action.payload.files;
+    },
     remove: (state, action: PayloadAction<string>) => {
       state.items = state.items.filter((d) => d.id !== action.payload);
     },

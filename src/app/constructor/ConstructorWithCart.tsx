@@ -5,7 +5,7 @@ import { useStore } from 'react-redux';
 import { AddedPrompt, ConstructorApp, type InitialState } from '@/features/constructor';
 import { normalizeSizeKey } from '@/app/utils/product-sizes';
 import { findBySlug } from '@/features/constructor/api/catalog';
-import { getAsset } from '@/features/constructor/cart/assets';
+import { localLayers } from '@/features/constructor/cart/assets';
 import type { CartDesign } from '@/features/constructor/cart/types';
 import { clearScopedDrafts, type DraftState } from '@/features/constructor/model/draft';
 import type { Garment } from '@/features/constructor/model/types';
@@ -134,11 +134,7 @@ function cartRead(store: ReturnType<typeof useStore<RootState>>): Promise<void> 
 
 /** Позиция корзины → состояние конструктора. Картинки — из IndexedDB, как временные адреса blob:. */
 async function fromDesign(d: CartDesign): Promise<DraftState> {
-  const layers = await Promise.all(d.layers.map(async (l) => {
-    if (l.kind !== 'image' || !l.src.startsWith(`${d.id}/`)) return l;
-    const blob = await getAsset(l.src);
-    return blob ? { ...l, src: URL.createObjectURL(blob) } : l;
-  }));
+  const { layers } = await localLayers(d);
   return {
     garmentId: d.garment.id,
     variantId: d.price.lines[0]?.productId ?? Object.keys(d.quantities)[0] ?? null,

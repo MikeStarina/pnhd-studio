@@ -24,6 +24,11 @@ export interface CartDesign {
   previews: Array<{ productId: string; color: string; hex: string; side: Side; asset: string }>;
   /** Файл печати на сторону: от цвета ткани не зависит. */
   prints: Array<{ side: Side; asset: string; dpi: number; /** DTF с надписями: PDF, где текст — кривые. */ vector?: string }>;
+  /**
+   * Файлы (превью и файлы печати) собираются в фоне после «В корзину» (redux/design-files): pending — ещё собираются,
+   * failed — не вышло; нет поля — всё готово. Пока поле есть, `prints` пуст, а картинок превью может не быть.
+   */
+  files?: 'pending' | 'failed';
   /** Отпечатки принтов по сторонам: по ним вещи с одинаковым принтом считаются одним тиражом. Нет — позиция добавлена до этого поля, см. cart-persist. */
   printKeys?: PrintKeys;
   /** Исходные файлы клиента, как загружены. */

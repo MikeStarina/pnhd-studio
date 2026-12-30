@@ -1,6 +1,6 @@
 import { appendFile, mkdir, open } from 'node:fs/promises';
 import { expect, test } from './fixtures';
-import { acceptedNumber, addToCart, fillCheckout, openConstructor, readStored, solidPng, uploadImage } from './helpers';
+import { acceptedNumber, addToCart, designFilesReady, fillCheckout, openConstructor, readStored, solidPng, uploadImage } from './helpers';
 
 /**
  * Места, где оформление заводило покупателя в тупик: сервер отказывал из-за того, о чём страница заранее не говорила,
@@ -29,6 +29,7 @@ test('одиннадцать изделий со своим принтом: за
   // Сервер собирает PDF печати на каждое изделие: под нагрузкой первая заявка занимает до минуты.
   test.setTimeout(240_000);
   await oneDesign(page);
+  await designFilesReady(page);
   // Картинки у копий общие: ключ в хранилище записан в самой позиции.
   await page.evaluate(() => {
     const [design] = JSON.parse(localStorage.getItem('cart-designs') ?? '[]');

@@ -9,7 +9,7 @@ import { FRAME } from '../config/garment-shapes';
 import { isLight } from '../canvas/tint';
 import { designBounds } from '../model/bounds';
 import { clearDraft, hasContent, loadDraft, restoreImages, saveDraft, type Draft, type DraftState, type SaveResult } from '../model/draft';
-import { ensureFont, onFontLoaded } from '../model/fonts';
+import { ensureFont, layerFonts, onFontLoaded } from '../model/fonts';
 import { leadTimeFor } from '../model/leadTime';
 import { calcPrice, MAX_PRINT_CM, priceVariants, type PriceBreakdown } from '../model/pricing';
 import { validateFile, ACCEPT_ATTR, convertHeic, isHeic, MIN_DPI, qualityMessage, qualityOf, weakestImage } from '../model/quality';
@@ -28,7 +28,7 @@ import type { CartDesign } from '../cart/types';
 import { useLayersPrintKeys } from '../cart/printKeys';
 import { designQty } from '../cart/useDesignPrice';
 import { printRuns } from '../model/printRun';
-import { captureDesign } from '../export/captureDesign';
+import { draftDesign } from '../cart/draftDesign';
 import { MAX_USER_ZOOM, ZOOM_STEP } from '../canvas/zoom';
 import { GarmentPicker } from './GarmentPicker';
 import { Icon, type IconName } from './icons';
@@ -98,6 +98,18 @@ const SAVE_FAILED_HINT = 'Не\u00a0получилось сохранить пр
 const QUEUE_WAIT_MS = 20_000;
 /** Сколько отложенное «В корзину» ждёт мокап и картинки только что появившегося холста (мс): они ещё не начали грузиться. */
 const FIRST_FRAME_MS = 30_000;
+/** Сколько «В корзину» ждёт ответа картинки слоя (мс). Не успела — не задерживаем: её проверит фоновая сборка файлов. */
+const IMAGE_CHECK_MS = 3000;
+
+/** Грузится ли картинка слоя так, как её грузит холст. */
+const imageLoads = (src: string) => new Promise<boolean>((resolve) => {
+  const img = new window.Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => resolve(true);
+  img.onerror = () => resolve(false);
+  setTimeout(() => resolve(true), IMAGE_CHECK_MS);
+  img.src = src;
+});
 /** После стольких неудач подряд дело не в сети: файла холста может уже не быть (вышла новая версия сайта) — нужна свежая страница. */
 const RELOAD_AFTER_FAILS = 2;
 /** Сколько ждать после ухода фокуса из поля, пока экранная клавиатура закроется (мс). */
@@ -130,7 +142,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   cartDesigns?: CartDesign[];
   /** Окна сайта поверх конструктора (например, «Добавлено в корзину»): внутри корня, чтобы работали стили модуля. */
   children?: React.ReactNode;
-  /** Изделие с принтом снято и сохранено — положить в корзину сайта (adr/0001): заявку оформляют в корзине. */
+  /** Изделие с принтом сохранено — положить в корзину сайта (adr/0001): заявку оформляют в корзине. */
   onAddToCart: (design: CartDesign) => void;
 }) {
   const st = useConstructor();
@@ -164,7 +176,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   const [fileError, setFileError] = useState<string | null>(null);
   /** Фото с iPhone (HEIC) перерисовывается в JPEG: до конца новый файл не принимаем — иначе встанут два слоя. */
   const [converting, setConverting] = useState(false);
-  /** Макет снимается для корзины: правки на это время закрыты. */
+  /** Макет сохраняется в корзину: правки на это время закрыты. */
   const [adding, setAdding] = useState(false);
   // «В корзину» нажали раньше, чем появился холст: нажатие ждёт его и выполняется один раз.
   const [queued, setQueued] = useState(false);
@@ -439,7 +451,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
   }, [draftGate, st.garments.length]);
   useEffect(() => {
     if (draftGate !== 'open') return;
-    // Работу режима, уже положенную в корзину, в его стёртый черновик не возвращаем (снимки сторон дёргают сторону и цвет).
+    // Работу режима, уже положенную в корзину, в его стёртый черновик не возвращаем.
     if (sent.current?.layers === st.layers && sent.current.quantities === st.quantities) return;
     // Правка позиции корзины или принт на товар из корзины пишут в свой черновик (draftScope), общий не трогают.
     if (initial && !draftScope) return;
@@ -477,9 +489,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
 
   // Шрифты текстовых слоёв: грузим по мере появления, после загрузки пересчитываем габарит.
   // Ключ — JSON: в тексте бывают переносы строк, и шрифт нужен под все строки (кириллица — отдельный кусок файла).
-  const fontKey = JSON.stringify(st.layers.flatMap((l) => (l.kind === 'text'
-    ? [[l.fontFamily, l.bold, l.italic, l.text]]
-    : l.mask?.kind === 'text' ? [[l.mask.fontFamily, l.mask.bold, false, l.mask.text]] : [])));
+  const fontKey = JSON.stringify(layerFonts(st.layers));
   useEffect(() => {
     for (const [family, bold, italic, text] of JSON.parse(fontKey) as Array<[string, boolean, boolean, string]>) {
       ensureFont(family, bold, italic, text).catch(() => {});
@@ -837,20 +847,23 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     }
     setAdding(true);
     let failed = false;
-    const back = { garmentId: st.garmentId, variantId: st.variantId, side: st.side };
-    const shots: Array<{ g: Garment; p: PriceBreakdown }> = [{ g: garment, p: price }];
+    const shots = [{ g: garment, p: price }, ...others.map((g) => ({
+      g, p: calcPrice({ method: st.method, bounds: designBounds(g, st.layers), variants: priceVariants(g, st.quantities), currentId: null, runs: runsOf.get(g.id) }),
+    }))];
     try {
       if (resumed) await stageRef.current.whenReady(FIRST_FRAME_MS);
-      const designs = [await captureDesign(stageRef, garment, price)];
-      for (const g of others) {
-        const now = useConstructor.getState();
-        now.selectGarment(g.id);
-        // Холст перерисовывается с новой моделью в следующем кадре; дальше captureDesign ждёт её картинки сам.
-        await new Promise((r) => requestAnimationFrame(r));
-        const p = calcPrice({ method: now.method, bounds: designBounds(g, now.layers), variants: priceVariants(g, now.quantities), currentId: useConstructor.getState().variantId ?? g.variants[0].productId, runs: runsOf.get(g.id) });
-        shots.push({ g, p });
-        designs.push(await captureDesign(stageRef, g, p));
+      // Холст показывает одну сторону: картинку, не загрузившуюся на другой, он не заметит. Ведём к ней сейчас —
+      // иначе о сбое сказала бы только корзина, и без имени слоя.
+      const images = shown.flatMap((l) => (l.kind === 'image' && !l.placeholder && sides.includes(l.side) ? [l] : []));
+      const broken = images[(await Promise.all(images.map((l) => imageLoads(l.src)))).indexOf(false)];
+      if (broken) {
+        st.setSide(broken.side);
+        st.selectLayer(broken.id);
+        setHint(imageFailedHint(broken.fileName));
+        return;
       }
+      // Файлы для печати и превью собираются потом, в фоне (redux/design-files): клиент их не ждёт, холст не трогаем.
+      const designs = await Promise.all(shots.map(({ g, p }) => draftDesign(st, g, p)));
       for (const [i, design] of designs.entries()) {
         const { g, p } = shots[i];
         track('cart_add', { product: g.name, method: st.method, qty: p.qty, order_price: p.total, colors: p.lines.length });
@@ -867,19 +880,15 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
       } else {
         // Сразу, не дожидаясь паузы автосохранения: со страницы уходят в корзину, а в черновике остались бы
         // размеры, которые уже в ней, — «Продолжить» предложил бы положить их второй раз.
-        await saveDraft({ ...back, method: now.method, quantities: now.quantities, layers: now.layers });
+        await saveDraft({ garmentId: now.garmentId, variantId: now.variantId, side: now.side, method: now.method, quantities: now.quantities, layers: now.layers });
       }
     } catch (e) {
       console.error('[constructor] add to cart failed', e);
       failed = true;
     } finally {
-      const now = useConstructor.getState();
-      if (back.garmentId && now.garmentId !== back.garmentId) now.selectGarment(back.garmentId);
-      if (back.variantId) now.selectVariant(back.variantId);
-      now.setSide(back.side);
       setAdding(false);
     }
-    // Сбой из-за картинки, не загрузившейся на другой стороне: ready() ведёт к ней; иначе — общий текст.
+    // Холст за время сохранения мог заметить битую картинку: ready() ведёт к ней; иначе — общий текст.
     if (failed && ready()) setHint(SAVE_FAILED_HINT);
   };
 
