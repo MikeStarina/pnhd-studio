@@ -98,6 +98,18 @@ const SAVE_FAILED_HINT = 'Не\u00a0получилось сохранить пр
 const QUEUE_WAIT_MS = 20_000;
 /** Сколько отложенное «В корзину» ждёт мокап и картинки только что появившегося холста (мс): они ещё не начали грузиться. */
 const FIRST_FRAME_MS = 30_000;
+/** Сколько «В корзину» ждёт ответа картинки слоя (мс). Не успела — не задерживаем: её проверит фоновая сборка файлов. */
+const IMAGE_CHECK_MS = 3000;
+
+/** Грузится ли картинка слоя так, как её грузит холст. */
+const imageLoads = (src: string) => new Promise<boolean>((resolve) => {
+  const img = new window.Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => resolve(true);
+  img.onerror = () => resolve(false);
+  setTimeout(() => resolve(true), IMAGE_CHECK_MS);
+  img.src = src;
+});
 /** После стольких неудач подряд дело не в сети: файла холста может уже не быть (вышла новая версия сайта) — нужна свежая страница. */
 const RELOAD_AFTER_FAILS = 2;
 /** Сколько ждать после ухода фокуса из поля, пока экранная клавиатура закроется (мс). */
@@ -840,6 +852,16 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     }))];
     try {
       if (resumed) await stageRef.current.whenReady(FIRST_FRAME_MS);
+      // Холст показывает одну сторону: картинку, не загрузившуюся на другой, он не заметит. Ведём к ней сейчас —
+      // иначе о сбое сказала бы только корзина, и без имени слоя.
+      const images = shown.flatMap((l) => (l.kind === 'image' && !l.placeholder && sides.includes(l.side) ? [l] : []));
+      const broken = images[(await Promise.all(images.map((l) => imageLoads(l.src)))).indexOf(false)];
+      if (broken) {
+        st.setSide(broken.side);
+        st.selectLayer(broken.id);
+        setHint(imageFailedHint(broken.fileName));
+        return;
+      }
       // Файлы для печати и превью собираются потом, в фоне (redux/design-files): клиент их не ждёт, холст не трогаем.
       const designs = await Promise.all(shots.map(({ g, p }) => draftDesign(st, g, p)));
       for (const [i, design] of designs.entries()) {
@@ -866,7 +888,7 @@ export function ConstructorApp({ onAddToCart, initial, draftScope, addLabel, car
     } finally {
       setAdding(false);
     }
-    // Сбой из-за картинки, не загрузившейся на другой стороне: ready() ведёт к ней; иначе — общий текст.
+    // Холст за время сохранения мог заметить битую картинку: ready() ведёт к ней; иначе — общий текст.
     if (failed && ready()) setHint(SAVE_FAILED_HINT);
   };
 

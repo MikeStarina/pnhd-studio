@@ -325,6 +325,13 @@ const CheckoutPage: React.FC = () => {
   const [pending, setPending] = useState(false);
   /** Файлы изделий ещё собираются в фоне: заказ их ждёт. */
   const [preparing, setPreparing] = useState(false);
+  // Ушли с оформления, пока готовились файлы: заказ за спиной у покупателя не отправляем.
+  const leaving = useRef<AbortController>();
+  useEffect(() => {
+    const controller = new AbortController();
+    leaving.current = controller;
+    return () => controller.abort();
+  }, []);
   const sending = useRef(false);
   // Что уже принято: повтор после сбоя шлёт только остальное, а не второй заказ.
   const sent = useRef<SentOrders | null>(null);
@@ -419,7 +426,7 @@ const CheckoutPage: React.FC = () => {
     try {
       // До заказа каталога: без файлов печати не уходит ничего, иначе заказ приняли бы наполовину.
       setPreparing(true);
-      const ready = await designsWithFiles(store, waiting).finally(() => setPreparing(false));
+      const ready = await designsWithFiles(store, waiting, leaving.current?.signal).finally(() => setPreparing(false));
       stage = 'catalog';
       if (order.length && !done.catalog) {
         // Номер заказу каталога — тот же счётчик, что у заявок с принтом. Не выдался — заказ уходит без номера.
@@ -461,6 +468,7 @@ const CheckoutPage: React.FC = () => {
       const accepted = waiting.length ? done.designs.get(waiting[0].id) : undefined;
       if (accepted) track('order_success', { ...goalParams, currency: 'RUB', order_id: accepted }, accepted);
     } catch (err) {
+      if (err instanceof Error && err.message === 'files_left') return;
       if (designs.length) track('order_error', { message: String(err).slice(0, 100) });
       const failure = failureOf(stage, err, number);
       reportFailure(failure);

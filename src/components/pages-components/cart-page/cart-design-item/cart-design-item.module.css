@@ -20,7 +20,7 @@
 
 @keyframes pulse {
   to {
-    opacity: 0.4;
+    opacity: var(--disabled-opacity);
   }
 }
 

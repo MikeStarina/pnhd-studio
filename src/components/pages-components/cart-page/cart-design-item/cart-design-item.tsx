@@ -105,6 +105,7 @@ const CartDesignItem: React.FC<{ design: CartDesign; index: number }> = ({ desig
             {/* eslint-disable-next-line @next/next/no-img-element -- object URL из IndexedDB */}
             {url ? <img src={url} alt="" className={styles.image} /> : <span className={styles.placeholder} data-pending={design.files === 'pending' || undefined} aria-hidden="true" />}
           </CartPhoto>
+          {design.files === 'pending' && <span className="visually-hidden" role="status">Готовим макет к&nbsp;печати…</span>}
           {sides.length > 1 && (
             <div className={styles.sides} role="group" aria-label="Сторона изделия">
               {sides.map((s) => (

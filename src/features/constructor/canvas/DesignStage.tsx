@@ -959,12 +959,17 @@ export function DesignStage({ apiRef, store: useStore = useConstructor, empty, z
     },
     whenReady: (timeoutMs = 8000) =>
       new Promise<void>((resolve, reject) => {
-        const started = Date.now();
+        let waited = 0;
+        let last = Date.now();
         // Не rAF: в фоновой вкладке он не срабатывает.
         const check = () => {
           if (isReady.current()) return resolve();
           if (failedImage()) return reject(new Error('image_failed'));
-          if (Date.now() - started > timeoutMs) return reject(new Error('canvas_not_ready'));
+          // Телефон усыпил страницу — это время не в счёт: картинки в нём не грузились.
+          const now = Date.now();
+          waited += Math.min(now - last, 1000);
+          last = now;
+          if (waited > timeoutMs) return reject(new Error('canvas_not_ready'));
           setTimeout(check, 40);
         };
         setTimeout(check, 0);
@@ -1163,7 +1168,7 @@ export function DesignStage({ apiRef, store: useStore = useConstructor, empty, z
         )}
       </div>
       {area && typing && !turn && (
-        <TextEditor key={typing.id} layer={typing} area={area} view={view} accent={accent} at={typeAt.current} />
+        <TextEditor key={typing.id} store={useStore} layer={typing} area={area} view={view} accent={accent} at={typeAt.current} />
       )}
       {area && !turn && !fade?.swap && !typing && (
         <SelectionControls

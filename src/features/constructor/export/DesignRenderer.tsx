@@ -14,13 +14,19 @@ type ConstructorStore = ReturnType<typeof createConstructorStore>;
 const FRAME = { width: 545, height: 627 };
 /** Сколько ждать мокап и картинки одной стороны (мс): на медленной сети они ещё грузятся. */
 const READY_MS = 30_000;
+/** Сколько ждать, пока позицию соберёт другая вкладка (мс). Дольше — она спит: собираем сами, второй сбор тех же файлов безвреден. */
+const LOCK_MS = 45_000;
+
+/** Память снимка освобождаем сразу: у Safari на телефоне общий предел на все canvas. */
+function free(canvas: HTMLCanvasElement) {
+  canvas.width = 0;
+  canvas.height = 0;
+}
 
 /** Снимок → PNG. Пустой снимок (браузер не смог создать canvas) — ошибка, а не пустая картинка в заказе. */
 async function toPng(canvas: HTMLCanvasElement): Promise<Blob> {
   const blob = await new Promise<Blob | null>((resolve) => { canvas.toBlob(resolve, 'image/png'); });
-  // Память снимка освобождаем сразу: у Safari на телефоне общий предел на все canvas.
-  canvas.width = 0;
-  canvas.height = 0;
+  free(canvas);
   if (!blob?.size) throw new Error('export_empty');
   return blob;
 }
@@ -40,7 +46,9 @@ export function DesignRenderer({ design, onDone, onFail }: {
   useEffect(() => {
     // Позицию удалили из корзины или её файлы собрала другая вкладка — работа больше не нужна.
     const job = { alive: true };
+    let started = false;
     const run = async () => {
+      started = true;
       if (!job.alive) return;
       const { layers, release } = await localLayers(design);
       try {
@@ -50,13 +58,24 @@ export function DesignRenderer({ design, onDone, onFail }: {
         release();
       }
     };
-    // Корзина открыта в двух вкладках — собирает одна, вторая ждёт.
-    (navigator.locks ? navigator.locks.request(`design-files-${design.id}`, run) : run()).catch((e) => {
+    // Корзина открыта в двух вкладках — собирает одна, вторая ждёт не дольше LOCK_MS.
+    const waiting = new AbortController();
+    const timer = setTimeout(() => waiting.abort(), LOCK_MS);
+    const locked = navigator.locks
+      ? navigator.locks.request(`design-files-${design.id}`, { signal: waiting.signal }, run).catch((e) => {
+        if (started || !job.alive) throw e;
+        return run();
+      })
+      : run();
+    locked.catch((e) => {
       if (!job.alive) return;
       console.error('[constructor] design files failed', e);
       onFail();
-    });
-    return () => { job.alive = false; };
+    }).finally(() => clearTimeout(timer));
+    return () => {
+      job.alive = false;
+      waiting.abort();
+    };
     // Позиция — та, с которой начали: количество в корзине меняют, файлы от него не зависят.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -104,7 +123,10 @@ async function renderFiles(
     if (!job.alive) return [];
     const shot = canvas().exportPreview();
     if (!shot) throw new Error('export_failed');
-    await putAssets(design.id, [[preview.asset.slice(design.id.length + 1), await toPng(shot)]]);
+    const png = await toPng(shot);
+    // Позицию удалили, пока снимок сжимался, — её файл остался бы в хранилище без хозяина.
+    if (!job.alive) return [];
+    await putAssets(design.id, [[preview.asset.slice(design.id.length + 1), png]]);
     // Файл печати от цвета ткани не зависит — снимаем его один раз на сторону.
     if (prints.some((p) => p.side === side)) continue;
 
@@ -116,6 +138,8 @@ async function renderFiles(
       ? await printVectorPdf(print.art ? await toPng(print.art) : null, print.size, print.texts)
         .catch((e) => { console.error('[constructor] vector pdf', e); return null; })
       : null;
+    // Снимок без надписей нужен только PDF; toPng свой снимок уже освободил.
+    if (print.art) free(print.art);
     const files: Array<[string, Blob]> = [
       [`print_${side}_${print.dpi}dpi.png`, await toPng(print.image)],
       ...(vector ? [[`print_${side}_vector.pdf`, vector] as [string, Blob]] : []),
