@@ -7,7 +7,8 @@ import { actions as cartActions } from '@/redux/cart-slice/cart.slice';
 import { clearSavedCart } from '@/redux/cart-persist';
 import type { RootState } from '@/redux/store';
 import { useDesignPrices, useLeadTime } from '@/features/constructor/cart/useDesignPrice';
-import { blurrySides, buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders, type UploadProgress } from '@/features/constructor/cart/sendDesign';
+import { blurrySides, buildDesignOrder, issueNumber, sendDesignOrder, TooManyOrders } from '@/features/constructor/cart/sendDesign';
+import { onUploads, preloaded, preloadFiles, type Preloaded, type UploadProgress } from '@/features/constructor/cart/uploader';
 import type { LowQualityChoice } from '@/features/constructor/model/quality';
 import { flushFailedOrder, resolveFailedOrder, signalFailedOrder, type FailedOrderSignal } from './failed-order';
 import { flushFailures, reportFailure, type Failure, type FailureStage } from './failure-report';
@@ -332,6 +333,15 @@ const CheckoutPage: React.FC = () => {
   const [preparing, setPreparing] = useState(false);
   /** Сколько заявки ушло на сервер; после обрыва остаётся — по нему видно, где оборвалось. */
   const [upload, setUpload] = useState<UploadProgress | null>(null);
+  /** Файлы, которые грузятся заранее, пока покупатель заполняет контакты. */
+  const [early, setEarly] = useState<Preloaded>({ done: 0, total: 0 });
+  useEffect(() => onUploads(() => setEarly((was) => {
+    const now = preloaded();
+    return now.done === was.done && now.total === was.total ? was : now;
+  })), []);
+  useEffect(() => {
+    if (designsReady) preloadFiles(designs, printFiles);
+  }, [designs, designsReady, printFiles]);
   // Ушли с оформления, пока готовились файлы: заказ за спиной у покупателя не отправляем.
   const leaving = useRef<AbortController>();
   useEffect(() => {
@@ -823,7 +833,7 @@ const CheckoutPage: React.FC = () => {
                         : reason === 'rejected'
                           ? 'Сайт не\u00a0смог принять изделие со\u00a0своим принтом. Напиши или\u00a0позвони нам\u00a0— оформим его вручную'
                         : uploadBroken
-                          ? `Связь оборвалась: ушло ${megabytes(upload)}. Нажми «Повторить», лучше с\u00a0другой сети: по\u00a0Wi-Fi или\u00a0без\u00a0VPN`
+                          ? `Связь оборвалась: ушло ${megabytes(upload)}. Нажми «Повторить»\u00a0— продолжим с\u00a0того\u00a0же места`
                         : failed === 'all'
                           ? 'Не\u00a0удалось оформить заказ. Проверь соединение и\u00a0попробуй ещё раз'
                           : 'Не\u00a0удалось оформить заказ полностью: часть уже принята, изделие со\u00a0своим принтом\u00a0— нет. Нажми «Повторить», принятое второй раз не\u00a0уйдёт'}
@@ -857,6 +867,12 @@ const CheckoutPage: React.FC = () => {
               <button type="submit" className={styles.submit} disabled={busy}>
                 {preparing ? 'Готовим макет…' : uploading ? `Отправляем файлы, ${percent}\u00a0%` : busy ? 'Оформляем…' : 'Оформить заказ'}
               </button>
+              {/* Под кнопкой: строка появляется и меняет высоту сама, над ней кнопка уезжала бы из-под пальца. */}
+              {!busy && early.total > 0 && (
+                <p className={`${styles.uploadText} ${styles.uploadEarly}`} role="status">
+                  {early.done < early.total ? `Файлы загружаются, готово ${early.done} из\u00a0${early.total}. Можно заполнять дальше` : 'Файлы загружены'}
+                </p>
+              )}
               <p className={styles.note}>
                 Менеджер подтвердит заказ и&nbsp;пришлёт ссылку на&nbsp;оплату
                 {lead === 'quick' && <>. Срок примерный, считаем с&nbsp;момента оплаты. Доставка СДЭК&nbsp;— отдельно</>}
