@@ -6,6 +6,7 @@ import { sendFailedOrders } from './mail/failed-order';
 import { orderText, type Order } from './parse';
 import { findOrder, listOrders, loadOrder, markAttempt, markDelivered, saveProgress, type StoredOrder } from './store';
 import { sendToTelegram } from './telegram';
+import { dropStaleUploads } from './uploads';
 
 /**
  * Доставка заявки в канал. Канал выбирается переменными окружения:
@@ -119,6 +120,7 @@ export function ensureRetryLoop(): void {
     void retryPending().catch((e) => console.error('[order] retry loop:', e));
     void dropStaleDrafts().catch((e) => console.error('[mail] stale drafts:', e));
     void sendFailedOrders().catch((e) => console.error('[failed-order] signals:', e));
+    void dropStaleUploads().catch((e) => console.error('[upload] stale files:', e));
     void dropOldEvents().catch((e) => console.error('[order-event] cleanup:', e));
   }, RETRY_EVERY_MS);
   loop.__orderRetryLoop.unref?.();

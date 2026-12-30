@@ -8,8 +8,10 @@ import { imageDpi, MIN_DPI, type LowQualityChoice } from '../model/quality';
 import { visibleLayers } from '../model/visibility';
 import type { OrderContacts, Side } from '../model/types';
 import { buildOrderPdf, type OrderPdfData } from '../pdf/orderPdf';
+import { UPLOAD, UPLOADS_FIELD } from '../config/uploads';
 import { getAsset } from './assets';
 import type { CartDesign } from './types';
+import { finishUploads, forgetUploads, type UploadProgress } from './uploader';
 import { cartRuns, designGarment, designQty } from './useDesignPrice';
 
 const ENDPOINT = '/api/orders';
@@ -153,9 +155,6 @@ export class TooManyOrders extends Error {
   }
 }
 
-/** Сколько байт заявки ушло на сервер. */
-export interface UploadProgress { loaded: number; total: number }
-
 /** Столько отправка может стоять на месте (мс): дольше — связь пропала, а браузер сам об этом может не сказать. */
 const STALL_MS = 60_000;
 /** Столько ждём ответа, когда всё уже ушло (мс). Повтор безопасен: принятую заявку сервер узнаёт по номеру. */
@@ -194,12 +193,29 @@ const upload = (form: FormData, onProgress: (progress: UploadProgress) => void) 
   xhr.send(form);
 });
 
-/** Отправляет собранную заявку; возвращает номер, под которым сервер её принял. */
-export async function sendDesignOrder(order: { number: string; form: FormData }, onProgress: (progress: UploadProgress) => void): Promise<string> {
-  const res = await upload(order.form, onProgress);
+/**
+ * Отправляет собранную заявку; возвращает номер, под которым сервер её принял. Файлы уходят частями (uploader.ts),
+ * большинство — ещё до нажатия кнопки; сама заявка ссылается на них.
+ */
+export async function sendDesignOrder(
+  order: { number: string; form: FormData }, onProgress: (progress: UploadProgress) => void, again = true,
+): Promise<string> {
+  const big = [...order.form.entries()].filter((e): e is [string, File] => typeof e[1] !== 'string' && e[1].size >= UPLOAD.fileMin);
+  const uploaded = await finishUploads(big.map(([, file]) => file), STALL_MS, onProgress);
+  const refs = Object.fromEntries(big.flatMap(([key], i) => (uploaded[i] ? [[key, uploaded[i]]] : [])));
+  const form = new FormData();
+  for (const [key, value] of order.form.entries()) if (!(key in refs)) form.append(key, value);
+  form.append(UPLOADS_FIELD, JSON.stringify(refs));
+  const before = uploaded.reduce((sum, f) => sum + (f?.size ?? 0), 0);
+  const res = await upload(form, ({ loaded, total }) => onProgress({ loaded: before + loaded, total: before + total }));
+  // Загруженное раньше сервер уже стёр (страница была открыта больше суток): грузим заново.
+  if (res.status === 410 && again) {
+    forgetUploads();
+    return sendDesignOrder(order, onProgress, false);
+  }
   if (res.status === 429) throw new TooManyOrders(Number(res.headers.get('Retry-After')) || 600);
   // Сервер не дождался конца отправки: дело в связи, а не в содержимом, — повтор поможет.
-  if (res.status === 408) throw new Error('order_408');
+  if (res.status === 408 || res.status === 410) throw new Error(`order_${res.status}`);
   if (res.status >= 400 && res.status < 500) {
     // Сервер не принял заявку по содержимому (api/orders/_lib/parse.ts): повтор той же не поможет.
     const body: { error?: unknown } = await res.json().catch(() => ({}));

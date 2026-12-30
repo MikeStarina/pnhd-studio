@@ -292,6 +292,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.uploadEarly {
+  text-align: center;
+}
+
 /* «Оформить заказ» — кнопка-действие: чёрная таблетка без стрелки (стрелка у кнопки-перехода значит «перейти») */
 .submit {
   display: inline-flex;

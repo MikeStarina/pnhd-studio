@@ -17,10 +17,11 @@ test('медленная связь: видно, сколько ушло, и з�
   test.skip(browserName !== 'chromium', 'Скорость связи задаётся через CDP');
   await designInCart(page);
   await fillCheckout(page, undefined, false);
-  await page.locator(attach).setInputFiles({ name: 'maket.png', mimeType: 'image/png', buffer: noisePng(1000, 1000) });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Network.enable');
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 50, downloadThroughput: -1, uploadThroughput: 400_000 });
+  // Файл добавлен перед самым нажатием: заранее он загрузиться не успел.
+  await page.locator(attach).setInputFiles({ name: 'maket.png', mimeType: 'image/png', buffer: noisePng(1000, 1000) });
   await submit(page).click();
   await expect(page.getByRole('button', { name: /^Отправляем файлы, [1-9]\d?\s%$/ })).toBeDisabled({ timeout: 30_000 });
   await expect(page.getByRole('progressbar', { name: 'Отправка файлов' })).toBeVisible();
